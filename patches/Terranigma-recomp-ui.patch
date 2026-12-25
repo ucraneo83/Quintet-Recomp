@@ -1,0 +1,2390 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index bb61cb4..083c134 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -228,6 +228,23 @@ namespace {
+ // (see apply_scale).
+ // (Ported from launcher_ng's "Fix launcher DPI layout and text alignment".)
+ float  px(float logical) { return logical; }
++
++/* The width a button needs to show `label` whole. */
++static float button_fit_w(const char* label) {
++    return ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
++}
++/* Every text button goes through here. Fixed button widths were chosen for a narrow font; with a wider theme
++ * font or a translation the label ran out of the button. Give up side padding first, then grow the button. */
++static bool fit_button(const char* label, ImVec2 size = ImVec2(0, 0)) {
++    const ImVec2 pad = ImGui::GetStyle().FramePadding;
++    if (size.x <= 0.0f || button_fit_w(label) <= size.x) return ImGui::Button(label, size);
++    const float text = ImGui::CalcTextSize(label, nullptr, true).x, least = px(6);
++    size.x = std::max(size.x, text + least * 2.0f);
++    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(std::max(0.0f, floorf((size.x - text) * 0.5f)), pad.y));
++    const bool pressed = ImGui::Button(label, size);
++    ImGui::PopStyleVar();
++    return pressed;
++}
+ ImVec4 col(const LngColor& c) { return ImVec4(c.r, c.g, c.b, c.a); }
+ 
+ /* ---- HiDPI: window coordinates <-> logical units ---------------------------
+@@ -809,7 +826,7 @@ static void draw_builtin_rom_picker_contents(LauncherModel* m,
+             g_picker.error[0] = '\0';
+     }
+ 
+-    if (ImGui::Button("Up", ImVec2(px(82), px(30)))) {
++    if (fit_button("Up", ImVec2(px(82), px(30)))) {
+         fs::path parent = fs::path(g_picker.directory).parent_path();
+         if (!parent.empty()) {
+             std::snprintf(g_picker.directory, sizeof(g_picker.directory),
+@@ -819,7 +836,7 @@ static void draw_builtin_rom_picker_contents(LauncherModel* m,
+         }
+     }
+     ImGui::SameLine();
+-    if (ImGui::Button("Home", ImVec2(px(82), px(30)))) {
++    if (fit_button("Home", ImVec2(px(82), px(30)))) {
+         if (const char* home = std::getenv("HOME")) {
+             std::snprintf(g_picker.directory, sizeof(g_picker.directory),
+                           "%s", home);
+@@ -911,7 +928,7 @@ static void draw_builtin_rom_picker_contents(LauncherModel* m,
+                                       ? (g_picker.overwrite_armed ? "Overwrite" : "Save here")
+                                       : "Use selected file";
+ 
+-    if (ImGui::Button(confirm_label, ImVec2(px(180), px(34)))) {
++    if (fit_button(confirm_label, ImVec2(px(180), px(34)))) {
+         std::error_code file_ec;
+         if (g_picker.mode == PickMode::Folder) {
+             fs::path chosen(g_picker.directory);
+@@ -970,7 +987,7 @@ static void draw_builtin_rom_picker_contents(LauncherModel* m,
+         }
+     }
+     ImGui::SameLine();
+-    if (ImGui::Button(ui_text("Cancel"), ImVec2(px(110), px(34)))) {
++    if (fit_button(ui_text("Cancel"), ImVec2(px(110), px(34)))) {
+         if (standalone_popup) ImGui::CloseCurrentPopup();
+         builtin_picker_finish(nullptr);
+         return;
+@@ -1889,7 +1906,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
+         const float want = total_w - bw * 2.0f - gap * 2.0f;
+         if (want > fw) fw = want;
+     }
+-    if (ImGui::Button("-", ImVec2(bw, bh))) *out_delta = -5;
++    if (fit_button("-", ImVec2(bw, bh))) *out_delta = -5;
+     ImGui::SameLine(0, gap);
+     // value centered in a fixed-width field so "+" never shifts with the digits
+     char buf[32]; snprintf(buf, sizeof(buf), "%d%s", value, suffix);
+@@ -1900,7 +1917,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
+     ImGui::TextUnformatted(buf);
+     ImGui::SameLine(0, 0);
+     ImGui::SetCursorPosX(cx + fw + gap);
+-    if (ImGui::Button("+", ImVec2(bw, bh))) *out_delta = +5;
++    if (fit_button("+", ImVec2(bw, bh))) *out_delta = +5;
+     ImGui::PopID();
+ }
+ 
+@@ -2522,7 +2539,7 @@ void draw_artwork_gallery(LauncherModel* m,float height,float width) {
+         if(ImGui::BeginPopupModal("Cover gallery",&g_artwork.enlarged,ImGuiWindowFlags_NoSavedSettings)) {
+             const auto available=ImGui::GetContentRegionAvail();
+             image(custom?g_artwork.textures[g_artwork.index]:g_boxart,available.x,std::max(1.0f,available.y-ImGui::GetFrameHeightWithSpacing()*2),"##large_cover");
+-            if(ImGui::Button(ui_text("Close"))){g_artwork.enlarged=false;ImGui::CloseCurrentPopup();}
++            if(fit_button(ui_text("Close"))){g_artwork.enlarged=false;ImGui::CloseCurrentPopup();}
+             ImGui::EndPopup();
+         }
+     } else {
+@@ -2838,7 +2855,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+         // supported file types. Running games keep their cold-boot source.
+         if (!m->in_session && m->rom_patterns && m->num_rom_patterns > 0) {
+             ImGui::Dummy(ImVec2(0, px(12)));
+-            if (ImGui::Button(ui_text("Change Game..."), ImVec2(availw, px(34))))
++            if (fit_button(ui_text("Change Game..."), ImVec2(availw, px(34))))
+                 request_rom_picker(m, "Select game image", m->rom_patterns,
+                                    m->num_rom_patterns, m->rom_filter_desc, false);
+         }
+@@ -2914,7 +2931,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+                  ui_text("Browse For"), ui_text(noun));
+     if (m->import_sbi_cb)
+         std::strncat(change_label, " / SBI", sizeof(change_label) - std::strlen(change_label) - 1);
+-    if (ImGui::Button(change_label, ImVec2(availw, px(34)))) {
++    if (fit_button(change_label, ImVec2(availw, px(34)))) {
+         // Native file dialog filter comes from the active console's
+         // SystemProfile.rom_filter — never a hardcoded per-system set. Every
+         // shipped profile supplies one; the fallback is console-NEUTRAL (all
+@@ -2948,7 +2965,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+                  ui_text("Browse For"), ui_text(noun));
+         std::strncat(builtin_label, " (built-in)",
+                      sizeof(builtin_label) - std::strlen(builtin_label) - 1);
+-        if (ImGui::Button(builtin_label, ImVec2(availw, px(28)))) {
++        if (fit_button(builtin_label, ImVec2(availw, px(28)))) {
+             const SystemProfile* prof = (const SystemProfile*)m->profile;
+             char title[64];
+             snprintf(title, sizeof(title), "Select %s", noun);
+@@ -3022,10 +3039,10 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+             // Stacked full-width buttons, not side-by-side: "Skip (Play Unpatched)"
+             // is long enough that splitting the row in half clips its label at
+             // common card widths (verified via the LNG_DEMO_MSU harness).
+-            if (ImGui::Button(ui_text("Patch ROM"), ImVec2(inner_w, px(32))))
++            if (fit_button(ui_text("Patch ROM"), ImVec2(inner_w, px(32))))
+                 launcher_model_apply_msu1_patch(m);
+             ImGui::Dummy(ImVec2(0, px(th.spacing_xs)));
+-            if (ImGui::Button(ui_text("Skip (Play Unpatched)"), ImVec2(inner_w, px(32))))
++            if (fit_button(ui_text("Skip (Play Unpatched)"), ImVec2(inner_w, px(32))))
+                 launcher_model_skip_msu1_patch(m);
+         }
+         ImGui::EndChild();
+@@ -3076,7 +3093,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+             if (m->password_text[0]) ImGui::TextUnformatted(m->password_text);
+             else ImGui::TextColored(col(th.text_muted), "(Not set)");
+             ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
+-            if (ImGui::Button(ui_text("Edit"), ImVec2(bw, px(30)))) {
++            if (fit_button(ui_text("Edit"), ImVec2(bw, px(30)))) {
+                 snprintf(s_pw_buf, sizeof(s_pw_buf), "%s", m->password_text);
+                 s_pw_editing = true;
+             }
+@@ -3086,12 +3103,12 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+             ImGui::SetNextItemWidth(avail);
+             ImGui::InputText("##pwedit", s_pw_buf, sizeof(s_pw_buf));
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (ImGui::Button(ui_text("Save"), ImVec2(bw, px(30)))) {
++            if (fit_button(ui_text("Save"), ImVec2(bw, px(30)))) {
+                 launcher_model_password_commit(m, s_pw_buf);
+                 s_pw_editing = false;
+             }
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (ImGui::Button(ui_text("Cancel"), ImVec2(bw, px(30))))
++            if (fit_button(ui_text("Cancel"), ImVec2(bw, px(30))))
+                 s_pw_editing = false;
+         }
+         if (!m->saves_supported) return;   // password-only game: no SRAM row below
+@@ -3142,7 +3159,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+     ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw*2 - px(th.spacing_sm));
+     static const char* kSramPatterns[] = { "*.srm", "*.sav" };
+     ImGui::BeginDisabled(!sp[0]);
+-    if (ImGui::Button("Import", ImVec2(bw, px(30)))) {
++    if (fit_button("Import", ImVec2(bw, px(30)))) {
+         ui_pick_file(m, "Import SRAM save", {"*.srm", "*.sav"},
+                      "Battery save (.srm .sav)", [m](const char* path) {
+                          if (path)
+@@ -3151,7 +3168,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+     }
+     ImGui::SameLine(0, px(th.spacing_sm));
+     ImGui::BeginDisabled(!has_save);              // nothing to clear when no save exists
+-    if (ImGui::Button(ui_text("Clear"), ImVec2(bw, px(30))))
++    if (fit_button(ui_text("Clear"), ImVec2(bw, px(30))))
+         launcher_model_clear_sram(m);             // backs up to .bak, then deletes
+     ImGui::EndDisabled();
+     ImGui::EndDisabled();
+@@ -3216,7 +3233,7 @@ static void memcard_block_strip(const LauncherTheme& th, uint16_t used) {
+ // Browse and New of one card slot, side by side, each `bw` wide.
+ static void memcard_browse_new(LauncherModel* m, const LauncherTheme& th, int slot,
+                                float bw, float btn_h) {
+-    if (ImGui::Button(ui_text("Browse"), ImVec2(bw, btn_h))) {
++    if (fit_button(ui_text("Browse"), ImVec2(bw, btn_h))) {
+         ui_pick_file(m, "Select memory card image", {"*.mcd", "*.mcr", "*.mc"},
+                      "PS1 memory card (.mcd .mcr .mc)",
+                      [m, slot](const char* path) {
+@@ -3224,7 +3241,7 @@ static void memcard_browse_new(LauncherModel* m, const LauncherTheme& th, int sl
+                      });
+     }
+     ImGui::SameLine(0, px(th.spacing_sm));
+-    if (ImGui::Button(ui_text("New"), ImVec2(bw, btn_h))) {
++    if (fit_button(ui_text("New"), ImVec2(bw, btn_h))) {
+         // "New" picks a DESTINATION (the file need not exist yet — a save
+         // dialog, not the open dialog Browse uses), then writes a real,
+         // freshly formatted blank 128KB card there and adopts it.
+@@ -3439,7 +3456,7 @@ static void draw_quick_mods(LauncherModel* m,const LauncherTheme& th);
+ void panel_save_draw(LauncherModel* m, const LauncherTheme* th) {
+     if (card_manager_ui::available(m)) {
+         ImGui::BeginDisabled(m->in_session);
+-        if (ImGui::Button("Open Memory Card Manager")) card_manager_ui::start(m);
++        if (fit_button("Open Memory Card Manager")) card_manager_ui::start(m);
+         ImGui::EndDisabled();
+         if (m->in_session && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+             ImGui::SetTooltip("Close the game before editing memory cards.");
+@@ -3663,7 +3680,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+         ImGui::TextColored(col(th.text_muted), "%s", ui_text("Cartridge file unavailable"));
+ 
+     ImGui::PushID("cartridge");
+-    if (ImGui::Button(ui_text("Browse"), button_size)) {
++    if (fit_button(ui_text("Browse"), button_size)) {
+         ui_pick_file(m, "Select Game Boy cartridge", {"*.gb", "*.gbc"},
+                      "Game Boy cartridge (.gb .gbc)",
+                      [m, port](const char* path) {
+@@ -3672,7 +3689,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+     }
+     ImGui::SameLine(0, gap);
+     ImGui::BeginDisabled(!has_cart && !has_save);
+-    if (ImGui::Button(ui_text("Clear"), button_size)) {
++    if (fit_button(ui_text("Clear"), button_size)) {
+         launcher_model_clear_tpak(m, port);
+         launcher_model_set_n64_pak_kind(m, port, PAK_TRANSFER);
+     }
+@@ -3698,7 +3715,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+     }
+     ImGui::PushID("battery-save");
+     ImGui::BeginDisabled(!cart_ready);
+-    if (ImGui::Button(ui_text("Browse"), button_size)) {
++    if (fit_button(ui_text("Browse"), button_size)) {
+         ui_pick_file(m, "Select battery save", {"*.sav", "*.srm"},
+                      "Game Boy battery save (.sav .srm)",
+                      [m, port](const char* path) {
+@@ -3708,7 +3725,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+     ImGui::EndDisabled();
+     ImGui::SameLine(0, gap);
+     ImGui::BeginDisabled(!has_save);
+-    if (ImGui::Button(ui_text("Clear"), button_size))
++    if (fit_button(ui_text("Clear"), button_size))
+         launcher_model_set_tpak_save(m, port, "");
+     ImGui::EndDisabled();
+     ImGui::PopID();
+@@ -3845,7 +3862,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
+             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col(th.control));
+             ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(th.control));
+             ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
+-            ImGui::Button(segs[i].label, ImVec2(seg_w, px(28)));
++            fit_button(segs[i].label, ImVec2(seg_w, px(28)));
+             ImGui::PopStyleColor(4);
+             ImGui::EndDisabled();
+         } else {
+@@ -3853,7 +3870,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
+             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, sel ? col(th.accent) : col(th.control_hovered));
+             ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(th.accent));
+             ImGui::PushStyleColor(ImGuiCol_Text, sel ? col(th.accent_text) : col(th.text));
+-            if (ImGui::Button(segs[i].label, ImVec2(seg_w, px(28))))
++            if (fit_button(segs[i].label, ImVec2(seg_w, px(28))))
+                 launcher_model_set_pad_mode(m, p, segs[i].mode);
+             if (segs[i].mode == RECOMP_LAUNCHER_PAD_MODE_NEGCON &&
+                 ImGui::IsItemHovered())
+@@ -4271,7 +4288,7 @@ void draw_player_panel(LauncherModel* m, const LauncherTheme& th, int p, float w
+         const float gap  = px(th.spacing_sm);
+         const float half = (cw - gap) * 0.5f;
+         const float btnh = px(32);
+-        if (ImGui::Button(ui_text("Configure"), ImVec2(half, btnh))) launcher_model_open_config(m, p);
++        if (fit_button(ui_text("Configure"), ImVec2(half, btnh))) launcher_model_open_config(m, p);
+         ImGui::SameLine(0, gap);
+         const bool on = m->s.player_src[p] != 0;
+         const char* st = ui_text(on ? "connected" : "not assigned");
+@@ -4374,7 +4391,7 @@ static void draw_player_card(LauncherModel* m, const LauncherTheme& th, int p, f
+     {
+         const float btnh = px(32);
+         const float btnw = wide ? px(150.0f) : (cw - gap) * 0.5f;
+-        if (ImGui::Button(ui_text("Configure"), ImVec2(btnw, btnh)))
++        if (fit_button(ui_text("Configure"), ImVec2(btnw, btnh)))
+             launcher_model_open_config(m, p);
+         ImGui::SameLine(0, wide ? px(16.0f) : gap);
+         const bool on = m->s.player_src[p] != 0;
+@@ -4466,7 +4483,7 @@ static void draw_fixed_controller(const RecompLauncherCFixedController& device,
+             const int selected = device.selected_choice ? *device.selected_choice : 0;
+             device.test_input(device.test_context, 0, selected, &test);
+             ImGui::Spacing();
+-            if (ImGui::Button(test.running ? "Stop microphone test" : "Test microphone"))
++            if (fit_button(test.running ? "Stop microphone test" : "Test microphone"))
+                 device.test_input(device.test_context, test.running ? 2 : 1, selected, &test);
+             if (test.running) {
+                 ImGui::ProgressBar(std::clamp(test.level, 0.0f, 1.0f), ImVec2(-1, px(10)), "");
+@@ -4974,7 +4991,7 @@ static void draw_aspect_row(LauncherModel* m, const LauncherTheme& th) {
+         ctrl_w += px(8) + ImGui::CalcTextSize("EXPERIMENTAL").x;
+     row_label_right(row, th, ctrl_w);
+     ImGui::PushID("aspect_ratio");
+-    if (ImGui::Button(launcher_model_aspect_label(m), ImVec2(btn_w, px(30))))
++    if (fit_button(launcher_model_aspect_label(m), ImVec2(btn_w, px(30))))
+         launcher_model_cycle_aspect(m);
+     if (m->aspect_experimental) {
+         ImGui::SameLine(0, px(8));
+@@ -5032,12 +5049,14 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+     if (!m || !m->has_shader) return;
+     row_label("Shader", th, col_w);
+ 
+-    const float browse_w = px(78);
+-    const float folder_w = px(72);
+-    const float clear_w = px(64);
++    const float browse_w = std::max(px(78), button_fit_w(ui_text("Browse")));
++    const float folder_w = std::max(px(72), button_fit_w(ui_text("Folder")));
++    const float clear_w = std::max(px(64), button_fit_w(ui_text("Clear")));
+     const float gap = px(th.spacing_sm);
+     float combo_w = ImGui::GetContentRegionAvail().x - browse_w - folder_w - clear_w - gap * 3.0f;
+-    if (combo_w < px(120)) combo_w = px(120);
++    /* Too narrow for one line: the list keeps this line, the buttons go under it at the right edge. */
++    const bool two_lines = combo_w < px(120);
++    if (two_lines) combo_w = ImGui::GetContentRegionAvail().x;
+ 
+     refresh_shader_presets();
+     std::string current_label = m->s.shader_path[0] ? ui_text("Custom") : ui_text("None");
+@@ -5079,16 +5098,20 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+     if (m->s.shader_path[0] && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+         ImGui::SetTooltip("%s", m->s.shader_path);
+ 
+-    ImGui::SameLine(0, gap);
++    if (two_lines) {
++        const float room = ImGui::GetContentRegionAvail().x - browse_w - folder_w - clear_w - gap * 2.0f;
++        if (room > 0.0f) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + room);
++    } else
++        ImGui::SameLine(0, gap);
+     static const char* kShaderPatterns[] = { "*.glsl", "*.glslp" };
+-    if (ImGui::Button(ui_text("Browse"), ImVec2(browse_w, px(30)))) {
++    if (fit_button(ui_text("Browse"), ImVec2(browse_w, px(30)))) {
+         ui_pick_file(m, "Select GLSL shader", {"*.glsl", "*.glslp"},
+                      "GLSL shader (.glsl .glslp)", [m](const char* path) {
+                          if (path) launcher_model_set_shader_path(m, path);
+                      });
+     }
+     ImGui::SameLine(0, gap);
+-    if (ImGui::Button(ui_text("Folder"), ImVec2(folder_w, px(30)))) {
++    if (fit_button(ui_text("Folder"), ImVec2(folder_w, px(30)))) {
+         std::filesystem::path shader_dir = asset("assets/shaders");
+         std::error_code ec;
+         std::filesystem::create_directories(shader_dir, ec);
+@@ -5100,7 +5123,7 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+         ImGui::SetTooltip("Open assets/shaders to add presets.");
+     ImGui::SameLine(0, gap);
+     ImGui::BeginDisabled(!m->s.shader_path[0]);
+-    if (ImGui::Button(ui_text("Clear"), ImVec2(clear_w, px(30))))
++    if (fit_button(ui_text("Clear"), ImVec2(clear_w, px(30))))
+         launcher_model_clear_shader_path(m);
+     ImGui::EndDisabled();
+ }
+@@ -5198,7 +5221,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+                 launcher_model_cycle_display_layout, launcher_model_display_layout_label);
+             row_label_right("Screen layout", th, lw);
+             ImGui::PushID("screen_layout");
+-            if (ImGui::Button(ui_text(launcher_model_display_layout_label(m)),
++            if (fit_button(ui_text(launcher_model_display_layout_label(m)),
+                               ImVec2(lw, px(30))))
+                 launcher_model_cycle_display_layout(m);
+             ImGui::PopID();
+@@ -5213,7 +5236,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             const float fw = settings_cycle_w(m, "Scaling filter", th,
+                 launcher_model_cycle_scaling_filter, launcher_model_scaling_filter_label);
+             row_label_right("Scaling filter", th, fw);
+-            if (ImGui::Button(ui_text(launcher_model_scaling_filter_label(m)),
++            if (fit_button(ui_text(launcher_model_scaling_filter_label(m)),
+                               ImVec2(fw, px(30))))
+                 launcher_model_cycle_scaling_filter(m);
+         } else if (!m->linear_filter_hidden) {
+@@ -5277,7 +5300,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             ImGui::AlignTextToFramePadding();
+             ImGui::TextColored(col(th.text_muted), "%s", elided);
+             ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
+-            if (ImGui::Button(ui_text("Browse"), ImVec2(bw, px(30)))) {
++            if (fit_button(ui_text("Browse"), ImVec2(bw, px(30)))) {
+                 ui_pick_folder(m, "Select HD pack folder (contains hires.txt)",
+                                [m](const char* path) {
+                                    if (path) launcher_model_set_hdpack_dir(m, path);
+@@ -5298,7 +5321,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float ww = settings_cycle_w(m, "Window size", th,
+             launcher_model_cycle_window_size, launcher_model_window_size_label);
+         row_label_right("Window size", th, ww);
+-        if (ImGui::Button(ui_text(launcher_model_window_size_label(m)), ImVec2(ww, px(30))))
++        if (fit_button(ui_text(launcher_model_window_size_label(m)), ImVec2(ww, px(30))))
+             launcher_model_cycle_window_size(m);
+     } else {
+         row_window_scale(m, th);
+@@ -5400,7 +5423,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             launcher_model_cycle_supersampling, launcher_model_supersampling_label);
+         row_label_right("Supersampling", th, sw);
+         ImGui::PushID("supersampling");
+-        if (ImGui::Button(ui_text(launcher_model_supersampling_label(m)), ImVec2(sw, px(30))))
++        if (fit_button(ui_text(launcher_model_supersampling_label(m)), ImVec2(sw, px(30))))
+             launcher_model_cycle_supersampling(m);
+         ImGui::PopID();
+         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+@@ -5424,7 +5447,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             launcher_model_cycle_display_layout, launcher_model_display_layout_label);
+         row_label_right("Screen layout", th, lw);
+         ImGui::PushID("screen_layout");
+-        if (ImGui::Button(ui_text(launcher_model_display_layout_label(m)),
++        if (fit_button(ui_text(launcher_model_display_layout_label(m)),
+                           ImVec2(lw, px(30))))
+             launcher_model_cycle_display_layout(m);
+         ImGui::PopID();
+@@ -5435,14 +5458,14 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float fw = settings_cycle_w(m, "Scaling filter", th,
+             launcher_model_cycle_scaling_filter, launcher_model_scaling_filter_label);
+         row_label_right("Scaling filter", th, fw);
+-        if (ImGui::Button(ui_text(launcher_model_scaling_filter_label(m)),
++        if (fit_button(ui_text(launcher_model_scaling_filter_label(m)),
+                           ImVec2(fw, px(30))))
+             launcher_model_cycle_scaling_filter(m);
+     } else if (m->has_texture_filter) {
+         const float tw = settings_cycle_w(m, "Texture filtering", th,
+             launcher_model_toggle_texture_filter, launcher_model_texture_filter_label);
+         row_label_right("Texture filtering", th, tw);
+-        if (ImGui::Button(ui_text(launcher_model_texture_filter_label(m)), ImVec2(tw, px(30))))
++        if (fit_button(ui_text(launcher_model_texture_filter_label(m)), ImVec2(tw, px(30))))
+             launcher_model_toggle_texture_filter(m);
+     } else if (!m->linear_filter_hidden) {
+         row_label_right("Linear filtering", th, cb);
+@@ -5468,7 +5491,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             launcher_model_cycle_aa, launcher_model_aa_label);
+         row_label_right("Antialiasing", th, aw);
+         ImGui::PushID("antialiasing");
+-        if (ImGui::Button(ui_text(launcher_model_aa_label(m)), ImVec2(aw, px(30))))
++        if (fit_button(ui_text(launcher_model_aa_label(m)), ImVec2(aw, px(30))))
+             launcher_model_cycle_aa(m);
+         ImGui::PopID();
+     }
+@@ -5484,7 +5507,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::PushID("fmv_filter");
+         const bool aa_off = m->has_antialiasing && m->s.antialiasing == 0;
+         if (aa_off) ImGui::BeginDisabled();
+-        if (ImGui::Button(ui_text(aa_off ? "Nearest"
++        if (fit_button(ui_text(aa_off ? "Nearest"
+                                          : launcher_model_fmv_filter_label(m)),
+                           ImVec2(vw, px(30))))
+             launcher_model_cycle_fmv_filter(m);
+@@ -5516,7 +5539,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float kw = settings_cycle_w(m, "Screen model", th,
+             launcher_model_cycle_screen_kind, launcher_model_screen_kind_label);
+         row_label_right("Screen model", th, kw);
+-        if (ImGui::Button(ui_text(launcher_model_screen_kind_label(m)), ImVec2(kw, px(30))))
++        if (fit_button(ui_text(launcher_model_screen_kind_label(m)), ImVec2(kw, px(30))))
+             launcher_model_cycle_screen_kind(m);
+     }
+ 
+@@ -5555,7 +5578,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+             const float pw = settings_cycle_w(m, "Presentation target", th,
+                 launcher_model_cycle_interp_fps, launcher_model_interp_fps_label);
+             row_label_right("Presentation target", th, pw);
+-            if (ImGui::Button(ui_text(launcher_model_interp_fps_label(m)), ImVec2(pw, px(30))))
++            if (fit_button(ui_text(launcher_model_interp_fps_label(m)), ImVec2(pw, px(30))))
+                 launcher_model_cycle_interp_fps(m);
+         }
+     }
+@@ -5606,7 +5629,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float bw = settings_cycle_w(m, "Rewind buffer", th,
+             launcher_model_cycle_rewind_depth, launcher_model_rewind_depth_label);
+         row_label_right("Rewind buffer", th, bw);
+-        if (ImGui::Button(ui_text(launcher_model_rewind_depth_label(m)), ImVec2(bw, px(30))))
++        if (fit_button(ui_text(launcher_model_rewind_depth_label(m)), ImVec2(bw, px(30))))
+             launcher_model_cycle_rewind_depth(m);
+         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+             ImGui::SetTooltip(
+@@ -5617,7 +5640,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float iw = settings_cycle_w(m, "Rewind interval", th,
+             launcher_model_cycle_rewind_interval, launcher_model_rewind_interval_label);
+         row_label_right("Rewind interval", th, iw);
+-        if (ImGui::Button(ui_text(launcher_model_rewind_interval_label(m)), ImVec2(iw, px(30))))
++        if (fit_button(ui_text(launcher_model_rewind_interval_label(m)), ImVec2(iw, px(30))))
+             launcher_model_cycle_rewind_interval(m);
+         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+             ImGui::SetTooltip(
+@@ -5728,7 +5751,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float fw = settings_cycle_w(m, "Sample rate", th,
+             launcher_model_cycle_freq, launcher_model_freq_label);
+         row_label_right("Sample rate", th, fw);
+-        if (ImGui::Button(ui_text(launcher_model_freq_label(m)),
++        if (fit_button(ui_text(launcher_model_freq_label(m)),
+                           ImVec2(fw, px(30))))
+             launcher_model_cycle_freq(m);
+         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Choose the host audio output sample rate. Game and music speed stay unchanged.");
+@@ -5796,7 +5819,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::AlignTextToFramePadding();
+         ImGui::TextColored(col(th.text_muted), "%s", elided);
+         ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
+-        if (ImGui::Button(ui_text("Browse"), ImVec2(bw, px(30)))) {  // px(30) matches the other settings buttons + the row's frame height (px(28) sat the label high)
++        if (fit_button(ui_text("Browse"), ImVec2(bw, px(30)))) {  // px(30) matches the other settings buttons + the row's frame height (px(28) sat the label high)
+             ui_pick_folder(m, "Select MSU-1 music folder", [m](const char* path) {
+                 if (path) launcher_model_set_msu1_dir(m, path);
+             });
+@@ -5811,7 +5834,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+         const float lw = settings_cycle_w(m, "Language", th,
+             launcher_model_cycle_language, launcher_model_language_label);
+         row_label_right("Language", th, lw);
+-        if (ImGui::Button(ui_text(launcher_model_language_label(m)), ImVec2(lw, px(30))))
++        if (fit_button(ui_text(launcher_model_language_label(m)), ImVec2(lw, px(30))))
+             launcher_model_cycle_language(m);
+     }
+     draw_audio_buffer_setting(m, th);
+@@ -5919,7 +5942,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
+     ImGui::TextColored(col(has_pick ? th.text : th.text_muted), "%s", elided);
+     ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
+                     browse_w);
+-    if (ImGui::Button(ui_text("Select BIOS..."), ImVec2(browse_w, btn_h)))
++    if (fit_button(ui_text("Select BIOS..."), ImVec2(browse_w, btn_h)))
+         request_bios_picker(m, named_bios_picker_title(m), false);
+     // The verdict: what the host found or why the pick was refused.
+     const bool bad = !m->setup_bios_ok || m->bios_pick_rejected;
+@@ -5933,7 +5956,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
+     ImGui::TextColored(col(bad ? th.warn : th.good), "%s", status);
+     ImGui::PopTextWrapPos();
+     if (has_pick) {
+-        if (ImGui::Button(ui_text("Clear"), ImVec2(0, btn_h)))
++        if (fit_button(ui_text("Clear"), ImVec2(0, btn_h)))
+             launcher_model_request_bios_path(m, "");
+         if (ImGui::IsItemHovered())
+             ImGui::SetTooltip("Forget this file and look for %s automatically "
+@@ -5978,7 +6001,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",bp);
+     ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
+                     browse_w);
+-    if (ImGui::Button(ui_text("Browse"), ImVec2(browse_w, btn_h))) {
++    if (fit_button(ui_text("Browse"), ImVec2(browse_w, btn_h))) {
+         request_bios_picker(m,
+                             is_gba ? "Select Game Boy Advance BIOS (gba_bios.bin)"
+                                    : "Select BIOS file",
+@@ -5994,7 +6017,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
+         if (is_psx) {
+             if (!has_pick) ImGui::BeginDisabled();
+-            if (ImGui::Button(ui_text("Use OpenBIOS"), ImVec2(0, btn_h)))
++            if (fit_button(ui_text("Use OpenBIOS"), ImVec2(0, btn_h)))
+                 launcher_model_request_bios_path(m, "");
+             if (!has_pick) ImGui::EndDisabled();
+             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+@@ -6002,7 +6025,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+                                       ? "Switch to bundled OpenBIOS (no rebuild)."
+                                       : "OpenBIOS is already selected.");
+         } else {
+-            if (ImGui::Button(ui_text("Clear"), ImVec2(0, btn_h)))
++            if (fit_button(ui_text("Clear"), ImVec2(0, btn_h)))
+                 launcher_model_request_bios_path(m, "");
+             if (ImGui::IsItemHovered()) {
+                 if (is_gba)
+@@ -6030,7 +6053,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+                              strcmp(m->rom_size, "--") != 0 &&
+                              !m->setup_preparing;
+         if (!can_pgo) ImGui::BeginDisabled();
+-        if (ImGui::Button(ui_text("Optimize FMV Playback"), ImVec2(0, btn_h)))
++        if (fit_button(ui_text("Optimize FMV Playback"), ImVec2(0, btn_h)))
+             launcher_model_request_pgo_optimize(m);
+         if (!can_pgo) {
+             ImGui::EndDisabled();
+@@ -6072,12 +6095,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::SameLine(ImGui::GetCursorPosX() +
+                         ImGui::GetContentRegionAvail().x - bw * 2 -
+                         px(th.spacing_sm));
+-        if (ImGui::Button(manual ? "Live" : "Live ✓", ImVec2(bw, px(28))))
++        if (fit_button(manual ? "Live" : "Live ✓", ImVec2(bw, px(28))))
+             launcher_model_set_solar_source(m, 0);
+         if (ImGui::IsItemHovered())
+             ImGui::SetTooltip("Read the current sunlight where you are.");
+         ImGui::SameLine(0.0f, px(th.spacing_sm));
+-        if (ImGui::Button(manual ? "Fixed ✓" : "Fixed", ImVec2(bw, px(28))))
++        if (fit_button(manual ? "Fixed ✓" : "Fixed", ImVec2(bw, px(28))))
+             launcher_model_set_solar_source(m, 1);
+         if (ImGui::IsItemHovered())
+             ImGui::SetTooltip("Hold a chosen level. Makes no network request.");
+@@ -6111,7 +6134,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+                                set ? m->s.solar_zip : "(not set — sensor stays dark)");
+             ImGui::SameLine(ImGui::GetCursorPosX() +
+                             ImGui::GetContentRegionAvail().x - bw);
+-            if (ImGui::Button(ui_text("Edit"), ImVec2(bw, px(28)))) {
++            if (fit_button(ui_text("Edit"), ImVec2(bw, px(28)))) {
+                 snprintf(s_zip_buf, sizeof(s_zip_buf), "%s", m->s.solar_zip);
+                 s_zip_editing = true;
+             }
+@@ -6124,12 +6147,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+                 ImGui::InputText("##solarzip", s_zip_buf, sizeof(s_zip_buf),
+                                  ImGuiInputTextFlags_EnterReturnsTrue);
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (submitted || ImGui::Button(ui_text("Save"), ImVec2(bw, px(28)))) {
++            if (submitted || fit_button(ui_text("Save"), ImVec2(bw, px(28)))) {
+                 launcher_model_set_solar_zip(m, s_zip_buf);
+                 s_zip_editing = false;
+             }
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (ImGui::Button(ui_text("Cancel"), ImVec2(bw, px(28))))
++            if (fit_button(ui_text("Cancel"), ImVec2(bw, px(28))))
+                 s_zip_editing = false;
+         }
+     }
+@@ -6147,7 +6170,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+                                set ? m->s.solar_country : "us");
+             ImGui::SameLine(ImGui::GetCursorPosX() +
+                             ImGui::GetContentRegionAvail().x - bw);
+-            if (ImGui::Button(ui_text("Edit##cc"), ImVec2(bw, px(28)))) {
++            if (fit_button(ui_text("Edit##cc"), ImVec2(bw, px(28)))) {
+                 snprintf(s_cc_buf, sizeof(s_cc_buf), "%s", m->s.solar_country);
+                 s_cc_editing = true;
+             }
+@@ -6160,12 +6183,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+                 ImGui::InputText("##solarcc", s_cc_buf, sizeof(s_cc_buf),
+                                  ImGuiInputTextFlags_EnterReturnsTrue);
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (submitted || ImGui::Button(ui_text("Save##cc"), ImVec2(bw, px(28)))) {
++            if (submitted || fit_button(ui_text("Save##cc"), ImVec2(bw, px(28)))) {
+                 launcher_model_set_solar_country(m, s_cc_buf);
+                 s_cc_editing = false;
+             }
+             ImGui::SameLine(0, px(th.spacing_sm));
+-            if (ImGui::Button(ui_text("Cancel##cc"), ImVec2(bw, px(28))))
++            if (fit_button(ui_text("Cancel##cc"), ImVec2(bw, px(28))))
+                 s_cc_editing = false;
+         }
+     }
+@@ -6212,9 +6235,6 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+     if (m->has_open_launcher_hotkey) mask |= 1u << LNG_HK_OPEN_LAUNCHER;
+     if (m->has_screenshot_hotkey) mask |= 1u << LNG_HK_SCREENSHOT;
+     // Same responsive grid treatment as the bindings list.
+-    const float cell_w = px(280.0f);
+-    int cols = (int)(ImGui::GetContentRegionAvail().x / cell_w);
+-    cols = cols < 1 ? 1 : (cols > 3 ? 3 : cols);
+     // Uniform label column: measure the widest bound hotkey name up front so
+     // every bind button in the grid starts at the same x within its cell —
+     // aligned left edges (and, since the buttons are fixed-width, aligned right
+@@ -6226,6 +6246,14 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+         if (w > label_w) label_w = w;
+     }
+     label_w += px(16.0f);   // gap between label and its bind button
++    // The buttons share one width too: the widest binding shown now, or the capture prompt.
++    float bind_w = std::max(px(130), button_fit_w(ui_text("[ press... ]")));
++    for (int h = 0; h < LNG_HK_COUNT; ++h)
++        if ((mask & (1u << h)) && m->hotkeys[h][0])
++            bind_w = std::max(bind_w, button_fit_w(m->hotkeys[h]));
++    const float cell_w = std::max(px(280.0f), label_w + bind_w + px(20.0f));
++    int cols = (int)(ImGui::GetContentRegionAvail().x / cell_w);
++    cols = cols < 1 ? 1 : (cols > 3 ? 3 : cols);
+     if (ImGui::BeginTable("hk", cols)) {
+         for (int h = 0; h < LNG_HK_COUNT; ++h) {
+             if (!(mask & (1u << h))) continue;
+@@ -6254,7 +6282,7 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+             }
+             if (duplicate >= 0) ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
+             if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-            if (ImGui::Button(lbl, ImVec2(px(130), 0)))
++            if (fit_button(lbl, ImVec2(bind_w, 0)))
+                 launcher_model_begin_hk_capture(m, (LngHotkey)h);
+             if (cap) ImGui::PopStyleColor();
+             if (duplicate >= 0) {
+@@ -6643,7 +6671,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+                  * "(unbound)" twice -- the same ID, and Dear ImGui's conflict
+                  * warning over the Fast-forward toggle row. Scope each column. */
+                 ImGui::PushID("key");
+-                if (ImGui::Button(
++                if (fit_button(
+                         capture_key ? "[ press a key... ]" :
+                             settings_key_label(m->s.assist_key_bind[action]),
+                         ImVec2(px(170), 0)))
+@@ -6657,7 +6685,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+                 char pad[112];
+                 assist_pad_label(m, m->s.assist_pad_bind[action], pad, sizeof pad);
+                 ImGui::PushID("pad");
+-                if (ImGui::Button(
++                if (fit_button(
+                         capture_pad ? "[ press a button... ]" : pad,
+                         ImVec2(px(170), 0)))
+                     launcher_model_begin_assist_capture(m, action, true);
+@@ -6669,7 +6697,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+     }
+     if (pad_col) draw_assist_pad_chord_hint(m, th);
+     else         draw_assist_pad_unavailable_hint(m, th);
+-    if (show_reset && ImGui::Button(m->has_assist_tools
++    if (show_reset && fit_button(m->has_assist_tools
+                                         ? "Reset Assist Controls"
+                                         : "Reset Host Shortcuts")) {
+         launcher_model_reset_assist_bindings(m);
+@@ -6702,7 +6730,7 @@ static void draw_fractional_fast_forward(LauncherModel* m) {
+     for (int preset = 2; preset <= 5; ++preset) {
+         if (preset > 2) ImGui::SameLine();
+         char label[8]; snprintf(label, sizeof(label), "%dx", preset);
+-        if (ImGui::Button(label)) m->s.assist_fast_forward_multiplier = preset * m->assist_fast_forward_divisor;
++        if (fit_button(label)) m->s.assist_fast_forward_multiplier = preset * m->assist_fast_forward_divisor;
+         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Select this fast-forward speed preset.");
+     }
+     int mode = m->s.fast_forward_toggle_mode ? 1 : 0;
+@@ -6751,7 +6779,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+                                !m->capture_pad && m->capture_btn == action;
+             /* Per-column IDs: see draw_assist_binding_editor. */
+             ImGui::PushID("key");
+-            if (ImGui::Button(
++            if (fit_button(
+                     capture_key ? "[ key... ]" :
+                         settings_key_label(m->s.assist_key_bind[action]),
+                     ImVec2(-FLT_MIN, 0)))
+@@ -6764,7 +6792,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+                 char pad[112];
+                 assist_pad_label(m, m->s.assist_pad_bind[action], pad, sizeof pad);
+                 ImGui::PushID("pad");
+-                if (ImGui::Button(capture_pad ? "[ button... ]" : pad,
++                if (fit_button(capture_pad ? "[ button... ]" : pad,
+                                   ImVec2(-FLT_MIN, 0)))
+                     launcher_model_begin_assist_capture(m, action, true);
+                 ImGui::PopID();
+@@ -7006,13 +7034,13 @@ static void draw_kb_profile_row(LauncherModel* m, const LauncherTheme& th, int p
+         ImGui::EndCombo();
+     }
+     ImGui::SameLine();
+-    if (ImGui::Button("Load"))
++    if (fit_button("Load"))
+         kb_profile_note(launcher_binds_kb_profile_load(m, p + 1, row.selected),
+                         "Profile loaded", row.selected);
+     if (ImGui::IsItemHovered())
+         ImGui::SetTooltip("Put the keys of \"%s\" on Player %d.", row.selected, p + 1);
+     ImGui::SameLine();
+-    if (ImGui::Button("Save as...")) {
++    if (fit_button("Save as...")) {
+         std::snprintf(row.edit, sizeof(row.edit), "%s", builtin ? "" : row.selected);
+         row.save_open = true;
+     }
+@@ -7021,12 +7049,12 @@ static void draw_kb_profile_row(LauncherModel* m, const LauncherTheme& th, int p
+                           p + 1, launcher_binds_kb_profiles_dir(m));
+     ImGui::SameLine();
+     ImGui::BeginDisabled(builtin);
+-    if (ImGui::Button("Rename")) {
++    if (fit_button("Rename")) {
+         std::snprintf(row.edit, sizeof(row.edit), "%s", row.selected);
+         row.rename_open = true;
+     }
+     ImGui::SameLine();
+-    if (ImGui::Button("Delete")) row.delete_open = true;
++    if (fit_button("Delete")) row.delete_open = true;
+     ImGui::EndDisabled();
+     if (builtin && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+         ImGui::SetTooltip("Default is built in. It cannot be renamed or deleted.");
+@@ -7053,13 +7081,13 @@ static void draw_kb_profile_row(LauncherModel* m, const LauncherTheme& th, int p
+                                             true);
+         const char* same = ok ? kb_profile_listed(row, name) : nullptr;
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             row.save_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+         ImGui::BeginDisabled(!ok);
+-        if (ImGui::Button(same ? "Replace" : "Save", ImVec2(px(120), 0)) && ok) {
++        if (fit_button(same ? "Replace" : "Save", ImVec2(px(120), 0)) && ok) {
+             const int result =
+                 launcher_binds_kb_profile_save_as(m, p + 1, name, same ? 1 : 0);
+             if (result == RUI_KBP_OK)
+@@ -7080,13 +7108,13 @@ static void draw_kb_profile_row(LauncherModel* m, const LauncherTheme& th, int p
+         const bool ok = kb_profile_name_box(th, "##kb_profile_rename", name, sizeof(name),
+                                             "A profile of that name exists.", false);
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             row.rename_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+         ImGui::BeginDisabled(!ok);
+-        if (ImGui::Button("Rename", ImVec2(px(120), 0)) && ok) {
++        if (fit_button("Rename", ImVec2(px(120), 0)) && ok) {
+             const int result = launcher_binds_kb_profile_rename(m, row.selected, name);
+             if (result == RUI_KBP_OK)
+                 std::snprintf(row.selected, sizeof(row.selected), "%s", name);
+@@ -7105,12 +7133,12 @@ static void draw_kb_profile_row(LauncherModel* m, const LauncherTheme& th, int p
+         ImGui::Text("Delete the profile \"%s\"? Every game loses it.", row.selected);
+         ImGui::TextColored(col(th.text_muted), "The keys in use do not change.");
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             row.delete_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+-        if (ImGui::Button("Delete", ImVec2(px(120), 0))) {
++        if (fit_button("Delete", ImVec2(px(120), 0))) {
+             std::snprintf(name, sizeof(name), "%s", row.selected);
+             kb_profile_note(launcher_binds_kb_profile_delete(m, name),
+                             "Profile deleted", name);
+@@ -7133,7 +7161,7 @@ static void draw_kb_load_file_button(LauncherModel* m, int p) {
+     ImGui::SameLine();
+     if (ImGui::GetCursorPosX() > right - load_w) ImGui::NewLine();
+     ImGui::SetCursorPosX(right - load_w);
+-    if (ImGui::Button("Load from file", ImVec2(load_w, 0))) {
++    if (fit_button("Load from file", ImVec2(load_w, 0))) {
+         const int player = p + 1;
+         ui_pick_file(m, "Load keyboard profile", {"*.ini"},
+                      "Keybinds profile (*.ini)",
+@@ -7198,26 +7226,26 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+ 
+             ImGui::SameLine();
+             if (!can_pad) ImGui::BeginDisabled();
+-            if (ImGui::Button("Save Profile"))
++            if (fit_button("Save Profile"))
+                 launcher_binds_save_snes_gamepad(m, p + 1);
+             if (ImGui::IsItemHovered() && can_pad)
+                 ImGui::SetTooltip("Store this controller's mapping, name and "
+                                   "deadzone so it comes back next time it is "
+                                   "selected");
+             ImGui::SameLine();
+-            if (ImGui::Button("Rename")) {
++            if (fit_button("Rename")) {
+                 std::snprintf(s_snes_rename_buf, sizeof(s_snes_rename_buf),
+                               "%s", m->player_pad_name[p]);
+                 s_snes_rename_open = true;
+             }
+             {
+-                const float del_w = px(130.0f);
++                const float del_w = std::max(px(130.0f), button_fit_w("Delete Profile"));
+                 const float right = ImGui::GetWindowContentRegionMax().x;
+-                if (right - del_w > ImGui::GetCursorPosX())
++                // The button before this one ends here (the cursor is already on the next line).
++                const float prev = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + ImGui::GetScrollX();
++                if (right - del_w >= prev + ImGui::GetStyle().ItemSpacing.x)
+                     ImGui::SameLine(right - del_w);
+-                else
+-                    ImGui::SameLine();
+-                if (ImGui::Button("Delete Profile", ImVec2(del_w, 0)))
++                if (fit_button("Delete Profile", ImVec2(del_w, 0)))
+                     launcher_binds_delete_snes_gamepad(m, p + 1);
+                 if (ImGui::IsItemHovered() && can_pad)
+                     ImGui::SetTooltip("Forget this controller's saved profile. "
+@@ -7237,14 +7265,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     sizeof(s_snes_rename_buf),
+                     ImGuiInputTextFlags_EnterReturnsTrue);
+                 ImGui::Spacing();
+-                if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++                if (fit_button("Cancel", ImVec2(px(120), 0))) {
+                     s_snes_rename_open = false;
+                     ImGui::CloseCurrentPopup();
+                 }
+                 ImGui::SameLine();
+                 const bool ok = s_snes_rename_buf[0] != '\0';
+                 ImGui::BeginDisabled(!ok);
+-                if ((ImGui::Button("OK", ImVec2(px(120), 0)) || enter) && ok) {
++                if ((fit_button("OK", ImVec2(px(120), 0)) || enter) && ok) {
+                     launcher_binds_rename_snes_gamepad(m, p + 1,
+                                                        s_snes_rename_buf);
+                     s_snes_rename_open = false;
+@@ -7269,7 +7297,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+ 
+             ImGui::SameLine();
+             if (!can_pad) ImGui::BeginDisabled();
+-            if (ImGui::Button(ui_text("Save Profile"))) {
++            if (fit_button(ui_text("Save Profile"))) {
+                 launcher_binds_save_n64_gamepad(m, p + 1);
+                 s_n64_saved_until = ImGui::GetTime() + 2.5;
+             }
+@@ -7278,7 +7306,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                                   "deadzone so it comes back next time it is "
+                                   "selected");
+             ImGui::SameLine();
+-            if (ImGui::Button(ui_text("Rename Gamepad"))) {
++            if (fit_button(ui_text("Rename Gamepad"))) {
+                 std::snprintf(s_n64_rename_buf, sizeof(s_n64_rename_buf),
+                               "%s", m->player_pad_name[p]);
+                 s_n64_rename_open = true;
+@@ -7290,7 +7318,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     ImGui::SameLine(right - del_w);
+                 else
+                     ImGui::SameLine();
+-                if (ImGui::Button(ui_text("Delete Gamepad"), ImVec2(del_w, 0)))
++                if (fit_button(ui_text("Delete Gamepad"), ImVec2(del_w, 0)))
+                     launcher_binds_delete_n64_gamepad(m, p + 1);
+                 if (ImGui::IsItemHovered() && can_pad)
+                     ImGui::SetTooltip("Forget this controller's saved mapping, "
+@@ -7312,14 +7340,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     sizeof(s_n64_rename_buf),
+                     ImGuiInputTextFlags_EnterReturnsTrue);
+                 ImGui::Spacing();
+-                if (ImGui::Button(ui_text("Cancel"), ImVec2(px(120), 0))) {
++                if (fit_button(ui_text("Cancel"), ImVec2(px(120), 0))) {
+                     s_n64_rename_open = false;
+                     ImGui::CloseCurrentPopup();
+                 }
+                 ImGui::SameLine();
+                 const bool ok = s_n64_rename_buf[0] != '\0';
+                 ImGui::BeginDisabled(!ok);
+-                if ((ImGui::Button("OK", ImVec2(px(120), 0)) || enter) && ok) {
++                if ((fit_button("OK", ImVec2(px(120), 0)) || enter) && ok) {
+                     launcher_binds_rename_n64_gamepad(m, p + 1, s_n64_rename_buf);
+                     s_n64_rename_open = false;
+                     ImGui::CloseCurrentPopup();
+@@ -7336,7 +7364,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                                  m->s.player_gamepad_guid[p][0];
+             ImGui::SameLine();
+             if (!can_pad) ImGui::BeginDisabled();
+-            if (ImGui::Button(ui_text("Rename Gamepad"))) {
++            if (fit_button(ui_text("Rename Gamepad"))) {
+                 std::snprintf(s_rename_buf, sizeof(s_rename_buf), "%s",
+                               m->player_pad_name[p]);
+                 s_rename_open = true;
+@@ -7349,7 +7377,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                 const float right = ImGui::GetWindowContentRegionMax().x;
+                 ImGui::SameLine(right - del_w);
+                 if (!can_pad) ImGui::BeginDisabled();
+-                if (ImGui::Button(ui_text("Delete Gamepad"), ImVec2(del_w, 0)))
++                if (fit_button(ui_text("Delete Gamepad"), ImVec2(del_w, 0)))
+                     launcher_binds_delete_psx_gamepad(m, p + 1);
+                 if (!can_pad) ImGui::EndDisabled();
+             }
+@@ -7365,14 +7393,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     "##rename_pad", s_rename_buf, sizeof(s_rename_buf),
+                     ImGuiInputTextFlags_EnterReturnsTrue);
+                 ImGui::Spacing();
+-                if (ImGui::Button(ui_text("Cancel"), ImVec2(px(120), 0))) {
++                if (fit_button(ui_text("Cancel"), ImVec2(px(120), 0))) {
+                     s_rename_open = false;
+                     ImGui::CloseCurrentPopup();
+                 }
+                 ImGui::SameLine();
+                 const bool ok = s_rename_buf[0] != '\0';
+                 ImGui::BeginDisabled(!ok);
+-                if ((ImGui::Button("OK", ImVec2(px(120), 0)) || enter) && ok) {
++                if ((fit_button("OK", ImVec2(px(120), 0)) || enter) && ok) {
+                     launcher_binds_rename_psx_gamepad(m, p + 1, s_rename_buf);
+                     s_rename_open = false;
+                     ImGui::CloseCurrentPopup();
+@@ -7398,6 +7426,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+             if (ImGui::SliderInt("##dz", &dz, 0, hi, "%d%%",
+                                  ImGuiSliderFlags_AlwaysClamp))
+                 launcher_model_set_deadzone(m, p, dz);
++            if (ImGui::IsItemDeactivatedAfterEdit())
++                launcher_binds_save_snes_deadzone(m, p + 1);
+         }
+     } end_panel();
+ 
+@@ -7619,7 +7649,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     if (capturing)
+                         ImGui::PushStyleColor(
+                             ImGuiCol_Button, col(th.accent));
+-                    if (ImGui::Button(
++                    if (fit_button(
+                             capturing ? "[ press a key... ]"
+                                       : m->camera_binds[action],
+                             ImVec2(-FLT_MIN, 0)))
+@@ -7635,7 +7665,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                 ImGui::EndTable();
+             }
+             ImGui::Spacing();
+-            if (ImGui::Button("Reset Camera Bindings"))
++            if (fit_button("Reset Camera Bindings"))
+                 launcher_binds_reset_camera(m);
+             if (m->camera_capturing)
+                 ImGui::TextColored(
+@@ -7764,7 +7794,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                                     ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
+                                 else if (slot && unbound)
+                                     ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
+-                                if (ImGui::Button(chip, ImVec2(chip_w, 0))) {
++                                if (fit_button(chip, ImVec2(chip_w, 0))) {
+                                     m->map_all_active = false;
+                                     launcher_model_begin_capture_slot(m, b, slot);
+                                 }
+@@ -7815,10 +7845,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     ImGui::EndTable();
+                 }
+                 ImGui::Spacing();
+-                if (ImGui::Button("Map All Bindings"))
++                if (fit_button("Map All Bindings"))
+                     launcher_model_begin_map_all(m);
+                 ImGui::SameLine();
+-                if (ImGui::Button("Reset to Defaults"))
++                if (fit_button("Reset to Defaults"))
+                     launcher_binds_reset_player(m, m->cfg_player + 1);
+                 // Named profiles of these keys, shared by every game. Every
+                 // rebind is written to keybinds.ini as it is made, so the
+@@ -7871,7 +7901,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                             const char* chip = wait_rel ? "[ release button... ]"
+                                               : cap     ? "[ press a button... ]"
+                                                         : pl;
+-                            if (ImGui::Button(chip, ImVec2(chip_w, 0))) {
++                            if (fit_button(chip, ImVec2(chip_w, 0))) {
+                                 m->map_all_active = false;
+                                 m->map_all_wait_release = false;
+                                 launcher_model_begin_pad_capture(m, b);
+@@ -7889,14 +7919,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     ImGui::EndTable();
+                 }
+                 ImGui::Spacing();
+-                if (ImGui::Button("Map All Bindings")) {
++                if (fit_button("Map All Bindings")) {
+                     launcher_model_begin_map_all(m);
+                     if (m->capturing && (m->player_pad_id[p] || m->s.player_gamepad_instance[p]) &&
+                         !launcher_input_gamepad_at_rest(m->player_pad_id[p]))
+                         m->map_all_wait_release = true;
+                 }
+                 ImGui::SameLine();
+-                if (ImGui::Button("Reset to Defaults"))
++                if (fit_button("Reset to Defaults"))
+                     launcher_binds_reset_player(m, m->cfg_player + 1);
+                 // Save Profile — name, choice, mappings, and deadzone for this GUID.
+                 static double s_profile_saved_until = 0.0;
+@@ -7904,7 +7934,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                     const float save_w = px(120.0f);
+                     const float right = ImGui::GetWindowContentRegionMax().x;
+                     ImGui::SameLine(right - save_w);
+-                    if (ImGui::Button("Save Profile", ImVec2(save_w, 0))) {
++                    if (fit_button("Save Profile", ImVec2(save_w, 0))) {
+                         launcher_binds_save_psx_gamepad(m, p + 1);
+                         s_profile_saved_until = ImGui::GetTime() + 2.5;
+                     }
+@@ -8006,7 +8036,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+         const bool gba_pad_alternates = pad_src && !settings_player_binds &&
+             bind_prof && bind_prof->id && !strcmp(bind_prof->id,"gba");
+         const bool two_chip = (bpi >= 2) || gba_pad_alternates;
+-        const float chip_w   = two_chip ? px(118.0f) : px(160.0f);
++        const float chip_w   = two_chip ? px(118.0f) : std::max(px(160.0f), button_fit_w("D-Pad Right"));
+         const float chip_gap = px(6.0f);
+         const float cell_w = two_chip
+             ? (label_col_w + chip_w + chip_gap + chip_w + px(16.0f))
+@@ -8021,8 +8051,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+         // Only when the declared grid matches the buttons actually shown: a pad
+         // MODE can reduce the active count, and an order naming a hidden button
+         // would put a control on screen for an input this mode does not have.
++        // And only when all its columns fit; a narrow window gets fewer columns.
+         const bool vertical = order && order_rows > 0 && order_cols > 0 &&
+-                              order_rows * order_cols == nbtn;
++                              order_rows * order_cols == nbtn &&
++                              (order_cols * cell_w <= ImGui::GetContentRegionAvail().x || two_chip);
+ 
+         int cols;
+         if (vertical) {
+@@ -8067,7 +8099,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                             ? "[ press a key... ]"
+                             : (slot == 0 ? m->binds[p][b] : m->binds_alt[p][b]);
+                         if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-                        if (ImGui::Button(txt, ImVec2(chip_w, 0)))
++                        if (fit_button(txt, ImVec2(chip_w, 0)))
+                             launcher_model_begin_capture_slot(m, b, slot);
+                         if (cap) ImGui::PopStyleColor();
+                         ImGui::PopID();
+@@ -8088,7 +8120,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                         : (slot ? m->pad_binds_alt[p][b] : m->pad_binds[p][b]);
+                     if (!pl[0]) pl="(unbound)";
+                     if (cap_pad) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
+-                    if (ImGui::Button(cap_pad ? "[ press a button... ]" : pl, ImVec2(chip_w, 0))) {
++                    if (fit_button(cap_pad ? "[ press a button... ]" : pl, ImVec2(chip_w, 0))) {
+                         launcher_model_begin_pad_capture(m, b);
+                         m->capture_slot=slot;
+                     }
+@@ -8108,7 +8140,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+                         : m->binds[p][b];
+                     const char* key_prompt = m->has_mouse_button_binds
+                         ? "Press key or click" : "[ press a key... ]";
+-                    if (ImGui::Button(cap_key ? key_prompt : key_text, ImVec2(chip_w, 0)))
++                    if (fit_button(cap_key ? key_prompt : key_text, ImVec2(chip_w, 0)))
+                         launcher_model_begin_capture(m, b);
+                     if (cap_key) ImGui::PopStyleColor();
+                 }
+@@ -8176,16 +8208,16 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+         }
+ 
+         if (automap_running) {
+-            if (ImGui::Button("Cancel Auto Map")) {
++            if (fit_button("Cancel Auto Map")) {
+                 s_automap_i = -1;
+                 s_automap_player = -1;
+             }
+-        } else if (ImGui::Button("Auto Map All")) {
++        } else if (fit_button("Auto Map All")) {
+             s_automap_i = 0;
+             s_automap_player = p;
+         }
+         ImGui::SameLine();
+-        if (ImGui::Button("Reset to Defaults")) {
++        if (fit_button("Reset to Defaults")) {
+             if (settings_player_binds)
+                 launcher_model_reset_player_bindings(m, m->cfg_player);
+             else
+@@ -8842,7 +8874,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
+             ImGui::SameLine(0, px(6));
+             ImGui::TextColored(col(th.text_muted), "@%s", uname);
+         }
+-        if (ImGui::Button("Sign out", ImVec2(px(120), 0)) && np->account_sign_out) {
++        if (fit_button("Sign out", ImVec2(px(120), 0)) && np->account_sign_out) {
+             np->account_sign_out(np->ctx);
+             m->netplay_name_error[0] = '\0';
+         }
+@@ -8859,7 +8891,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
+                            "Sign in with Discord so your name is yours across "
+                            "sessions. Online play requires sign-in; LAN does not.");
+         ImGui::PopTextWrapPos();
+-        if (ImGui::Button("Sign in with Discord", ImVec2(px(200), 0)) &&
++        if (fit_button("Sign in with Discord", ImVec2(px(200), 0)) &&
+             np->account_login_begin) {
+             if (np->account_login_begin(np->ctx) != 0) {
+                 const char* e = np->account_error ? np->account_error(np->ctx) : nullptr;
+@@ -8914,7 +8946,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
+             ImGui::PopTextWrapPos();
+         }
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             /* "Do they still have no name?" must ask the EFFECTIVE name. A
+              * signed-in player's name is the account handle; s.netplay_player_name
+              * is only the guest/LAN fallback and is routinely empty for them. Asking
+@@ -8936,7 +8968,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::SameLine();
+         const bool valid_name = m->netplay_name_edit[0] != '\0';
+         ImGui::BeginDisabled(!valid_name);
+-        if ((ImGui::Button("Save", ImVec2(px(120), 0)) || save) && valid_name) {
++        if ((fit_button("Save", ImVec2(px(120), 0)) || save) && valid_name) {
+             /* Refused: keep the modal open, say so, and keep the old name --
+              * the player picks another. Nothing is sent, so a refused name
+              * never reaches a peer even for the frame it took to notice. */
+@@ -9122,7 +9154,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+             if (!np->automatch_ruleset_get || !np->automatch_ruleset_get(np->ctx, i, &r))
+                 continue;
+             ImGui::PushID(i);
+-            if (ImGui::Button(r.label[0] ? r.label : r.id, ImVec2(px(280), px(34)))) {
++            if (fit_button(r.label[0] ? r.label : r.id, ImVec2(px(280), px(34)))) {
+                 np_automatch_queue(m, r.id);
+                 m->netplay_automatch_picker_open = false;
+                 ImGui::CloseCurrentPopup();
+@@ -9136,7 +9168,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+         }
+         if (n == 0)
+             ImGui::TextColored(col(th.warn), "This server has no automatch queues.");
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             m->netplay_automatch_picker_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+@@ -9207,11 +9239,11 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+                 ImGui::TextColored(f.accept_secs_left <= 5 ? col(th.warn) : col(th.text),
+                                    "Auto-declines in %ds", f.accept_secs_left);
+             ImGui::Spacing();
+-            if (ImGui::Button("Accept", ImVec2(px(140), px(34)))) {
++            if (fit_button("Accept", ImVec2(px(140), px(34)))) {
+                 if (np->automatch_accept) np->automatch_accept(np->ctx, 1);
+             }
+             ImGui::SameLine();
+-            if (ImGui::Button("Decline", ImVec2(px(140), px(34)))) {
++            if (fit_button("Decline", ImVec2(px(140), px(34)))) {
+                 if (np->automatch_accept) np->automatch_accept(np->ctx, 0);
+             }
+             /* Say the cost before it is paid. Declining is allowed; being
+@@ -9269,7 +9301,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
+                 ImGui::TextColored(col(lvl == RECOMP_MOD_BLOCKED ? th.warn : th.text_muted),
+                                    "%s", lvl == RECOMP_MOD_BLOCKED ? "Blocked" : "Ignored");
+                 ImGui::TableSetColumnIndex(2);
+-                if (ImGui::Button("Remove", ImVec2(px(84), 0))) {
++                if (fit_button("Remove", ImVec2(px(84), 0))) {
+                     recomp_moderation_set(key, name, RECOMP_MOD_NONE);
+                     ImGui::PopID();
+                     break;   /* the list shifted under us */
+@@ -9280,7 +9312,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
+         }
+     }
+     ImGui::Spacing();
+-    if (ImGui::Button("Close", ImVec2(px(120), 0))) {
++    if (fit_button("Close", ImVec2(px(120), 0))) {
+         m->netplay_moderation_modal_open = false;
+         ImGui::CloseCurrentPopup();
+     }
+@@ -9356,7 +9388,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
+     }
+ 
+     ImGui::Spacing();
+-    if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++    if (fit_button("Cancel", ImVec2(px(120), 0))) {
+         m->netplay_report_modal_open = false;
+         ImGui::CloseCurrentPopup();
+     }
+@@ -9364,7 +9396,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
+     const auto* np = np_cb(m);
+     const bool can_send = np && np->chat_report && m->netplay_report_mid[0];
+     ImGui::BeginDisabled(!can_send);
+-    if (ImGui::Button("Send Report", ImVec2(px(150), 0))) {
++    if (fit_button("Send Report", ImVec2(px(150), 0))) {
+         const char* mids[1] = { m->netplay_report_mid };
+         const int rc = np->chat_report(np->ctx, mids, 1,
+                                        kReasons[m->netplay_report_reason].id,
+@@ -9413,14 +9445,14 @@ void draw_netplay_direct_modal(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::Spacing();
+         if (m->netplay_status[0])
+             ImGui::TextColored(col(th.warn), "%s", m->netplay_status);
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             m->netplay_direct_modal_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+         const bool can_join = m->netplay_direct_ip[0] && np_valid_port(m->netplay_direct_port);
+         ImGui::BeginDisabled(!can_join);
+-        if (ImGui::Button("Join Direct", ImVec2(px(140), 0))) {
++        if (fit_button("Join Direct", ImVec2(px(140), 0))) {
+             const auto* np = np_cb(m);
+             if (np && np->join) {
+                 char lobby_id[96];
+@@ -9473,7 +9505,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
+                                      sizeof(m->netplay_lobby_url),
+                                      ImGuiInputTextFlags_EnterReturnsTrue);
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             const auto* np = np_cb(m);
+             const char* current = np && np->default_url ? np->default_url(np->ctx) : "";
+             std::snprintf(m->netplay_lobby_url, sizeof(m->netplay_lobby_url), "%s",
+@@ -9484,7 +9516,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::SameLine();
+         const bool valid_url = m->netplay_lobby_url[0] != '\0';
+         ImGui::BeginDisabled(!valid_url);
+-        if ((ImGui::Button("Save", ImVec2(px(120), 0)) || save) && valid_url) {
++        if ((fit_button("Save", ImVec2(px(120), 0)) || save) && valid_url) {
+             const auto* np = np_cb(m);
+             if (np && np->set_lobby_url)
+                 np->set_lobby_url(np->ctx, m->netplay_lobby_url);
+@@ -9708,7 +9740,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::InputText("##host_password", m->netplay_host_password,
+                          sizeof(m->netplay_host_password), ImGuiInputTextFlags_Password);
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             host_create_status[0] = '\0';
+             m->netplay_host_modal_open = false;
+             ImGui::CloseCurrentPopup();
+@@ -9721,7 +9753,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
+             std::strcmp(m->netplay_host_ip, "Detecting...") != 0 &&
+             launcher_model_netplay_disc_ok(m);
+         ImGui::BeginDisabled(!can_create);
+-        if (ImGui::Button("Create Lobby", ImVec2(px(150), 0))) {
++        if (fit_button("Create Lobby", ImVec2(px(150), 0))) {
+             /* A room title is refused, not masked: it sits in the lobby
+              * browser in front of everyone shopping for a game. Caught here
+              * so the host renames the room before it is created, rather than
+@@ -9856,12 +9888,12 @@ void draw_netplay_password_modal(LauncherModel* m, const LauncherTheme& th) {
+         if (m->netplay_status[0])
+             ImGui::TextColored(col(th.warn), "%s", m->netplay_status);
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             m->netplay_password_modal_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+-        if (ImGui::Button("Join", ImVec2(px(120), 0))) {
++        if (fit_button("Join", ImVec2(px(120), 0))) {
+             const auto* np = np_cb(m);
+             RecompLauncherCNetplayLobby row{};
+             if (np && np->list_get && np->join &&
+@@ -10469,7 +10501,7 @@ static void draw_lobby_seat_row(LauncherModel* m,
+                 /* Empty label + manual glyph draw: emoji fonts have uneven
+                  * metrics so ButtonTextAlign alone leaves the boot off-center. */
+                 const bool pressed =
+-                    ImGui::Button("##kick", ImVec2(kick_btn, kick_btn));
++                    fit_button("##kick", ImVec2(kick_btn, kick_btn));
+                 {
+                     const char* boot = reinterpret_cast<const char*>(u8"\U0001F97E");
+                     const ImVec2 rmin = ImGui::GetItemRectMin();
+@@ -10800,7 +10832,7 @@ static void draw_lobby_room_panel(LauncherModel* m, const LauncherTheme& th,
+             np_copyable_readonly_input("##lobby_public_ip", m->netplay_public_ip,
+                                        sizeof(m->netplay_public_ip), th);
+             ImGui::SameLine(0, gap);
+-            if (ImGui::Button("?", ImVec2(help_sz, help_sz))) {
++            if (fit_button("?", ImVec2(help_sz, help_sz))) {
+                 /* tooltip on hover only */
+             }
+             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+@@ -10950,7 +10982,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+             ImGui::SameLine();
+             {
+                 const float help_sz = ImGui::GetFrameHeight();
+-                if (ImGui::Button("?##input_delay_help", ImVec2(help_sz, help_sz))) {
++                if (fit_button("?##input_delay_help", ImVec2(help_sz, help_sz))) {
+                 }
+                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+                     ImGui::BeginTooltip();
+@@ -11017,7 +11049,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+             ImGui::SameLine();
+             {
+                 const float help_sz = ImGui::GetFrameHeight();
+-                if (ImGui::Button("?##input_prediction_help",
++                if (fit_button("?##input_prediction_help",
+                                  ImVec2(help_sz, help_sz))) {
+                 }
+                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+@@ -11122,10 +11154,10 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+     ImGui::Spacing();
+     char label[64];
+     std::snprintf(label, sizeof(label), "Select %s…", noun);
+-    if (ImGui::Button(label, ImVec2(px(180), 0)))
++    if (fit_button(label, ImVec2(px(180), 0)))
+         lobby_pick_game_rom(m);
+     ImGui::SameLine();
+-    if (ImGui::Button("Later", ImVec2(px(120), 0))) {
++    if (fit_button("Later", ImVec2(px(120), 0))) {
+         s_lobby_rom_dismissed = true;
+         ImGui::CloseCurrentPopup();
+     }
+@@ -11191,7 +11223,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+                            file.resource.status[0] ? file.resource.status
+                                                    : "Not selected");
+         ImGui::PopTextWrapPos();
+-        if (ImGui::Button(file.resource.path[0] ? "Change file"
++        if (fit_button(file.resource.path[0] ? "Change file"
+                                                 : "Select file"))
+             pick_mod_feature_resource(m, file.package_id.c_str(),
+                                       file.feature_id.c_str(), file.resource);
+@@ -11199,7 +11231,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+     }
+     ImGui::Separator();
+     ImGui::Spacing();
+-    if (ImGui::Button("Later", ImVec2(px(120), 0))) {
++    if (fit_button("Later", ImVec2(px(120), 0))) {
+         s_lobby_files_open = false;
+         ImGui::CloseCurrentPopup();
+     }
+@@ -11455,11 +11487,11 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+                         ImGui::ProgressBar(progress / 100.0f,
+                                            ImVec2(px(320), 0));
+                         ImGui::SameLine();
+-                        if (ImGui::Button("Cancel", ImVec2(px(100), 0)) &&
++                        if (fit_button("Cancel", ImVec2(px(100), 0)) &&
+                             np->mod_xfer_cancel) {
+                             np->mod_xfer_cancel(np->ctx);
+                         }
+-                    } else if (ImGui::Button(missing_n > 1 ? "Download All"
++                    } else if (fit_button(missing_n > 1 ? "Download All"
+                                                           : "Download",
+                                              ImVec2(px(200), 0))) {
+                         const int rc = np->lobby_mods_download
+@@ -11574,7 +11606,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+             ImGui::PopTextWrapPos();
+         }
+         ImGui::Spacing();
+-        if (ImGui::Button("Close", ImVec2(px(120), 0))) {
++        if (fit_button("Close", ImVec2(px(120), 0))) {
+             m->netplay_lobby_mods_open = false;
+             ImGui::CloseCurrentPopup();
+         }
+@@ -11610,7 +11642,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+         ImGui::TextColored(col(th.accent2), "%s +%d more", first_name, enabled_n - 1);
+     /* Mods — host picks the lobby's set; guests get the read-only view of
+      * what they will run (the host's plan is authoritative at launch). */
+-    if (ImGui::Button(s.is_host ? "Choose mods…" : "View mods…",
++    if (fit_button(s.is_host ? "Choose mods…" : "View mods…",
+                       ImVec2(px(150), px(30))))
+         m->netplay_lobby_mods_open = true;
+     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+@@ -11655,7 +11687,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+                                    "You need to select: %s. These mods use "
+                                    "files from your own copy of those games.",
+                                    s.local_missing_labels);
+-                if (ImGui::Button("Select files…"))
++                if (fit_button("Select files…"))
+                     s_lobby_files_open = true;
+             }
+         }
+@@ -11978,7 +12010,7 @@ static void draw_chat_panel(LauncherModel* m, const LauncherTheme& th,
+                                          emoji_input_callback);
+     if (send) *focus = true;
+     ImGui::SameLine(0, gap);
+-    if (ImGui::Button(ui_text("Send"), ImVec2(send_w, 0))) send = true;
++    if (fit_button(ui_text("Send"), ImVec2(send_w, 0))) send = true;
+     if (send) {
+         /* Trim; an empty or all-space line is not a message. */
+         char* t = edit;
+@@ -12061,7 +12093,7 @@ static void draw_lobby_settings_popup(LauncherModel* m, const LauncherTheme& th,
+     /* Mods have their own footer button and picker; they do not repeat here. */
+     (void)s;
+     ImGui::Spacing();
+-    if (ImGui::Button(ui_text("Close"), ImVec2(px(120), 0))) {
++    if (fit_button(ui_text("Close"), ImVec2(px(120), 0))) {
+         m->netplay_lobby_settings_open = false;
+         ImGui::CloseCurrentPopup();
+     }
+@@ -12158,13 +12190,13 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+                                        from_pos + 1);
+                 }
+                 ImGui::Spacing();
+-                if (ImGui::Button("Swap", ImVec2(px(120), 0))) {
++                if (fit_button("Swap", ImVec2(px(120), 0))) {
+                     if (np->seat_swap_respond)
+                         (void)np->seat_swap_respond(np->ctx, 1);
+                     ImGui::CloseCurrentPopup();
+                 }
+                 ImGui::SameLine();
+-                if (ImGui::Button("Keep my seat", ImVec2(px(140), 0))) {
++                if (fit_button("Keep my seat", ImVec2(px(140), 0))) {
+                     if (np->seat_swap_respond)
+                         (void)np->seat_swap_respond(np->ctx, 0);
+                     s_swap_decline_until = ImGui::GetTime() + k_swap_decline_s;
+@@ -12207,7 +12239,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col(leave_hov));
+     ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(leave_act));
+     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+-    if (ImGui::Button(ui_text("Leave Lobby"), ImVec2(leave_w, play_h)))
++    if (fit_button(ui_text("Leave Lobby"), ImVec2(leave_w, play_h)))
+         np_lobby_leave(m, np);
+     ImGui::PopStyleColor(4);
+ 
+@@ -12217,7 +12249,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+     const float settings_w = px(130);
+     float next_x = origin.x + leave_w + gap;
+     ImGui::SetCursorScreenPos(ImVec2(next_x, cta_y));
+-    if (ImGui::Button(s.is_host ? ui_text("Settings") : ui_text("Room Info"),
++    if (fit_button(s.is_host ? ui_text("Settings") : ui_text("Room Info"),
+                       ImVec2(settings_w, play_h))) {
+         g_lobby_settings_synced = false;
+         m->netplay_lobby_settings_open = true;
+@@ -12230,7 +12262,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+ #if RECOMP_UI_ENABLE_MODS
+     if (m->mods) {
+         ImGui::SetCursorScreenPos(ImVec2(next_x, cta_y));
+-        if (ImGui::Button(s.is_host ? ui_text("Mods") : ui_text("View Mods"),
++        if (fit_button(s.is_host ? ui_text("Mods") : ui_text("View Mods"),
+                           ImVec2(mods_w, play_h)))
+             m->netplay_lobby_mods_open = true;
+         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+@@ -12777,7 +12809,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::PopTextWrapPos();
+         if (stalled) {
+             ImGui::Spacing();
+-            if (ImGui::Button("Retry Discord Sign In", ImVec2(px(240), px(36))) &&
++            if (fit_button("Retry Discord Sign In", ImVec2(px(240), px(36))) &&
+                 np && np->account_login_begin) {
+                 s_signin_waiting_since = now; /* the new attempt gets its own clock */
+                 np->account_login_begin(np->ctx);
+@@ -12786,7 +12818,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+     } else {
+         /* Not waiting: reset the clock so the next attempt starts fresh. */
+         s_signin_waiting_since = 0.0;
+-        if (ImGui::Button("Sign in with Discord", ImVec2(px(240), px(40))) &&
++        if (fit_button("Sign in with Discord", ImVec2(px(240), px(40))) &&
+             np && np->account_login_begin) {
+             np->account_login_begin(np->ctx);
+         }
+@@ -12803,7 +12835,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+ 
+     ImGui::Dummy(ImVec2(0, px(20)));
+     /* Online always requires sign-in. Back leads to the mode chooser. */
+-    if (ImGui::Button("Back", ImVec2(px(120), px(34))))
++    if (fit_button("Back", ImVec2(px(120), px(34))))
+         launcher_model_set_view(m, LNG_VIEW_NETPLAY_MODE);
+ }
+ 
+@@ -12990,7 +13022,7 @@ void draw_netplay(LauncherModel* m, const LauncherTheme& th) {
+                                     ImVec2(ImGui::GetStyle().FramePadding.x,
+                                            (join_btn_h - text_h) * 0.5f));
+                 ImGui::BeginDisabled(!launcher_model_netplay_disc_ok(m));
+-                if (ImGui::Button("Join", ImVec2(join_btn_w, join_btn_h))) {
++                if (fit_button("Join", ImVec2(join_btn_w, join_btn_h))) {
+                     if (!launcher_model_netplay_disc_ok(m)) {
+                         std::snprintf(m->netplay_status, sizeof(m->netplay_status),
+                                       "%s",
+@@ -13366,7 +13398,7 @@ static bool draw_mod_binding_option(const RecompLauncherCModOption& option,
+         if (i) ImGui::SameLine();
+         const bool waiting = capture.owner == id && capture.slot == i;
+         const std::string label = waiting ? "Press..." : mod_binding_label(tokens[i]);
+-        if (ImGui::Button(label.c_str(), ImVec2(px(120), 0))) {
++        if (fit_button(label.c_str(), ImVec2(px(120), 0))) {
+             capture = {}; capture.owner = id; capture.slot = i;
+             capture.wheel = option.allow_wheel != 0; capture.last_frame = frame;
+         }
+@@ -13468,7 +13500,7 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
+     std::snprintf(archive_pattern, sizeof(archive_pattern),
+                   "*%s", archive_extension);
+     const bool can_install = !is_ps2_host(m) && mods->install_archive;
+-    if (can_install && ImGui::Button(install_label)) {
++    if (can_install && fit_button(install_label)) {
+         ui_pick_file(m, ui_text("Install Mod Package"), {archive_pattern},
+                      archive_description, [m, mods](const char* path) {
+             if (!path) return;
+@@ -13589,15 +13621,15 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
+             }
+             if (package.removable) {
+                 ImGui::SameLine();
+-                if (ImGui::Button("Remove")) ImGui::OpenPopup("Remove mod package?");
++                if (fit_button("Remove")) ImGui::OpenPopup("Remove mod package?");
+                 if (ImGui::BeginPopupModal("Remove mod package?", nullptr,
+                                            ImGuiWindowFlags_AlwaysAutoResize)) {
+                     ImGui::TextWrapped("Remove %s %s from this installation?",
+                                        package.name, package.version);
+-        if (ImGui::Button(ui_text("Cancel"), ImVec2(px(110), 0)))
++        if (fit_button(ui_text("Cancel"), ImVec2(px(110), 0)))
+                         ImGui::CloseCurrentPopup();
+                     ImGui::SameLine();
+-                    if (ImGui::Button("Remove", ImVec2(px(110), 0))) {
++                    if (fit_button("Remove", ImVec2(px(110), 0))) {
+                         if (!mods->remove_package ||
+                             !mods->remove_package(mods->ctx, package.id, package.version))
+                             mod_note_error(m);
+@@ -13762,6 +13794,15 @@ static void draw_mod_feature_option(LauncherModel* m,
+                 break;
+             }
+         }
++        // As wide as the longest choice (the control starts out at a fixed width).
++        float choice_w = px(230);
++        for (int choice_index = 0; choice_index < option.choice_count; ++choice_index) {
++            RecompLauncherCModChoice choice{};
++            if (mods->feature_choice_get &&
++                mods->feature_choice_get(mods->ctx, feature.package_id, feature.id, option.id, choice_index, &choice))
++                choice_w = std::max(choice_w, button_fit_w(choice.label[0] ? choice.label : choice.value) + ImGui::GetFrameHeight());
++        }
++        ImGui::SetNextItemWidth(std::min(choice_w, std::max(px(230), ImGui::GetContentRegionAvail().x)));
+         if (ImGui::BeginCombo("##choice", preview)) {
+             for (int choice_index = 0; choice_index < option.choice_count;
+                  ++choice_index) {
+@@ -14017,7 +14058,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+     std::snprintf(archive_pattern, sizeof(archive_pattern),
+                   "*%s", archive_extension);
+     const bool can_install = !is_ps2_host(m) && mods->install_archive;
+-    if (can_install && ImGui::Button(install_label)) {
++    if (can_install && fit_button(install_label)) {
+         ui_pick_file(m, "Install Mod Package", {archive_pattern},
+                      archive_description, [m, mods](const char* path) {
+             if (!path) return;
+@@ -14033,13 +14074,14 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+     /* No "Enable all": in a title with many mods it turns on features that
+      * need owner files or conflict with each other, all at once. */
+     if (can_install) ImGui::SameLine();
+-    if (ImGui::Button(ui_text("Disable all")))
++    if (fit_button(ui_text("Disable all")))
+         disable_all_mod_features(m);
+     if (ImGui::IsItemHovered())
+         ImGui::SetTooltip("%s", ui_text(is_ps2_host(m)?"Disable every mod feature":"Disable every installed mod feature"));
+     ImGui::SameLine();
+-    ImGui::SetNextItemWidth(px(300));
+-    ImGui::InputTextWithHint("##mod_search", ui_text(is_ps2_host(m)?"Search mods...":"Search features, groups, packages..."),
++    const char* search_hint = ui_text(is_ps2_host(m)?"Search mods...":"Search features, groups, packages...");
++    ImGui::SetNextItemWidth(std::max(px(150), std::min(ImGui::GetContentRegionAvail().x, std::max(px(300), button_fit_w(search_hint)))));
++    ImGui::InputTextWithHint("##mod_search", search_hint,
+                              m->mod_search, sizeof(m->mod_search));
+     if (m->mod_status[0]) {
+         ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
+@@ -14082,7 +14124,17 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+             ? first_listed : visible_features.front().index;
+     }
+ 
+-    const float list_w = px(330);
++    // Wide enough for the longest name, but never more than half the page.
++    float list_w = px(330);
++    for (const ModFeatureListItem& item : visible_features) {
++        char line[320];
++        std::snprintf(line, sizeof(line), "%s%s%s",
++                      item.feature.package_name[0] ? item.feature.package_name : item.feature.package_id,
++                      item.feature.package_version[0] ? "  " : "", item.feature.package_version);
++        const float text = std::max(ImGui::CalcTextSize(item.feature.name).x, ImGui::CalcTextSize(line).x);
++        list_w = std::max(list_w, text + ImGui::GetFrameHeight() + px(76));
++    }
++    list_w = std::min(list_w, std::max(px(330), ImGui::GetContentRegionAvail().x * 0.5f));
+     if (ImGui::BeginChild("##mod_feature_list", ImVec2(list_w, 0),
+                           ImGuiChildFlags_Borders)) {
+         size_t first = 0;
+@@ -14186,6 +14238,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+             }
+             if (feature.group[0]) {
+                 ImGui::SameLine();
++                if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(feature.group).x) ImGui::NewLine();
+                 ImGui::TextColored(col(th.text_muted), "%s", feature.group);
+             }
+             ImGui::TextColored(
+@@ -14227,7 +14280,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                         ? ui_text("This mod adds live camera input. Review the current right-stick and keyboard bindings before playing.")
+                         : ui_text("Enable this feature to expose its camera bindings on the Controller page."));
+                 if (feature.enabled &&
+-                    ImGui::Button(ui_text("Review Camera Bindings"))) {
++                    fit_button(ui_text("Review Camera Bindings"))) {
+                     launcher_model_open_config(m, 0);
+                 }
+                 ImGui::Spacing();
+@@ -14304,7 +14357,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                         }
+                         const bool directory_resource =
+                             mod_resource_is_directory(resource);
+-                        if (ImGui::Button(
++                        if (fit_button(
+                                 std::strcmp(resource.file_description,"HD texture pack")==0 ? "Select Texture Pack Folder" :
+                                 resource.path[0]
+                                     ? (directory_resource ? ui_text("Change folder")
+@@ -14316,7 +14369,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                         }
+                         if (std::strcmp(resource.format, "file-or-directory") == 0) {
+                             ImGui::SameLine();
+-                            if (ImGui::Button(ui_text("Select folder"))) {
++                            if (fit_button(ui_text("Select folder"))) {
+                                 RecompLauncherCModResource folder = resource;
+                                 std::snprintf(folder.format, sizeof(folder.format), "directory");
+                                 pick_mod_feature_resource(m, feature.package_id,
+@@ -14325,7 +14378,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                         }
+                         if (!resource.required && resource.path[0]) {
+                             ImGui::SameLine();
+-                            if (ImGui::Button(ui_text("Clear selection"))) {
++                            if (fit_button(ui_text("Clear selection"))) {
+                                 if (!mods->feature_resource_set_path(
+                                         mods->ctx, feature.package_id,
+                                         feature.id, resource.id, "")) {
+@@ -14338,7 +14391,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+                         }
+                         if (directory_resource && resource.path[0]) {
+                             ImGui::SameLine();
+-                            if (ImGui::Button(ui_text("Open folder"))) {
++                            if (fit_button(ui_text("Open folder"))) {
+                                 std::string url, error;
+                                 if (launcher_directory_url(resource.path, url, error)) {
+ #if defined(LNG_SDL3)
+@@ -14388,7 +14441,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
+         const float browse_w = px(95);
+         ImGui::SameLine(ImGui::GetContentRegionAvail().x - browse_w - clear_w -
+                         px(8));
+-        if (ImGui::Button(ui_text("Browse..."), ImVec2(browse_w, px(28)))) {
++        if (fit_button(ui_text("Browse..."), ImVec2(browse_w, px(28)))) {
+             ui_pick_file(m, "Select ROM patch", {"*.ips", "*.ips32", "*.bps"},
+                          "ROM patches", [m](const char* path) {
+                              if (path) launcher_model_set_rom_patch(m, path);
+@@ -14396,7 +14449,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
+         }
+         ImGui::SameLine(0, px(8));
+         ImGui::BeginDisabled(!m->s.rom_patch_path[0]);
+-        if (ImGui::Button(ui_text("Clear"), ImVec2(clear_w, px(28))))
++        if (fit_button(ui_text("Clear"), ImVec2(clear_w, px(28))))
+             launcher_model_clear_rom_patch(m);
+         ImGui::EndDisabled();
+ 
+@@ -14575,7 +14628,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+                launcher_model_can_restore_defaults(m)) {
+         ImGui::SetCursorScreenPos(
+             ImVec2(origin.x, cta_y + (play_h - px(34.0f)) * 0.5f));
+-        if (ImGui::Button(ui_text("Restore Defaults"), ImVec2(px(150.0f), px(34.0f))))
++        if (fit_button(ui_text("Restore Defaults"), ImVec2(px(150.0f), px(34.0f))))
+             launcher_model_request_restore_defaults(m);
+     }
+     if (m->view == LNG_VIEW_LOBBY) {
+@@ -14710,17 +14763,17 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+                          ImVec2(action_w, play_h), true, /*arrow*/false))
+                 open_host();
+             ImGui::SetCursorScreenPos(ImVec2(origin.x + action_w + gap, cta_y));
+-            if (ImGui::Button(ui_text("Network Settings"), ImVec2(settings_w, play_h)))
++            if (fit_button(ui_text("Network Settings"), ImVec2(settings_w, play_h)))
+                 open_network();
+             ImGui::SetCursorScreenPos(
+                 ImVec2(origin.x + action_w + gap + settings_w + gap, cta_y));
+-            if (ImGui::Button(ui_text("Refresh"), ImVec2(refresh_w, play_h)))
++            if (fit_button(ui_text("Refresh"), ImVec2(refresh_w, play_h)))
+                 np_refresh_lobby_list(m);
+             if (ImGui::IsItemHovered())
+                 ImGui::SetTooltip("Reload server lobbies and rescan LAN/Direct IP");
+             ImGui::SetCursorScreenPos(ImVec2(origin.x + fullw - action_w, cta_y));
+             if (lan_mode) {
+-                if (ImGui::Button(ui_text("Join Direct"), ImVec2(action_w, play_h)))
++                if (fit_button(ui_text("Join Direct"), ImVec2(action_w, play_h)))
+                     m->netplay_direct_modal_open = true;
+             } else {
+                 if (neon_cta("##np_automatch", automatch_label,
+@@ -14755,7 +14808,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+             /* Narrow window: collapse into a scrollable Actions menu. */
+             const float menu_btn_w = px(160.0f);
+             ImGui::SetCursorScreenPos(ImVec2(origin.x, cta_y));
+-            if (ImGui::Button(ui_text("Actions##np_footer"), ImVec2(menu_btn_w, play_h)))
++            if (fit_button(ui_text("Actions##np_footer"), ImVec2(menu_btn_w, play_h)))
+                 ImGui::OpenPopup("##netplay_footer_menu");
+             if (ImGui::BeginPopup("##netplay_footer_menu")) {
+                 const float menu_w = px(220.0f);
+@@ -14812,14 +14865,14 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+          * from here -- the session it would replace is still alive. */
+         const float quit_w = px(170.0f);
+         ImGui::SetCursorScreenPos(ImVec2(play_x - quit_w - px(12.0f), cta_y));
+-        if (ImGui::Button(ui_text("QUIT GAME"), ImVec2(quit_w, play_h)))
++        if (fit_button(ui_text("QUIT GAME"), ImVec2(quit_w, play_h)))
+             m->action = LNG_ACTION_QUIT;
+     } else if (m->netplay_supported &&
+         (m->view == LNG_VIEW_DASHBOARD || m->view == LNG_VIEW_SETTINGS ||
+          m->view == LNG_VIEW_CONTROLLER)) {
+         const float net_w = px(170.0f);
+         ImGui::SetCursorScreenPos(ImVec2(play_x - net_w - px(12.0f), cta_y));
+-        if (ImGui::Button(ui_text("NETPLAY"), ImVec2(net_w, play_h))) {
++        if (fit_button(ui_text("NETPLAY"), ImVec2(net_w, play_h))) {
+             /* The fork first. Connecting used to start here, which meant a LAN
+              * player dialled a lobby server they were never going to use --
+              * np_enter_netplay does it now, and only for online. */
+@@ -15162,7 +15215,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
+             const float avail = ImGui::GetContentRegionAvail().x;
+             if (avail > btn_w)
+                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - btn_w);
+-            if (ImGui::Button("Browse", ImVec2(btn_w, 0))) {
++            if (fit_button("Browse", ImVec2(btn_w, 0))) {
+                 char title[96];
+                 std::snprintf(title, sizeof(title), "Select %s (.cue/.bin/.car/.chd)",
+                               launcher_model_disc_label(m, i));
+@@ -15180,7 +15233,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
+      * a button that was not pressed. */
+     const bool can_autofill = ready > 0 && ready < count;
+     ImGui::BeginDisabled(!can_autofill);
+-    if (ImGui::Button("Find other discs", ImVec2(px(150), px(28)))) {
++    if (fit_button("Find other discs", ImVec2(px(150), px(28)))) {
+         const int filled = launcher_model_autofill_sibling_discs(m);
+         std::snprintf(m->setup_status, sizeof(m->setup_status),
+                       filled > 0 ? "Located %d more disc image(s)."
+@@ -15321,7 +15374,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+                 zelided);
+             ImGui::SameLine();
+             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
+-            if (ImGui::Button("Browse zip…##tc", ImVec2(px(128), px(32)))) {
++            if (fit_button("Browse zip…##tc", ImVec2(px(128), px(32)))) {
+                 PickRequest req;
+                 req.title = "Select cmake-clang-v1 toolchain zip";
+                 req.patterns = {"*.zip"};
+@@ -15378,7 +15431,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         const bool can_next = true;
+ #endif
+         if (!can_next) ImGui::BeginDisabled();
+-        if (ImGui::Button(
++        if (fit_button(
+ #if defined(_WIN32)
+                           want_update ? "Update##tc_next" : "Next##tc_next",
+ #else
+@@ -15402,7 +15455,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+ #if defined(_WIN32)
+         if (want_update) {
+             ImGui::SameLine();
+-            if (ImGui::Button("Skip for now##tc_skip", ImVec2(px(140), px(34))))
++            if (fit_button("Skip for now##tc_skip", ImVec2(px(140), px(34))))
+                 launcher_model_skip_toolchain_update(m);
+             if (ImGui::IsItemHovered())
+                 ImGui::SetTooltip(
+@@ -15410,7 +15463,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         }
+ #endif
+         ImGui::SameLine();
+-        if (ImGui::Button("Quit", ImVec2(px(100), px(34))))
++        if (fit_button("Quit", ImVec2(px(100), px(34))))
+             m->action = LNG_ACTION_QUIT;
+ 
+         if (m->setup_wizard_open && !ImGui::IsPopupOpen("First-run setup"))
+@@ -15571,14 +15624,14 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         ImGui::TextColored(col(has_pick ? th.text : th.text_muted), "%s", belided);
+         ImGui::SameLine();
+         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
+-        if (ImGui::Button("Browse BIOS##setup", ImVec2(px(120), px(32)))) {
++        if (fit_button("Browse BIOS##setup", ImVec2(px(120), px(32)))) {
+             request_bios_picker(m, bios_picker, true);
+         }
+         if (offers_bundled) {
+             ImGui::SameLine();
+             /* Always visible; greyed out when OpenBIOS is already selected. */
+             if (!has_pick) ImGui::BeginDisabled();
+-            if (ImGui::Button("Use OpenBIOS##setup", ImVec2(px(128), px(32))))
++            if (fit_button("Use OpenBIOS##setup", ImVec2(px(128), px(32))))
+                 launcher_model_request_bios_path(m, "");
+             if (!has_pick) ImGui::EndDisabled();
+             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+@@ -15648,7 +15701,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+             (plat == SETUP_PLAT_GBA)
+                 ? "Select your verified Game Boy Advance ROM (.gba)."
+             : (plat == SETUP_PLAT_SNES)
+-                ? "Select your Super Nintendo ROM (.sfc / .smc)."
++                ? "Select your Super Nintendo ROM (.sfc / .smc / .zip)."
+                 : "Select your game ROM file.";
+         ImGui::TextColored(col(th.text_muted), "%s", media_help);
+     }
+@@ -15669,7 +15722,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         char browse_lbl[48];
+         std::snprintf(browse_lbl, sizeof(browse_lbl), "Browse %s##setup", noun);
+         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
+-        if (ImGui::Button(browse_lbl, ImVec2(px(128), px(32)))) {
++        if (fit_button(browse_lbl, ImVec2(px(128), px(32)))) {
+             const SystemProfile* prof = (const SystemProfile*)m->profile;
+             char title[96];
+             if (plat == SETUP_PLAT_PSX)
+@@ -15756,7 +15809,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+                                        m->rom_full[0] &&
+                                        strcmp(m->rom_size, "--") != 0 && !needs_bios;
+         if (use_selected && !can_prep_selected) ImGui::BeginDisabled();
+-        if (ImGui::Button(prep_lbl, ImVec2(px(240), px(32)))) {
++        if (fit_button(prep_lbl, ImVec2(px(240), px(32)))) {
+             if (use_selected) {
+                 if (can_prep_selected)
+                     launcher_model_start_prepare_disc(m, m->rom_full);
+@@ -15815,7 +15868,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+ 
+     ImGui::Dummy(ImVec2(0, px(14)));
+     if (m->setup_needs_toolchain) {
+-        if (ImGui::Button("Back", ImVec2(px(100), px(34)))) {
++        if (fit_button("Back", ImVec2(px(100), px(34)))) {
+             m->setup_page = 0;
+             /* Re-offer the update UI if a newer pack is still available. */
+             m->setup_tc_update_skipped = false;
+@@ -15832,7 +15885,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         const char* regen_lbl = launcher_model_bios_prepare_available(m)
+             ? launcher_model_bios_prepare_button(m) : "Generate & rebuild";
+         if (blocker) ImGui::BeginDisabled();
+-        if (ImGui::Button(regen_lbl, ImVec2(px(220), px(34))))
++        if (fit_button(regen_lbl, ImVec2(px(220), px(34))))
+             launcher_model_setup_start_bios_regen(m);
+         if (blocker) {
+             ImGui::EndDisabled();
+@@ -15841,7 +15894,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         }
+         ImGui::SameLine();
+         if (launcher_model_bundled_bios_offered(m)) {
+-            if (ImGui::Button("Use OpenBIOS", ImVec2(px(130), px(34))))
++            if (fit_button("Use OpenBIOS", ImVec2(px(130), px(34))))
+                 launcher_model_request_bios_path(m, "");
+             if (ImGui::IsItemHovered())
+                 ImGui::SetTooltip("Play now with the bundled OpenBIOS (no rebuild).");
+@@ -15857,7 +15910,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         }
+         const char* continue_lbl = media_confirm ? confirm_lbl : "Continue to launcher";
+         if (!ready) ImGui::BeginDisabled();
+-        if (ImGui::Button(continue_lbl, ImVec2(px(220), px(34)))) {
++        if (fit_button(continue_lbl, ImVec2(px(220), px(34)))) {
+             launcher_model_finish_setup(m);
+             ImGui::CloseCurrentPopup();
+         }
+@@ -15893,7 +15946,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+         launcher_model_finish_setup(m);
+         ImGui::CloseCurrentPopup();
+     }
+-    if (ImGui::Button("Quit", ImVec2(px(100), px(34))))
++    if (fit_button("Quit", ImVec2(px(100), px(34))))
+         m->action = LNG_ACTION_QUIT;
+ 
+     // The error text sits under the last step, just above these buttons, and
+@@ -15967,7 +16020,7 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+                          (m->rom_present && m->rom_full[0] &&
+                           (m->prepare_with_progress_cb || m->prepare_disc_cb));
+     if (!can_gen) ImGui::BeginDisabled();
+-    if (ImGui::Button(bios_prep ? launcher_model_bios_prepare_button(m)
++    if (fit_button(bios_prep ? launcher_model_bios_prepare_button(m)
+                                 : "Generate & rebuild…", ImVec2(px(200), px(32))))
+         launcher_model_bios_confirm_accept(m);
+     if (!can_gen) {
+@@ -15977,13 +16030,13 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+     }
+     ImGui::SameLine();
+     if (launcher_model_bundled_bios_offered(m)) {
+-        if (ImGui::Button("Use OpenBIOS", ImVec2(px(130), px(32)))) {
++        if (fit_button("Use OpenBIOS", ImVec2(px(130), px(32)))) {
+             launcher_model_bios_confirm_cancel(m);
+             launcher_model_request_bios_path(m, "");
+         }
+         ImGui::SameLine();
+     }
+-    if (ImGui::Button("Cancel", ImVec2(px(100), px(32))))
++    if (fit_button("Cancel", ImVec2(px(100), px(32))))
+         launcher_model_bios_confirm_cancel(m);
+     if (!m->bios_confirm_open) ImGui::CloseCurrentPopup();
+     ImGui::EndPopup();
+@@ -16031,7 +16084,7 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
+                          (m->rom_present && m->rom_full[0] &&
+                           (m->prepare_with_progress_cb || m->prepare_disc_cb));
+     if (!can_gen) ImGui::BeginDisabled();
+-    if (ImGui::Button(bios_prep ? launcher_model_bios_prepare_button(m)
++    if (fit_button(bios_prep ? launcher_model_bios_prepare_button(m)
+                                 : "Generate & rebuild…", ImVec2(px(200), px(32))))
+         launcher_model_bios_play_generate(m);
+     if (!can_gen) {
+@@ -16041,11 +16094,11 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
+     }
+     ImGui::SameLine();
+     if (launcher_model_bundled_bios_offered(m)) {
+-        if (ImGui::Button("Use OpenBIOS", ImVec2(px(130), px(32))))
++        if (fit_button("Use OpenBIOS", ImVec2(px(130), px(32))))
+             launcher_model_bios_play_use_openbios(m);
+         ImGui::SameLine();
+     }
+-    if (ImGui::Button("Cancel", ImVec2(px(100), px(32))))
++    if (fit_button("Cancel", ImVec2(px(100), px(32))))
+         launcher_model_bios_play_cancel(m);
+     if (!m->bios_play_modal_open) ImGui::CloseCurrentPopup();
+     ImGui::EndPopup();
+@@ -16074,10 +16127,10 @@ void draw_pgo_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+                        "netplay. Digests must still match.");
+     ImGui::PopTextWrapPos();
+     ImGui::Dummy(ImVec2(0, px(12)));
+-    if (ImGui::Button("Start training", ImVec2(px(160), px(32))))
++    if (fit_button("Start training", ImVec2(px(160), px(32))))
+         launcher_model_pgo_confirm_accept(m);
+     ImGui::SameLine();
+-    if (ImGui::Button("Cancel", ImVec2(px(100), px(32))))
++    if (fit_button("Cancel", ImVec2(px(100), px(32))))
+         launcher_model_pgo_confirm_cancel(m);
+     if (!m->pgo_confirm_open) ImGui::CloseCurrentPopup();
+     ImGui::EndPopup();
+@@ -16106,10 +16159,10 @@ void draw_fmv_timing_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+                        "for matching rollback digests.");
+     ImGui::PopTextWrapPos();
+     ImGui::Dummy(ImVec2(0, px(12)));
+-    if (ImGui::Button("Generate & rebuild", ImVec2(px(180), px(32))))
++    if (fit_button("Generate & rebuild", ImVec2(px(180), px(32))))
+         launcher_model_fmv_timing_confirm_accept(m);
+     ImGui::SameLine();
+-    if (ImGui::Button("Cancel", ImVec2(px(100), px(32))))
++    if (fit_button("Cancel", ImVec2(px(100), px(32))))
+         launcher_model_fmv_timing_confirm_cancel(m);
+     if (!m->fmv_timing_confirm_open) ImGui::CloseCurrentPopup();
+     ImGui::EndPopup();
+@@ -16124,11 +16177,11 @@ void draw_skip_modal(LauncherModel* m) {
+         ImGui::TextWrapped("The launcher will no longer appear - the game boots straight in. "
+                            "Run with \"--launcher\" to bring it back.");
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             launcher_model_skip_cancel(m); ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+-        if (ImGui::Button("Skip on Boot", ImVec2(px(140), 0))) {
++        if (fit_button("Skip on Boot", ImVec2(px(140), 0))) {
+             launcher_model_skip_confirm(m); ImGui::CloseCurrentPopup();
+         }
+         ImGui::EndPopup();
+@@ -16145,12 +16198,12 @@ void draw_restore_defaults_modal(LauncherModel* m) {
+             "This resets display, audio, controller, and launcher choices. "
+             "Your selected ROM, SRAM, and save states are not changed.");
+         ImGui::Spacing();
+-        if (ImGui::Button("Cancel", ImVec2(px(120), 0))) {
++        if (fit_button("Cancel", ImVec2(px(120), 0))) {
+             launcher_model_cancel_restore_defaults(m);
+             ImGui::CloseCurrentPopup();
+         }
+         ImGui::SameLine();
+-        if (ImGui::Button("Restore Defaults", ImVec2(px(150), 0))) {
++        if (fit_button("Restore Defaults", ImVec2(px(150), 0))) {
+             launcher_model_restore_defaults(m);
+             ImGui::CloseCurrentPopup();
+         }
+@@ -16176,7 +16229,7 @@ static void draw_launch_commit_progress(const LauncherTheme& th) {
+         ? "Closing when preparation finishes."
+         : "Checking and preparing your selected content. Please wait."));
+     if(s_launch_commit->job.can_cancel() && !s_launch_commit->job.cancelled() &&
+-       ImGui::Button(ui_text("Cancel")))s_launch_commit->job.request_cancel();
++       fit_button(ui_text("Cancel")))s_launch_commit->job.request_cancel();
+     if(s_launch_commit->job.cancelled())ImGui::TextUnformatted(ui_text("Canceling preparation..."));
+     ImGui::End();
+     ImGui::PopStyleColor();
+@@ -16306,7 +16359,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+             const float w = px(110.0f);
+             const float total = w * count + gap * (count - 1);
+             ImGui::SetCursorPos(ImVec2(right - total, y));
+-            if (ImGui::Button(ui_text("Settings"), ImVec2(w, px(34))))
++            if (fit_button(ui_text("Settings"), ImVec2(w, px(34))))
+                 launcher_model_set_view(m, LNG_VIEW_SETTINGS);
+             if (m->mods) {
+                 ImGui::SameLine(0, gap);
+@@ -16316,12 +16369,12 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+             }
+             if (m->has_assist_tools) {
+                 ImGui::SameLine(0, gap);
+-                if (ImGui::Button(ui_text("Assist Tools"), ImVec2(w, px(34))))
++                if (fit_button(ui_text("Assist Tools"), ImVec2(w, px(34))))
+                     launcher_model_set_view(m, LNG_VIEW_ASSIST_TOOLS);
+             }
+             if (m->credits_text && m->credits_text[0]) {
+                 ImGui::SameLine(0, gap);
+-                if (ImGui::Button(ui_text("Credits"), ImVec2(w, px(34))))
++                if (fit_button(ui_text("Credits"), ImVec2(w, px(34))))
+                     launcher_model_set_view(m, LNG_VIEW_CREDITS);
+             }
+         } else {
+@@ -16336,7 +16389,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+                 char lbl[96];
+                 emoji_display(eff && eff[0] ? eff : ui_text("Set player name"),
+                               lbl, sizeof(lbl));
+-                if (ImGui::Button(lbl, ImVec2(name_w, px(34))))
++                if (fit_button(lbl, ImVec2(name_w, px(34))))
+                     np_open_name_modal(m);
+             }
+             if (m->view == LNG_VIEW_LOBBY) {
+@@ -16354,7 +16407,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+                 (void)w;
+             } else {
+                 ImGui::SetCursorPos(ImVec2(right - w, y));
+-                if (ImGui::Button(ui_text("< Back"), ImVec2(w, px(34)))) {
++                if (fit_button(ui_text("< Back"), ImVec2(w, px(34)))) {
+                     /* Retrace the netplay fork rather than dropping to the
+                      * dashboard from the middle of it: the browser and the
+                      * sign-in page were both reached through the chooser. */
+@@ -16917,7 +16970,7 @@ extern "C" int recomp_launcher_run_loading(const char* window_title,
+         ImGui::TextWrapped("%s", status[0] ? status : "Starting game…");
+         ImGui::ProgressBar(-float(ImGui::GetTime()), ImVec2(-1, 12), "");
+         if (cancel) ImGui::TextUnformatted("Canceling startup…");
+-        else if (ImGui::Button(ui_text("Cancel"))) cancel = true;
++        else if (fit_button(ui_text("Cancel"))) cancel = true;
+         ImGui::End();
+         ImGui::Render();
+         glViewport(0, 0, platform.pixel_w, platform.pixel_h);
+diff --git a/src/common/launcher_binds.c b/src/common/launcher_binds.c
+index c70d6b7..02dd7e3 100644
+--- a/src/common/launcher_binds.c
++++ b/src/common/launcher_binds.c
+@@ -710,6 +710,26 @@ static void snes_profile_section(const char* guid, char* out, size_t cap) {
+ 
+ /* One key out of one section. Mirrors snes_gamepad_read_config_order's walk
+  * rather than adding a general ini reader for four call sites. */
++static int snes_profile_get(const char* guid, const char* key, char* out, size_t cap);
++/* 10 and 25 were the defaults of older builds; they were stored with everything else, by Save Profile and by
++ * simply pressing Play. Without the DeadzoneSet mark nobody chose them, so they give way to today's default. */
++static bool snes_deadzone_is_old_default(const char* guid, int dz) {
++    char chosen[8] = {0};
++    return (dz == 10 || dz == 25) &&
++           !(snes_profile_get(guid, "DeadzoneSet", chosen, sizeof(chosen)) && chosen[0] == '1');
++}
++/* A seat that remembers its pad (GuidP1) also remembers the dead zone and never reads the profile: that is how
++ * an old build's 10% outlived every update. Looked at once, before anybody can touch the slider. */
++static void snes_deadzone_drop_old_default(LauncherModel* m) {
++    static bool looked[LNG_MAX_PLAYERS];
++    for (int p = 0; p < LNG_MAX_PLAYERS; ++p) {
++        if (looked[p] || m->s.player_src[p] != 2) continue;
++        looked[p] = true;
++        if (m->s.player_gamepad_guid[p][0] && snes_deadzone_is_old_default(m->s.player_gamepad_guid[p], m->s.deadzone[p]))
++            m->s.deadzone[p] = RUI_SNES_PAD_DEFAULT_DEADZONE_PCT;
++    }
++}
++
+ static int snes_profile_get(const char* guid, const char* key,
+                             char* out, size_t cap) {
+     char want[96];
+@@ -782,6 +802,7 @@ void launcher_binds_hydrate_snes_pad_names(LauncherModel* m,
+                                            const LauncherPad* pads,
+                                            int pad_count) {
+     if (!m || !is_snes_profile(m)) return;
++    snes_deadzone_drop_old_default(m);
+     const int seats = m->player_count < LNG_MAX_PLAYERS ? m->player_count : LNG_MAX_PLAYERS;
+     int bound[LNG_MAX_PLAYERS];
+     for (int p=0;p<LNG_MAX_PLAYERS;++p) bound[p]=-1;
+@@ -853,12 +874,26 @@ void launcher_binds_save_snes_gamepad(LauncherModel* m, int player) {
+     if (dz > 100) dz = 100;
+     snprintf(num, sizeof(num), "%d", dz);
+     launcher_ini_kv_write(config_path(), sect, "Deadzone", num);
++    launcher_ini_kv_write(config_path(), sect, "DeadzoneSet", "1");
+ 
+     if (m->player_pad_name[player - 1][0])
+         launcher_ini_kv_write(config_path(), sect, "Name",
+                               m->player_pad_name[player - 1]);
+ }
+ 
++/* The slider alone, stored the moment it is let go. Every start applies the pad's profile or, without one,
++ * the default, so a value that was only moved and not saved was gone the next time. */
++void launcher_binds_save_snes_deadzone(LauncherModel* m, int player) {
++    char sect[96], num[16];
++    if (!m || !is_snes_profile(m) || player < 1 || player > LNG_MAX_PLAYERS) return;
++    const char* guid = m->s.player_gamepad_guid[player - 1];
++    if (m->s.player_src[player - 1] != 2 || !guid[0]) return;
++    snes_profile_section(guid, sect, sizeof(sect));
++    snprintf(num, sizeof(num), "%d", m->s.deadzone[player - 1]);
++    launcher_ini_kv_write(config_path(), sect, "Deadzone", num);
++    launcher_ini_kv_write(config_path(), sect, "DeadzoneSet", "1");
++}
++
+ void launcher_binds_rename_snes_gamepad(LauncherModel* m, int player,
+                                         const char* name) {
+     char sect[96];
+@@ -890,6 +925,7 @@ void launcher_binds_delete_snes_gamepad(LauncherModel* m, int player) {
+     launcher_ini_kv_write(config_path(), sect, "Name", "");
+     launcher_ini_kv_write(config_path(), sect, "NameCustom", "0");
+     launcher_ini_kv_write(config_path(), sect, "Deadzone", "");
++    launcher_ini_kv_write(config_path(), sect, "DeadzoneSet", "");
+ }
+ 
+ /* Apply a saved profile onto the live [GamepadMap] line and the model. Called
+@@ -914,6 +950,7 @@ void launcher_binds_apply_snes_pad_profile(LauncherModel* m, int player) {
+         int dz = atoi(dzs);
+         if (dz < 0) dz = 0;
+         if (dz > 100) dz = 100;
++        if (snes_deadzone_is_old_default(guid, dz)) dz = RUI_SNES_PAD_DEFAULT_DEADZONE_PCT;
+         m->s.deadzone[player - 1] = dz;
+     } else {
+         /* No saved profile for this pad: the console default, not whatever the
+diff --git a/src/common/launcher_binds.h b/src/common/launcher_binds.h
+index 689dbb7..ff6d311 100644
+--- a/src/common/launcher_binds.h
++++ b/src/common/launcher_binds.h
+@@ -97,6 +97,7 @@ void launcher_binds_delete_n64_gamepad(LauncherModel* m, int player /*1-based*/)
+ // copies a saved one back onto [GamepadMap]; delete empties the section.
+ int  launcher_binds_snes_profile_exists(LauncherModel* m, int player /*1-based*/);
+ void launcher_binds_save_snes_gamepad(LauncherModel* m, int player /*1-based*/);
++void launcher_binds_save_snes_deadzone(LauncherModel* m, int player /*1-based*/);
+ void launcher_binds_rename_snes_gamepad(LauncherModel* m, int player /*1-based*/,
+                                         const char* name);
+ void launcher_binds_delete_snes_gamepad(LauncherModel* m, int player /*1-based*/);
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index ce8cdd8..13fdce4 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -7,6 +7,7 @@
+ #include "launcher_system.h"
+ 
+ #include "crc32.h"
++#include "rom_zip.h"
+ #include "consoles/psx/memcard_format.h"   // PSX-specific; used only under SAVE_MEMCARD
+ #include "sha256.h"
+ #include "sha1.h"
+@@ -1801,9 +1802,13 @@ void launcher_model_set_rom(LauncherModel* m, const char* path) {
+                 if (!disc_verify) {
+                     fseek(f, 0, SEEK_SET);
+                     uint8_t* buf = (uint8_t*)malloc((size_t)n);
+-                    if (buf && fread(buf, 1, (size_t)n, f) == (size_t)n)
+-                        lm_identify_rom(m, buf, (size_t)n);
+-                    else
++                    size_t got = (size_t)n;
++                    if (buf && fread(buf, 1, got, f) == got) {
++                        rom_zip_unwrap(&buf, &got);
++                        snprintf(m->rom_size, sizeof(m->rom_size), "%.2f MB (%zu Mbit)",
++                                 (double)got / (1024.0 * 1024.0), got / 131072);
++                        lm_identify_rom(m, buf, got);
++                    } else
+                         lm_set_rom_unreadable(m, "This file could not be read.");
+                     free(buf);
+                 }
+@@ -5068,8 +5073,10 @@ static bool lm_read_whole_file(const char* path, uint8_t** out_data, size_t* out
+     if (!buf) { fclose(f); return false; }
+     if (n > 0 && fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); fclose(f); return false; }
+     fclose(f);
++    size_t got = (size_t)n;
++    rom_zip_unwrap(&buf, &got);          /* a zipped ROM reads as the ROM */
+     *out_data = buf;
+-    *out_len  = (size_t)n;
++    *out_len  = got;
+     return true;
+ }
+ 
+diff --git a/src/common/launcher_platform_sdl2.c b/src/common/launcher_platform_sdl2.c
+index ad5e6ca..3719df8 100644
+--- a/src/common/launcher_platform_sdl2.c
++++ b/src/common/launcher_platform_sdl2.c
+@@ -459,6 +459,25 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
+ }
+ 
+ void launcher_platform_present(LauncherPlatform* p) {
++    /* LNG_SHOT=<file.ppm>: save the 90th frame as rendered (checks a machine whose screen is off). */
++    static int shot_n;
++    const char *shot = SDL_getenv("LNG_SHOT");
++    if (shot && shot[0] && p && p->window && ++shot_n == 90) {
++        typedef void (SDLCALL *ReadPixelsFn)(int, int, int, int, unsigned, unsigned, void *);
++        ReadPixelsFn rp = (ReadPixelsFn)SDL_GL_GetProcAddress("glReadPixels");
++        int w = 0, h = 0;
++        SDL_GL_GetDrawableSize(p->window, &w, &h);
++        unsigned char *px = rp && w > 0 && h > 0 ? (unsigned char *)SDL_malloc((size_t)w * h * 4) : NULL;
++        FILE *f = px ? fopen(shot, "wb") : NULL;
++        if (f) {
++            rp(0, 0, w, h, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, px);
++            fprintf(f, "P6\n%d %d\n255\n", w, h);
++            for (int y = h - 1; y >= 0; y--)
++                for (int x = 0; x < w; x++) fwrite(px + ((size_t)y * w + x) * 4, 1, 3, f);
++            fclose(f);
++        }
++        SDL_free(px);
++    }
+     if (p && p->window) SDL_GL_SwapWindow(p->window);
+ }
+ 
+diff --git a/src/common/rom_zip.h b/src/common/rom_zip.h
+new file mode 100755
+index 0000000..99fc2fb
+--- /dev/null
++++ b/src/common/rom_zip.h
+@@ -0,0 +1,207 @@
++/* A zipped ROM read as if it were the ROM.
++ *
++ * rom_zip_unwrap() looks at a file already in memory. If it is a ZIP with exactly one
++ * SNES ROM inside (.sfc .smc .fig .swc, in any folder), the buffer is replaced by that
++ * ROM. Anything else stays untouched, so the caller's own check explains the problem.
++ * Nothing is written to disk. Sizes and the CRC-32 of the ZIP are checked. */
++#ifndef ROM_ZIP_H
++#define ROM_ZIP_H
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define ROM_ZIP_MAX (16u * 1024u * 1024u)
++
++typedef struct { const uint8_t *in; size_t n, at; uint32_t bits; int have, bad; } RomZipBits;
++typedef struct { uint16_t count[16], sym[288]; } RomZipCodes;
++
++static inline uint32_t rom_zip_le(const uint8_t *p, int n) {
++  uint32_t v = 0;
++  for (int i = 0; i < n; ++i) v |= (uint32_t)p[i] << (8 * i);
++  return v;
++}
++static inline uint32_t rom_zip_take(RomZipBits *b, int n) {
++  while (b->have < n) {
++    if (b->at >= b->n) { b->bad = 1; return 0; }
++    b->bits |= (uint32_t)b->in[b->at++] << b->have;
++    b->have += 8;
++  }
++  const uint32_t v = b->bits & ((1u << n) - 1u);
++  b->bits >>= n;
++  b->have -= n;
++  return v;
++}
++/* Returns 0 for a usable set of code lengths. */
++static inline int rom_zip_codes(RomZipCodes *c, const uint8_t *len, int n) {
++  uint16_t at[16];
++  int left = 1;
++  memset(c->count, 0, sizeof(c->count));
++  for (int i = 0; i < n; ++i) c->count[len[i]]++;
++  c->count[0] = 0;
++  for (int i = 1; i < 16; ++i) {
++    left = left * 2 - c->count[i];
++    if (left < 0) return 1;
++  }
++  at[1] = 0;
++  for (int i = 1; i < 15; ++i) at[i + 1] = (uint16_t)(at[i] + c->count[i]);
++  for (int i = 0; i < n; ++i)
++    if (len[i]) c->sym[at[len[i]]++] = (uint16_t)i;
++  return 0;
++}
++static inline int rom_zip_symbol(RomZipBits *b, const RomZipCodes *c) {
++  int code = 0, first = 0, index = 0;
++  for (int l = 1; l < 16; ++l) {
++    code |= (int)rom_zip_take(b, 1);
++    if (b->bad) return -1;
++    const int count = c->count[l];
++    if (code - count < first) return c->sym[index + (code - first)];
++    index += count;
++    first = (first + count) << 1;
++    code <<= 1;
++  }
++  return -1;
++}
++/* Raw DEFLATE; 1 when exactly `out_n` bytes came out. */
++static inline int rom_zip_inflate(const uint8_t *in, size_t n, uint8_t *out, size_t out_n) {
++  static const uint16_t lbase[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
++  static const uint8_t lext[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
++  static const uint16_t dbase[30] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
++  static const uint8_t dext[30] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
++  static const uint8_t order[19] = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
++  RomZipBits b = {in, n, 0, 0, 0, 0};
++  RomZipCodes lc, dc;
++  size_t o = 0;
++  int last;
++  do {
++    last = (int)rom_zip_take(&b, 1);
++    const uint32_t type = rom_zip_take(&b, 2);
++    if (b.bad || type == 3) return 0;
++    if (type == 0) {
++      b.bits = 0;
++      b.have = 0;
++      if (n - b.at < 4) return 0;
++      const uint32_t len = rom_zip_le(in + b.at, 2);
++      if ((len ^ rom_zip_le(in + b.at + 2, 2)) != 0xFFFFu) return 0;
++      b.at += 4;
++      if (len > n - b.at || len > out_n - o) return 0;
++      memcpy(out + o, in + b.at, len);
++      b.at += len;
++      o += len;
++      continue;
++    }
++    uint8_t len[320];
++    int nl = 288, nd = 30;
++    if (type == 1) {
++      for (int i = 0; i < 288; ++i) len[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
++      memset(len + 288, 5, 30);
++    } else {
++      nl = (int)rom_zip_take(&b, 5) + 257;
++      nd = (int)rom_zip_take(&b, 5) + 1;
++      const int nc = (int)rom_zip_take(&b, 4) + 4;
++      if (b.bad || nl > 286 || nd > 30) return 0;
++      memset(len, 0, sizeof(len));
++      for (int i = 0; i < nc; ++i) len[order[i]] = (uint8_t)rom_zip_take(&b, 3);
++      if (b.bad || rom_zip_codes(&lc, len, 19)) return 0;
++      for (int i = 0; i < nl + nd;) {
++        int s = rom_zip_symbol(&b, &lc), rep, v = 0;
++        if (s < 0) return 0;
++        if (s < 16) { len[i++] = (uint8_t)s; continue; }
++        if (s == 16) {
++          if (!i) return 0;
++          v = len[i - 1];
++          rep = 3 + (int)rom_zip_take(&b, 2);
++        } else {
++          rep = s == 17 ? 3 + (int)rom_zip_take(&b, 3) : 11 + (int)rom_zip_take(&b, 7);
++        }
++        if (b.bad || i + rep > nl + nd) return 0;
++        while (rep--) len[i++] = (uint8_t)v;
++      }
++    }
++    if (rom_zip_codes(&lc, len, nl) || rom_zip_codes(&dc, len + nl, nd)) return 0;
++    for (;;) {
++      int s = rom_zip_symbol(&b, &lc);
++      if (s < 0) return 0;
++      if (s < 256) {
++        if (o >= out_n) return 0;
++        out[o++] = (uint8_t)s;
++        continue;
++      }
++      if (s == 256) break;
++      if ((s -= 257) >= 29) return 0;
++      const size_t l = lbase[s] + rom_zip_take(&b, lext[s]);
++      s = rom_zip_symbol(&b, &dc);
++      if (s < 0 || s >= 30) return 0;
++      const size_t d = dbase[s] + rom_zip_take(&b, dext[s]);
++      if (b.bad || d > o || l > out_n - o) return 0;
++      for (size_t i = 0; i < l; ++i, ++o) out[o] = out[o - d];
++    }
++  } while (!last);
++  return o == out_n;
++}
++static inline int rom_zip_is_rom_name(const uint8_t *name, size_t n) {
++  char e[4];
++  if (n < 5 || name[n - 4] != '.') return 0;
++  if (n >= 9 && !memcmp(name, "__MACOSX/", 9)) return 0;
++  for (int i = 0; i < 3; ++i) {
++    e[i] = (char)name[n - 3 + i];
++    if (e[i] >= 'A' && e[i] <= 'Z') e[i] = (char)(e[i] + 32);
++  }
++  return !memcmp(e, "sfc", 3) || !memcmp(e, "smc", 3) || !memcmp(e, "fig", 3) || !memcmp(e, "swc", 3);
++}
++/* The one ROM inside, in a new malloc'ed buffer with a zero byte after it; else NULL. */
++static inline uint8_t *rom_zip_extract(const uint8_t *z, size_t n, size_t *out_n) {
++  size_t e, at, hit = 0;
++  int found = 0;
++  if (n < 22 || rom_zip_le(z, 4) != 0x04034B50u) return NULL;
++  for (e = n - 22;; --e) {
++    if (rom_zip_le(z + e, 4) == 0x06054B50u) break;
++    if (!e || n - e > 22u + 65535u) return NULL;
++  }
++  const uint32_t entries = rom_zip_le(z + e + 10, 2);
++  at = rom_zip_le(z + e + 16, 4);
++  for (uint32_t i = 0; i < entries; ++i) {
++    if (at > n || n - at < 46 || rom_zip_le(z + at, 4) != 0x02014B50u) return NULL;
++    const size_t name = rom_zip_le(z + at + 28, 2);
++    const size_t next = 46 + name + rom_zip_le(z + at + 30, 2) + rom_zip_le(z + at + 32, 2);
++    if (next > n - at) return NULL;
++    if (rom_zip_is_rom_name(z + at + 46, name)) { hit = at; ++found; }
++    at += next;
++  }
++  if (found != 1) return NULL;
++  const uint32_t flags = rom_zip_le(z + hit + 8, 2), method = rom_zip_le(z + hit + 10, 2);
++  const uint32_t crc = rom_zip_le(z + hit + 16, 4);
++  const size_t packed = rom_zip_le(z + hit + 20, 4), size = rom_zip_le(z + hit + 24, 4);
++  const size_t local = rom_zip_le(z + hit + 42, 4);
++  if ((flags & 1) || !size || size > ROM_ZIP_MAX) return NULL;
++  if (local > n || n - local < 30 || rom_zip_le(z + local, 4) != 0x04034B50u) return NULL;
++  const size_t data = local + 30 + rom_zip_le(z + local + 26, 2) + rom_zip_le(z + local + 28, 2);
++  if (data > n || packed > n - data) return NULL;
++  uint8_t *rom = (uint8_t *)malloc(size + 1);
++  if (!rom) return NULL;
++  int ok = 0;
++  if (method == 0 && packed == size) { memcpy(rom, z + data, size); ok = 1; }
++  else if (method == 8) ok = rom_zip_inflate(z + data, packed, rom, size);
++  if (ok) {
++    uint32_t c = 0xFFFFFFFFu;
++    for (size_t i = 0; i < size; ++i) {
++      c ^= rom[i];
++      for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
++    }
++    ok = (c ^ 0xFFFFFFFFu) == crc;
++  }
++  if (!ok) { free(rom); return NULL; }
++  rom[size] = 0;
++  *out_n = size;
++  return rom;
++}
++static inline int rom_zip_unwrap(uint8_t **data, size_t *size) {
++  size_t n = 0;
++  uint8_t *rom = data && *data ? rom_zip_extract(*data, *size, &n) : NULL;
++  if (!rom) return 0;
++  free(*data);
++  *data = rom;
++  *size = n;
++  return 1;
++}
++#endif /* ROM_ZIP_H */
+diff --git a/src/consoles/snes/snes_pad_binds.h b/src/consoles/snes/snes_pad_binds.h
+index 6607eac..e61690e 100644
+--- a/src/consoles/snes/snes_pad_binds.h
++++ b/src/consoles/snes/snes_pad_binds.h
+@@ -34,7 +34,7 @@ extern "C" {
+ #ifndef LNG_SNES_PAD_BUTTON_COUNT
+ #define LNG_SNES_PAD_BUTTON_COUNT 12
+ #endif
+-#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 10
++#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 40   /* as config.h */
+ 
+ void rui_snes_pad_binds_init(const char* path);
+ 
+diff --git a/src/consoles/snes/snes_profile.h b/src/consoles/snes/snes_profile.h
+index 5ffcf7a..d5f346b 100644
+--- a/src/consoles/snes/snes_profile.h
++++ b/src/consoles/snes/snes_profile.h
+@@ -43,7 +43,7 @@ static const int kSnesGamepadBindOrder[LNG_SNES_PAD_BUTTON_COUNT] = {
+ static const char* const kPanelsSettingsSnes[]  = { "video", "audio", "hotkeys", NULL };
+ 
+ // ---- ROM file-picker filter -----------------------------------------------------
+-static const char* const kSnesRomPatterns[] = { "*.sfc", "*.smc", "*.fig", "*.swc" };
++static const char* const kSnesRomPatterns[] = { "*.sfc", "*.smc", "*.fig", "*.swc", "*.zip" };
+ #define LNG_SNES_ROM_PATTERN_COUNT \
+     ((int)(sizeof(kSnesRomPatterns) / sizeof(kSnesRomPatterns[0])))
+ 
+@@ -100,7 +100,7 @@ static const SystemProfile kSystemProfileSnes = {
+     /* screen_kind_names */ NULL,   /* legacy Raw/CRT/Composite/Trinitron set */
+     /* screen_kind_count */ 0,
+     /* rom_filter        */ { kSnesRomPatterns, LNG_SNES_ROM_PATTERN_COUNT,
+-                              "SNES ROM (.sfc .smc .fig .swc)" },
++                              "SNES ROM (.sfc .smc .fig .swc .zip)" },
+ };
+ 
+ // ---- name aliases + ABI capability defaults -------------------------------------

@@ -1,0 +1,1 @@
+[ "$PWD" = "${PWD%/rc}" ] && cd "$(dirname "$0")"; g=$1; K=$2; grep -n -i "widescreen" ~/quintet/runs/boot_$g/app/config.ini | head -3; rm -f ~/quintet/runs/${g}_part*; seq 0 $((K-1)) | xargs -P${3:-4} -I{} nice -n 10 python3 tour2.py $g {} $K 2>&1 | grep -v Map_; python3 rep2.py $g

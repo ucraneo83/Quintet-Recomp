@@ -1,0 +1,65 @@
+Illusion of Gaia - PC and Steam Deck port
+========================================
+
+Builds (CRC32 of the program)
+  Build 10, 1.1.0-rc10, 2026-12-25: Windows 0986F333, Linux/Steam Deck EDFF20EA
+    New: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Straight directions are wider and diagonals narrower, as on a D-pad.
+  Build 9, 1.1.0-rc9, 2026-12-25: Windows B046A1BE, Linux/Steam Deck 95BB36CC
+    New: small faults from the audit: the "game finished" mark (New Game+) is on disk before the game restarts; the save file is replaced in one step, so a forced end cannot leave half a file; a shaking camera at a room's edge no longer shows the room next door. A quit signal always ends the game, also while its launcher is open; the game no longer changes the output pipe of the program that started it. A zip file named .sfc is read as a zip.
+  Build 8, 1.1.0-rc8, 2026-12-24: Windows E4C6DA4C, Linux/Steam Deck 516313BE
+    New: stick: the launcher gave every controller its own 10% and so undid the 25%; now it is 25% there too. After letting go the hero no longer walks on or steps back (a fault of the last build).
+  Build 7, 1.1.0-rc7, 2026-12-24: Windows 4B65AEA2, Linux/Steam Deck 03DBC444
+    New: widescreen: the lower curls of the golden frame around the status bar stand in line with the rest again; the damage numbers of a hit also appear at the left side of the picture.
+  Build 6, 1.1.0-rc6, 2026-12-24: Windows F5F582E7, Linux/Steam Deck 23A849E6
+    New: quitting could freeze: the game waited for ever for Steam to read its messages; fixed. The stick is calmer: it reacts from 25% of its travel instead of 10%, and no longer flutters, so no more dashes by accident.
+  Build 5, 1.1.0-rc5, 2026-12-24: Windows 5BB7EE0B, Linux/Steam Deck B9E9BFE8
+    New: widescreen: the tenth orb of each life row no longer sticks to the ornament in the middle; no stray box at the right of the item screen.
+  Build 4, 1.1.0-rc4, 2026-12-24: Windows 0014CA39, Linux/Steam Deck FC1387AE
+    New: the strips beside the original picture showed another part of the map in the diary menu and in many rooms; fixed. RetroAchievements removed.
+  Build 3, 1.1.0-rc3, 2026-12-24: Windows 2A19267E, Linux/Steam Deck 7AA4E980
+    New: launcher buttons always show their whole text.
+  Build 2, 1.1.0-rc2, 2026-12-24: Windows A1AA7902, Linux/Steam Deck 6638BC83
+    New: the ROM can stay in its zip file.
+  Build 1, 1.1.0-rc1, 2026-12-23: Windows 09716E10, Linux/Steam Deck E9694D78
+
+What you need
+  Your own ROM: Illusion of Gaia (USA).sfc, CRC32 1C3848C0. No game data is in this package.
+  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+
+Windows
+  Unpack the zip, start babel-recomp.exe, choose "Browse For ROM" once, press PLAY.
+
+Steam Deck
+  1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
+  2. Start babel-recomp once, choose the ROM, press PLAY. Tick "Skip launcher on boot" if you like.
+  3. In Steam: Add a Non-Steam Game, pick babel-recomp. Then play it from Gaming Mode.
+
+Controls
+  A gamepad works at once. Keys can be changed in the launcher (Configure).
+  Controller: Select + R save states, Select + R3 rewind.
+  Esc opens the settings menu. F11 opens the save-state menu.
+
+New in this build, compared with the original port
+  - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
+  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
+  - Widescreen: the golden frame around the status bar is whole. Its lower curls had stayed where they are in the 4:3 picture.
+  - Quitting no longer freezes. The game copied its messages to Steam and waited for ever when they were not read. If anything else should block the exit, the game now ends by itself after five seconds; the save is on disk before that.
+  - The ROM can stay in its zip file.
+  - Widescreen: the strips beside the original picture no longer show another part of the map (diary menu, South Cape and many other rooms), nor a slice of the room next door.
+  - Widescreen: with 40 life points the tenth orb of each row was torn off, and the item screen showed a slice of a box at the right. Both fixed.
+  - RetroAchievements is gone. The original port had it in casual mode only, and RetroAchievements does not accept hardcore from recompiled ports.
+  - Fixed a permanent freeze when a save state was loaded during a change of scene.
+  - Widescreen is on by default.
+  - Steam Deck: the picture fills the 16:10 screen instead of leaving bars above and below.
+  - Uses OpenGL by default; the previous default ran at half speed in a test on Windows.
+
+Known
+  - Rooms one screen wide keep black sides.
+  - Sound was never checked by ear.
+
+Credits and licence
+  Based on Babel Recomp 1.0.1 by mrOt4 (github.com/mrOt4/babel-recomp)
+  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
+  free to use and share, not to be sold. See the LICENSE files.
+  Illusion of Gaia belongs to its rights holders. This is an unofficial fan project.

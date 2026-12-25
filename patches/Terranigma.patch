@@ -1,0 +1,1015 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 380b811..a52bb0d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -70,6 +70,8 @@ add_executable(TerranigmaSNESRecomp
+     src/host_contract.c
+     src/game_rtl.c
+     src/terranigma_widescreen.c
++    src/terranigma_speed.c
++    src/terranigma_msu.c
+     src/gen_stubs.c
+ )
+ 
+diff --git a/VERSION b/VERSION
+index 6e8bf73..cce018f 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-0.1.0
++0.2.0-rc10
+\ No newline at end of file
+diff --git a/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml b/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml
+new file mode 100644
+index 0000000..f347c66
+--- /dev/null
++++ b/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml
+@@ -0,0 +1,24 @@
++format_version = 1
++id = "terranigma.speed50"
++version = "1.0.0"
++name = "Original 50 Hz speed"
++author = "Quintet Recomp"
++description = "Runs the game at the speed of a European console: 50 pictures a second instead of 60."
++license = "MIT"
++resolver = "declarative"
++save_compatibility = "shared"
++
++[[target]]
++game_id = "terranigma-eur"
++rom_sha256 = "93ba50d853e98e1ca227a2ca72389c0e3ac18d6b50c946b3f618c16c2d3edd38"
++
++[[feature]]
++id = "speed50"
++name = "Original 50 Hz speed"
++description = "Off: 60 pictures a second, 20 % faster."
++group = "Gameplay"
++default_enabled = false
++
++[[plugin]]
++feature = "speed50"
++id = "terranigma.speed50"
+diff --git a/mods/preloaded/packages/terranigma.widescreen/1.0.0/manifest.toml b/mods/preloaded/packages/terranigma.widescreen/1.0.0/manifest.toml
+index e775ed1..cfb0bc4 100644
+--- a/mods/preloaded/packages/terranigma.widescreen/1.0.0/manifest.toml
++++ b/mods/preloaded/packages/terranigma.widescreen/1.0.0/manifest.toml
+@@ -12,6 +12,10 @@ save_compatibility = "shared"
+ game_id = "terranigma-deu"
+ rom_sha256 = "613cd1a31eaded18648168bd7453a57830ca9a6f3c10de5154625436fbd49556"
+ 
++[[target]]
++game_id = "terranigma-eur"
++rom_sha256 = "93ba50d853e98e1ca227a2ca72389c0e3ac18d6b50c946b3f618c16c2d3edd38"
++
+ [[feature]]
+ id = "widescreen"
+ name = "Widescreen 16:9"
+diff --git a/rom_identity.txt b/rom_identity.txt
+index e25dbf9..966b39c 100644
+--- a/rom_identity.txt
++++ b/rom_identity.txt
+@@ -10,17 +10,17 @@
+ # handed — it will say so rather than accept it.
+ 
+ display_name    = Terranigma
+-rom_file        = Terranigma (Germany) (Rev 1).sfc
++rom_file        = Terranigma (Europe).sfc
+ # Every digest of the bare image (copier header stripped), so the Retro
+ # catalog can take a submission's identity from this file rather than ask
+ # the submitter to hash the ROM again. The build verifies on crc32/sha256.
+-expected_crc32  = 6fb8a4df
+-expected_md5    = 4f3f3c5504a524a0716b965808709118
+-expected_sha1   = 9a64ce79bea16d01ab71b58b11df0bcf0eedd889
+-expected_sha256 = 613cd1a31eaded18648168bd7453a57830ca9a6f3c10de5154625436fbd49556
++expected_crc32  = 974523ff
++expected_md5    = d202156549f981f6dafc759575dd6e67
++expected_sha1   = 911239b4b21106ae4a284454d345c55554985525
++expected_sha256 = 93ba50d853e98e1ca227a2ca72389c0e3ac18d6b50c946b3f618c16c2d3edd38
+ rom_size        = 4194304
+ mapping         = hirom
+-region          = DEU
++region          = EUR
+ # What a mod package's [[target]] game_id must name to apply to this title
+ # (snesrecomp/docs/MOD_PACKAGES.md). Stable across revisions on purpose.
+-game_id         = terranigma-deu
++game_id         = terranigma-eur
+diff --git a/src/game_rtl.c b/src/game_rtl.c
+index 497518b..3324802 100644
+--- a/src/game_rtl.c
++++ b/src/game_rtl.c
+@@ -39,16 +39,21 @@
+ #include "common_rtl.h"
+ 
+ #include "terranigma_widescreen.h"
++#include "terranigma_speed.h"
++#include "terranigma_msu.h"
+ 
+ /* The German release is PAL and refuses to boot ("This game pak is not
+  * designed for your Super Famicom or Super NES") unless $213F bit 4 reads PAL. */
+ static void GameInitialize(void)
+ {
+     g_snes_ppu_report_pal = 1;
++    TerraSpeedApply();
+ }
+ 
+ void GameRunOneFrame(void)
+ {
++    TerraSpeedApply();
++    TerraMsuFrame();
+     snes_beam_frame_driver_run_frame();
+ }
+ 
+diff --git a/src/main.c b/src/main.c
+index a39224d..ec64d05 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -28,6 +28,9 @@
+ #include "host_main.h"
+ #include "game_rtl.h"
+ #include "terranigma_widescreen.h"
++#include "terranigma_msu.h"
++#include "desktop/display_aspect.h"
++#include "desktop/config.h"
+ #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
+ 
+ #ifndef __ANDROID__
+@@ -43,17 +46,36 @@
+ #define SNES_GAME_VERSION "dev"
+ #endif
+ 
+-/* 16:9 per Mod (src/terranigma_widescreen.c): 398 Spalten wenn aktiv, sonst 256. */
++/* Widescreen mod (src/terranigma_widescreen.c): up to 398 columns when active, else 256.
++ * The host shows the picture with the pixel shape chosen in the launcher; the default is the TV's 4:3,
++ * pixels 7:6 wide. So the number of columns that fills a screen is 224 * width / height / (7/6): 308 on a
++ * Steam Deck (1280x800), 342 on 16:9. Computed for square pixels (358 and 398) the picture was too wide
++ * and got black bars above and below. */
++static void TerraPixelShape(int *num, int *den)
++{
++    SnesDisplayAspect_GetPixelAspect(SnesDisplayAspect_Clamp(g_config.display_aspect), num, den);
++    if (*num <= 0 || *den <= 0) *num = *den = 1;
++}
+ static void TerranigmaPrepareFrame(int dw, int dh, int *fw, int *fh)
+ {
+-    (void)dw; (void)dh;
+     *fw = TerraWsFrameWidth();
++    if (*fw > 256 && dw > 0 && dh > 0) {
++        int num, den;
++        TerraPixelShape(&num, &den);
++        int w = (int)((int64_t)224 * dw * den / ((int64_t)dh * num));
++        w = (w + 1) & ~1;
++        if (w < *fw) *fw = w < 256 ? 256 : w;
++    }
+     *fh = 224;
+ }
+ 
++/* The window that shows frame_w columns without bars (its height is 240 a scale step). With the plain
++ * frame width the window was too narrow, and each change of its size narrowed the view further. */
+ static int TerranigmaWindowBaseWidth(int frame_w)
+ {
+-    return frame_w;
++    int num, den;
++    TerraPixelShape(&num, &den);
++    return (int)(((int64_t)frame_w * num * 240 + (int64_t)den * 112) / ((int64_t)den * 224));
+ }
+ 
+ static const SnesDesktopHostGame kGameHost = {
+@@ -81,5 +103,6 @@ static const SnesDesktopHostGame kGameHost = {
+ #endif
+ int main(int argc, char **argv)
+ {
++    TerraMsuInit();   /* music packs: nothing happens unless msu1/<name>-<N>.pcm files exist */
+     return snesrecomp_desktop_main(&kGameHost, argc, argv);
+ }
+diff --git a/src/terranigma_msu.c b/src/terranigma_msu.c
+new file mode 100644
+index 0000000..3daa177
+--- /dev/null
++++ b/src/terranigma_msu.c
+@@ -0,0 +1,352 @@
++/*
++ * Music packs (MSU-1) for Terranigma.
++ *
++ * Put a pack's files into the folder "msu1" beside the game: any name that ends in -<N>.pcm, N being the
++ * track number. Without such files nothing here changes anything.
++ *
++ * How the game plays a song (all four places do the same):
++ *   1. port 1 = a value from the song table, port 0 = $F0: stop; wait until the sound CPU answers 0
++ *   2. port 0 = $FF, then the song is uploaded (06:AAA9); its ROM address is in $72-$74, and for a map or
++ *      script song also in $044E-$0450, where it stays as "the song that is loaded"
++ *   3. port 0 = $F4: play
++ * A map that has the same song as the last one sends nothing (06:9145 compares the address).
++ * $F1 on port 0 fades the music out (0D:94E1).
++ *
++ * With a pack: when a song is about to be uploaded, its number is looked up in the song table (19:F9EA,
++ * four bytes a song: ROM address and a value, songs 1 to $3A). If the pack has that track, the song goes
++ * to the sound CPU with its music replaced by a rest that repeats for ever, and the pack's track is
++ * started when the game sends "play". The sound program must be playing a song to play sound effects:
++ * without the $F4, and also with a song that ends at once, there were none. So the song keeps its
++ * opening settings that sound effects share (loudness, tempo, echo) and plays silence. The music data are
++ * changed in the ROM image only while the upload runs. If the pack lacks the track, nothing is changed
++ * and the game's own music plays. Track N is song N, the numbering of the existing packs (58 tracks).
++ * A file msu1/tracks.txt can change that:
++ *   <song> <track> [once]      numbers in decimal, one song a line, # starts a comment
++ *
++ * A song: eight blocks [length][address][data] for the sound CPU's memory. The third is the music data in
++ * the usual format of the time: its first word points to the phrase list; a phrase points to eight
++ * tracks; $00FF and an address repeat from there; a track is commands ($E0 and above), lengths, notes
++ * and rests ($C9) and ends with 0. Song 1 is the game's own silent song and has this very shape.
++ */
++#include "terranigma_msu.h"
++
++#include <ctype.h>
++#include <dirent.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "common_cpu_infra.h"
++#include "common_rtl.h"
++#include "cpu_state.h"
++#include "host_paths.h"
++#include "snes/apu.h"
++#include "snes/cart.h"
++#include "snes/interp_bridge.h"
++#include "snes/msu1.h"
++#include "snes/snes.h"
++
++enum { kSongTable = 0x19F9EA, kSongs = 0x3A, kLoadedSong = 0x044E, kPathMax = 1024 };
++
++static char s_dir[4][kPathMax];          /* where pack files may lie */
++static int s_ndirs, s_pack = -1;         /* s_pack: 1 some -N.pcm file exists, 0 none, -1 not looked yet */
++static uint8_t s_track_of[kSongs + 1], s_once[kSongs + 1];
++static int s_song, s_volume, s_fading;   /* the song whose track plays, 0: none */
++static int s_pending;                    /* song uploaded with an empty phrase list, waiting for "play" */
++enum { kSilentMax = 96 };
++static uint32_t s_patch_at;              /* ROM offset of the replaced start of the music data, 0: none */
++static int s_patch_len;
++static uint8_t s_patch_old[kSilentMax];
++static bool s_log;
++
++static bool PcmNumber(const char *name, int *n)
++{
++    const size_t len = strlen(name);
++    if (len < 7 || tolower((unsigned char)name[len - 1]) != 'm' || tolower((unsigned char)name[len - 2]) != 'c' ||
++        tolower((unsigned char)name[len - 3]) != 'p' || name[len - 4] != '.')
++        return false;
++    size_t i = len - 4;
++    int v = 0, digits = 0, mul = 1;
++    while (i > 0 && isdigit((unsigned char)name[i - 1]) && digits < 5) { v += (name[--i] - '0') * mul; mul *= 10; digits++; }
++    if (!digits || i == 0 || name[i - 1] != '-') return false;
++    *n = v;
++    return true;
++}
++
++/* The file of a track: the first one in the folders that ends in -<track>.pcm. */
++static bool FindTrack(int track, char *path, size_t cap)
++{
++    for (int d = 0; d < s_ndirs; d++) {
++        DIR *dir = opendir(s_dir[d]);
++        if (!dir) continue;
++        struct dirent *e;
++        bool found = false;
++        while (!found && (e = readdir(dir))) {
++            int n;
++            if (PcmNumber(e->d_name, &n) && (track < 0 || n == track)) {
++                if (path) snprintf(path, cap, "%s/%s", s_dir[d], e->d_name);
++                found = true;
++            }
++        }
++        closedir(dir);
++        if (found) return true;
++    }
++    return false;
++}
++
++static bool Resolve(void *ctx, const char *base, uint16_t track, char *path, size_t cap)
++{
++    (void)ctx; (void)base;
++    return FindTrack(track, path, cap);
++}
++
++static void Look(void)
++{
++    char buf[kPathMax];
++    s_ndirs = 0;
++    if (snesrecomp_exe_dir_path("msu1", buf, sizeof buf)) snprintf(s_dir[s_ndirs++], kPathMax, "%s", buf);
++    snprintf(s_dir[s_ndirs++], kPathMax, "msu1");
++    for (int i = 0; i <= kSongs; i++) s_track_of[i] = (uint8_t)i, s_once[i] = 0;
++    s_pack = FindTrack(-1, NULL, 0) ? 1 : 0;
++    s_log = s_pack && !getenv("TERRA_MSU_QUIET");
++    if (!s_pack) return;
++    for (int d = 0; d < s_ndirs; d++) {
++        snprintf(buf, sizeof buf, "%s/tracks.txt", s_dir[d]);
++        FILE *f = fopen(buf, "r");
++        if (!f) continue;
++        char line[160];
++        while (fgets(line, sizeof line, f)) {
++            int song, track;
++            char word[16] = "";
++            char *hash = strchr(line, '#');
++            if (hash) *hash = 0;
++            if (sscanf(line, "%d %d %15s", &song, &track, word) >= 2 && song >= 1 && song <= kSongs && track >= 0 && track <= 255)
++                s_track_of[song] = (uint8_t)track, s_once[song] = !strcmp(word, "once");
++        }
++        fclose(f);
++        break;
++    }
++    fprintf(stderr, "[msu1] music pack found in %s\n", s_dir[0]);
++}
++
++static bool On(void) { return s_pack == 1 && msu1_enabled(); }
++
++static int SongOf(uint32_t ptr)
++{
++    const Cart *cart = g_snes ? g_snes->cart : NULL;
++    if (!cart || !ptr || cart->romSize < kSongTable + 4 * (kSongs + 1)) return 0;
++    for (int id = 1; id <= kSongs; id++) {
++        const uint8_t *r = cart->rom + kSongTable + 4 * id;
++        if ((uint32_t)(r[0] | r[1] << 8 | r[2] << 16) == ptr) return id;
++    }
++    return 0;
++}
++static uint32_t Ptr(int at) { return (uint32_t)(g_ram[at] | g_ram[at + 1] << 8 | g_ram[at + 2] << 16); }
++
++static void Stop(void)
++{
++    if (!s_song) return;
++    msu1_write(0x2007, 0);
++    if (s_log) fprintf(stderr, "[msu1] stop (song %02X)\n", s_song);
++    s_song = 0, s_fading = 0;
++}
++
++/* Selects the track of a song. False: the pack has none, the game's music must play. */
++static bool Select(int song)
++{
++    const int track = song ? s_track_of[song] : 0;
++    if (!track) return false;
++    msu1_write(0x2004, (uint8_t)track);
++    msu1_write(0x2005, 0);
++    if (msu1_read(0x2000) & 0x08) {              /* no such file */
++        if (s_log) fprintf(stderr, "[msu1] song %02X: no track %d, the game's music plays\n", song, track);
++        return false;
++    }
++    return true;
++}
++static void Play(int song)
++{
++    msu1_write(0x2006, 0xFF);
++    msu1_write(0x2007, s_once[song] ? 0x01 : 0x03);
++    s_song = song, s_volume = 0xFF, s_fading = 0;
++    if (s_log) fprintf(stderr, "[msu1] song %02X -> track %d%s\n", song, s_track_of[song], s_once[song] ? " (once)" : "");
++}
++
++/* The silent music for a song: phrase A (the song's own opening settings, a short rest), then phrase B
++ * (a long rest) for ever. Returns its length and where in the ROM it goes, 0 if the data are not as
++ * expected or too short. */
++static int Silent(uint32_t ptr, const Cart *cart, uint8_t *out, uint32_t *at)
++{
++    /* parameter bytes of the commands $E0-$FA */
++    static const uint8_t kArgs[27] = { 1,1,2,3,0,1,2,1,2,1,1,3,0,1,2,3,1,3,3,0,1,3,0,3,3,3,1 };
++    const uint8_t *rom = cart->rom;
++    uint32_t o = ptr & 0x3FFFFF, len = 0, base = 0;
++    for (int block = 0; block < 3; block++) {
++        if (o + 6 > cart->romSize) return 0;
++        len = rom[o] | rom[o + 1] << 8, base = rom[o + 2] | rom[o + 3] << 8;
++        if (!len || o + 4 + len > cart->romSize) return 0;
++        if (block < 2) o += 4 + len;
++    }
++    const uint8_t *d = rom + o + 4;
++#define IN(a, n) ((a) >= base && (a) + (n) <= base + len)
++#define W(a) ((uint32_t)(d[(a) - base] | d[(a) - base + 1] << 8))
++    if (!IN(base, 2)) return 0;
++    const uint32_t list = W(base);
++    if (!IN(list, 2)) return 0;
++    const uint32_t pattern = W(list);
++    if (!IN(pattern, 2)) return 0;
++    const uint32_t track = W(pattern);
++    if (!IN(track, 1)) return 0;
++    /* layout, all inside the first bytes of the block */
++    const uint32_t L = base + 2, A = base + 12, B = base + 28, TB = base + 44, TA = base + 47;
++    int n = 0;
++#define PUT16(v) (out[n++] = (uint8_t)(v), out[n++] = (uint8_t)((v) >> 8))
++    PUT16(L);
++    PUT16(A); PUT16(B); PUT16(0x00FF); PUT16(L + 2); PUT16(0);
++    PUT16(TA); for (int i = 0; i < 7; i++) PUT16(0);
++    PUT16(TB); for (int i = 0; i < 7; i++) PUT16(0);
++    out[n++] = 0x60, out[n++] = 0xC9, out[n++] = 0x00;
++    /* the settings sound effects share: loudness $E5, tempo $E7, echo $F5-$F7, drum base $FA */
++    for (uint32_t a = track; IN(a, 1) && n < kSilentMax - 8; ) {
++        const uint8_t c = d[a - base];
++        if (c < 0xE0 || c > 0xFA || c == 0xEF) break;
++        const int args = kArgs[c - 0xE0];
++        if (!IN(a, 1 + args)) break;
++        if (c == 0xE5 || c == 0xE7 || c == 0xF5 || c == 0xF6 || c == 0xF7 || c == 0xFA)
++            for (int i = 0; i <= args; i++) out[n++] = d[a - base + i];
++        a += 1 + args;
++    }
++    out[n++] = 0x0C, out[n++] = 0xC9, out[n++] = 0x00;
++#undef PUT16
++#undef W
++#undef IN
++    if ((uint32_t)n > len) return 0;
++    *at = o + 4;
++    return n;
++}
++static void Unpatch(void)
++{
++    if (!s_patch_at) return;
++    memcpy(g_snes->cart->rom + s_patch_at, s_patch_old, (size_t)s_patch_len);
++    s_patch_at = 0;
++}
++
++/* 06:AAA9, a song is about to be uploaded from the address in $72-$74. */
++static void UploadHook(CpuState *cpu, uint32_t pc)
++{
++    (void)cpu; (void)pc;
++    if (!On()) return;
++    Unpatch();
++    s_pending = 0;
++    const uint32_t ptr = Ptr(0x72);
++    const int song = SongOf(ptr);
++    Cart *cart = g_snes->cart;
++    uint8_t silent[kSilentMax];
++    uint32_t at = 0;
++    const int n = song > 1 ? Silent(ptr, cart, silent, &at) : 0;   /* song 1 is silent as it is */
++    if ((song != 1 && !n) || !Select(song)) return;
++    if (n) {
++        memcpy(s_patch_old, cart->rom + at, (size_t)n);
++        memcpy(cart->rom + at, silent, (size_t)n);
++        s_patch_at = at, s_patch_len = n;
++    }
++    s_pending = song;
++}
++/* 06:ABA4, the upload is done. */
++static void UploadedHook(CpuState *cpu, uint32_t pc)
++{
++    (void)cpu; (void)pc;
++    Unpatch();
++}
++/* STA $2140 with A = $F4, "play": 06:8FA5 (map), 0D:9555 (script), 07:8855 and 07:88B3 (a tune in between
++ * and the map's song after it). The command goes out as always. */
++static void PlayHook(CpuState *cpu, uint32_t pc)
++{
++    (void)pc;
++    if (!On() || (cpu->A & 0xFF) != 0xF4) return;
++    Unpatch();
++    if (s_pending) Play(s_pending);
++    s_pending = 0;
++}
++/* STA $2140 with A = $F0, "stop": always before another song is loaded. */
++static void StopHook(CpuState *cpu, uint32_t pc)
++{
++    (void)pc;
++    if (On() && (cpu->A & 0xFF) == 0xF0) Stop();
++}
++/* STA $2140 with A = $F1, "fade out". */
++static void FadeHook(CpuState *cpu, uint32_t pc)
++{
++    (void)pc;
++    if (On() && (cpu->A & 0xFF) == 0xF1 && s_song) {
++        s_fading = 1;
++        if (s_log) fprintf(stderr, "[msu1] fade out (song %02X)\n", s_song);
++    }
++}
++
++/* A loaded state, a rewind or a reset brings back the sound CPU as it was, but not the pack's playback.
++ * Its memory tells whether the loaded song was made silent for a track ($10FC: start of the music data,
++ * which then has the shape Silent() gives it). If so the track is started again. If not, the state comes from
++ * a session without the pack and the sound CPU is playing the song itself: left alone until the next
++ * song, since two musics at once would be worse. */
++static void Resync(void)
++{
++    const uint8_t *aram = g_snes->apu->ram;
++    const int song = SongOf(Ptr(kLoadedSong));
++    Unpatch();
++    s_song = 0, s_fading = 0, s_pending = 0;
++    msu1_write(0x2007, 0);
++    if (!song) return;
++    const unsigned base = aram[0x10FC] | aram[0x10FD] << 8;
++#define AW(a) ((unsigned)(aram[(a) & 0xFFFF] | aram[((a) + 1) & 0xFFFF] << 8))
++    const bool emptied = song == 1 || (AW(base) == base + 2 && AW(base + 2) == base + 12 && AW(base + 4) == base + 28 &&
++                                       AW(base + 6) == 0x00FF && AW(base + 8) == base + 4 &&
++                                       /* real songs can begin the same way: the two rests settle it */
++                                       AW(base + 12) == base + 47 && AW(base + 14) == 0 && AW(base + 28) == base + 44 &&
++                                       aram[(base + 44) & 0xFFFF] == 0x60 && aram[(base + 45) & 0xFFFF] == 0xC9 && aram[(base + 46) & 0xFFFF] == 0x00);
++#undef AW
++    if (s_log) fprintf(stderr, "[msu1] state loaded: song %02X, %s\n", song, emptied ? "its track is started" : "the game's music plays it");
++    if (emptied && Select(song)) Play(song);
++}
++
++void TerraMsuInit(void)
++{
++    msu1_set_default_auto(true);
++    msu1_set_track_resolver(Resolve, NULL);
++}
++
++void TerraMsuFrame(void)
++{
++    static bool hooked;
++    static uint64_t gen;
++    if (s_pack < 0) Look();
++    if (!On()) return;
++    if (!hooked) {
++        static const uint32_t play[] = { 0x068FA5, 0x0D9555, 0x078855, 0x0788B3 };
++        static const uint32_t stop[] = { 0x068F6D, 0x0D9526, 0x078814, 0x078871 };
++        hooked = true;
++        gen = RtlStateGeneration();
++        interp_bridge_add_pre_opcode_hook(0x06AAA9, UploadHook);
++        interp_bridge_add_pre_opcode_hook(0xC6AAA9, UploadHook);
++        interp_bridge_add_pre_opcode_hook(0x06ABA4, UploadedHook);
++        interp_bridge_add_pre_opcode_hook(0xC6ABA4, UploadedHook);
++        for (int i = 0; i < 4; i++) {
++            interp_bridge_add_pre_opcode_hook(play[i], PlayHook);
++            interp_bridge_add_pre_opcode_hook(0xC00000u | play[i], PlayHook);
++            interp_bridge_add_pre_opcode_hook(stop[i], StopHook);
++            interp_bridge_add_pre_opcode_hook(0xC00000u | stop[i], StopHook);
++        }
++        interp_bridge_add_pre_opcode_hook(0x0D94E1, FadeHook);
++        interp_bridge_add_pre_opcode_hook(0xCD94E1, FadeHook);
++    } else if (gen != RtlStateGeneration()) {
++        gen = RtlStateGeneration();
++        if (g_snes) Resync();
++    }
++    if (s_fading && s_song) {
++        s_volume -= 8;
++        if (s_volume <= 0) Stop();
++        else msu1_write(0x2006, (uint8_t)s_volume);
++    }
++}
+diff --git a/src/terranigma_msu.h b/src/terranigma_msu.h
+new file mode 100644
+index 0000000..53e6731
+--- /dev/null
++++ b/src/terranigma_msu.h
+@@ -0,0 +1,6 @@
++#pragma once
++
++/* Music packs (MSU-1): cheap, called before every frame. Does nothing without pack files. */
++void TerraMsuFrame(void);
++/* Arms the pack player; before the game starts. */
++void TerraMsuInit(void);
+diff --git a/src/terranigma_speed.c b/src/terranigma_speed.c
+new file mode 100644
+index 0000000..39927df
+--- /dev/null
++++ b/src/terranigma_speed.c
+@@ -0,0 +1,38 @@
++/*
++ * Game speed. Terranigma was only released on PAL consoles: 312 lines a field and 50 fields
++ * a second.
++ *
++ * Default: 60 fields a second (NTSC timing). Smoother; everything moves 20 % faster than on
++ * a PAL console, the music keeps its speed.
++ * Optional mod (package terranigma.speed50, off by default): the original PAL timing.
++ */
++#include "terranigma_speed.h"
++
++#include <stdlib.h>
++
++#include "mod_runtime.h"
++#include "snes/snes.h"
++#include "desktop/host_clock.h"
++#include "desktop/host_main.h"
++
++static int s_want_60 = 1, s_applied = -1;
++
++static void SpeedReset(void) { s_want_60 = 1; }
++static void Speed50(void) { s_want_60 = 0; }
++
++void TerraSpeedApply(void)
++{
++    static int env = -1;                    /* TERRA_SPEED=50|60 overrides the mod, for tests */
++    if (env < 0) { const char *e = getenv("TERRA_SPEED"); env = e ? atoi(e) : 0; }
++    if (env) s_want_60 = env == 60;
++    if (s_applied == s_want_60) return;
++    s_applied = s_want_60;
++    snes_set_pal_timing(!s_want_60);
++    snesrecomp_desktop_set_simulation_hz(s_want_60 ? SNES_HOST_NTSC_HZ : SNES_PAL_HZ);
++}
++
++SNES_MOD_CONSTRUCTOR(register_terranigma_speed)
++{
++    (void)snes_mod_register_reset_callback(SpeedReset);
++    (void)snes_mod_register_activation_plugin("terranigma.speed50", Speed50);
++}
+diff --git a/src/terranigma_speed.h b/src/terranigma_speed.h
+new file mode 100644
+index 0000000..266cc0b
+--- /dev/null
++++ b/src/terranigma_speed.h
+@@ -0,0 +1,4 @@
++#pragma once
++
++/* Applies the chosen speed; cheap, called before every frame. */
++void TerraSpeedApply(void);
+diff --git a/src/terranigma_widescreen.c b/src/terranigma_widescreen.c
+index 1599bfd..887a009 100644
+--- a/src/terranigma_widescreen.c
++++ b/src/terranigma_widescreen.c
+@@ -51,16 +51,21 @@ static void WsReset(void)
+ enum { kCullMargin = 96 };
+ static const uint32_t kCullSites[] = { 0xECBA, 0xED21, 0xEEA3, 0xEF2E, 0xEFBB, 0xF048 };
+ 
+-/* Raum (Kamera fest, [$826] <= [$828]): rechts/links liegt ein anderer Raum -> nichts erweitern. */
+-#define ROOM_MODE() ((g_ram[0x826] | (g_ram[0x827] << 8)) <= (g_ram[0x828] | (g_ram[0x829] << 8)))
++/* The current room on screen, in pixels from the left edge of the 256 px picture (last frame's camera).
++ * What stands beyond it belongs to the room next door and must not appear in the black side. */
++static int s_room_l, s_room_r = 256;
+ 
+ static void CullHook(CpuState *cpu, uint32_t pc24)
+ {
+-    (void)pc24;
+-    if (!s_active || ROOM_MODE()) return;
++    if (!s_active) return;
+     if (!cpu->_flag_C) return;                       /* wurde nicht abgelehnt */
+-    int a = (int16_t)cpu->A;
+-    if ((a >= 0x110 && a < 0x110 + kCullMargin) || (a < 0 && a >= -kCullMargin)) {
++    /* A = position + 16 at four of the sites; at $ECBA and $ED21 (lists at 7F:0812 and 7F:0992) it is the
++     * plain position. Judged all alike, those two reached 16 pixels past a room's right edge and stopped
++     * 16 short of its left one. */
++    const int site = (int)(pc24 & 0xFFFF), a = (int16_t)cpu->A;
++    const int x = (site == 0xECBA || site == 0xED21) ? a : a - 16;
++    if ((a >= 0x110 && a < 0x110 + kCullMargin && x < s_room_r) ||
++        (a < 0 && a >= -kCullMargin && x + 16 > s_room_l)) {
+         cpu->_flag_C = 0;
+         cpu->P = (uint8_t)(cpu->P & ~CPU_P_C);
+     }
+@@ -77,16 +82,16 @@ static void ClearCarry(CpuState *cpu)
+ static void ObjCullRight(CpuState *cpu, uint32_t pc24)    /* $EB41 BCC: A = sx - links */
+ {
+     (void)pc24;
+-    if (!s_active || ROOM_MODE() || !cpu->_flag_C) return;   /* C=0: schon akzeptiert */
++    if (!s_active || !cpu->_flag_C) return;   /* C=0: schon akzeptiert */
+     int a = (int16_t)cpu->A;
+-    if (a >= 0x100 && a < 0x100 + kCullMargin) ClearCarry(cpu);
++    if (a >= 0x100 && a < 0x100 + kCullMargin && a < s_room_r) ClearCarry(cpu);
+ }
+ static void ObjCullLeft(CpuState *cpu, uint32_t pc24)     /* $EB4C BCS reject: A = sx + rechts */
+ {
+     (void)pc24;
+-    if (!s_active || ROOM_MODE() || !cpu->_flag_C) return;
++    if (!s_active || !cpu->_flag_C) return;
+     int a = (int16_t)cpu->A;
+-    if (a < 0 && a >= -kCullMargin) ClearCarry(cpu);
++    if (a < 0 && a >= -kCullMargin && a > s_room_l) ClearCarry(cpu);
+ }
+ 
+ static void WsActivate(void)
+@@ -118,26 +123,37 @@ int TerraWsFrameWidth(void)
+     return s_active ? kTerraWsFrameWidth : 256;
+ }
+ 
+-/* --- Spielwelt (BG2): Kachel aus der Weltkarte des Spiels berechnen ---------
+- * Das Spiel streamt nur eine Spalte an der nativen Kante. Die Karte liegt im WRAM:
+- * Layer-Struktur bei D=$0800 (Routine $8D:8000/$8D:81CA), Kartenarray (16 Bit,
+- * 9-Bit-Metatile-ID) bei 7E:[$832], Maske [$862], Breite [$826]>>4 Metatiles,
+- * Metatile-Definitionen (8 Byte: tl,tr,bl,br) bei 7E:[$83A]. 16x16 -> 4x 8x8. */
++/* --- The world: two maps, one per background layer --------------------------------
++ * The game streams 32 columns into each layer's tilemap; both whole maps lie in WRAM. Their data are
++ * pairs of words from $0800 on, k = 0 for the first and 1 for the second map:
++ *   $081E+2k camera X, $0822+2k camera Y, $0826+2k width, $082A+2k height (pixels),
++ *   $0832+2k map (one word a block, 9-bit block number), $0862+2k index mask,
++ *   $083A+2k blocks (8 bytes: four 8x8 tiles), $0836+2k VRAM address of the tilemap.
++ * Which background shows which map changes from scene to scene; the tilemap address tells.
++ * $0874/$0878 are the left and right limit of the current room. Often several rooms share one map.
++ * (The port first read the second width as the camera limit and compared the first map with BG2 only:
++ * of 266 maps wider than a screen, 22 were shown wide.) */
+ #include "common_rtl.h"
+ 
+ #define LW(a) ((unsigned)(g_ram[(a)] | (g_ram[(a) + 1] << 8)))
+-enum { kLayerD = 0x800, kWorldBias = 512 };
++enum { kWorldBias = 512 };
+ 
+-static int s_map_ok;
+-static unsigned s_cam_x;         /* Welt-Kamera X (ohne Versatz) dieses Frames */
+-static int s_blank_entry = -1;   /* Kachel ohne Pixel in BG2-Zeichensatz, -1 = keine */
+-static int s_edge_uniform[2];    /* 1 = Randspalte links/rechts ist in den sichtbaren Zeilen einheitlich */
++typedef struct WorldLayer {
++    int k, bg, ok, same_camera;
++    int cam_x, cam_y;                /* world position of the 256 px picture */
++    int blank;                       /* a tile without pixels in this layer's set, -1 = none */
++    int uniform[2];                  /* the room's edge column (left, right) is one tile in all visible rows */
++} WorldLayer;
++static WorldLayer s_world[2] = { { .k = 0 }, { .k = 1 } };
++static int s_map_ok;                 /* first map found and equal to what the game shows */
++static int s_cam_x;
++static int s_lo, s_hi;               /* the room in 8x8 columns, [lo,hi) */
++static int s_edge_uniform[2];
+ 
+-/* Sucht im BG2-Zeichensatz (4bpp, 16 Words/Kachel) eine komplett leere Kachel. */
+-static int FindBlankTile(const Ppu *ppu)
++static int FindBlankTile(const Ppu *ppu, int bg)
+ {
+     const uint16_t *vram = PpuRenderVram(ppu);
+-    unsigned base = (unsigned)PPU_bgTileAdr(ppu, 1);   /* BG2 */
++    unsigned base = (unsigned)PPU_bgTileAdr(ppu, bg);
+     for (unsigned t = 0; t < 1024; t++) {
+         unsigned a = base + t * 16;
+         if (a + 16 > 0x8000) break;
+@@ -148,58 +164,38 @@ static int FindBlankTile(const Ppu *ppu)
+     return -1;
+ }
+ 
+-static int WorldTile(uint32_t tx, uint32_t ty, uint16_t *out)
+-{
+-    unsigned W = LW(kLayerD + 0x26) >> 4;
+-    unsigned mp = LW(kLayerD + 0x32), mask = LW(kLayerD + 0x62), td = LW(kLayerD + 0x3A);
+-    if (!W) return 0;
+-    unsigned idx = (((ty >> 1) * W) + (tx >> 1)) & mask;
+-    unsigned a = (mp + idx * 2) & 0x1FFFF;
+-    unsigned mid = LW(a) & 0x1FF;
+-    unsigned t = (td + mid * 8 + ((tx & 1) ? 2 : 0) + ((ty & 1) ? 4 : 0)) & 0x1FFFF;
+-    *out = (uint16_t)LW(t);
+-    return 1;
+-}
+-
+-/* Sichtbarer Bereich der Karte in 8x8-Kacheln: Kamera darf von 0 bis [$826]-[$828], das Bild
+- * ist 256 breit. Raeume liegen als Nebeneinander in einer Karte; ausserhalb ist ein anderer Raum. */
+-static int s_lo, s_hi;   /* erlaubter Kachelbereich [lo,hi) dieses Frames */
+-
+-static void ComputeVisible(unsigned camx)
++static int WorldTile(int k, int tx, int ty, uint16_t *out)
+ {
+-    int mapw = (int)(LW(kLayerD + 0x26) >> 4) * 2;
+-    int w26 = (int)LW(kLayerD + 0x26), w28 = (int)LW(kLayerD + 0x28);
+-    if (w26 <= w28) {                       /* Raum: Kamera fest, Raum = ein Bild breit */
+-        s_lo = (int)(camx >> 3);
+-        s_hi = s_lo + 32;
+-    } else {                                /* scrollende Karte */
+-        s_lo = 0;
+-        s_hi = (w26 - w28 + 256) >> 3;
++    const int o = 2 * k, w = (int)(LW(0x826 + o) >> 4), h = (int)(LW(0x82A + o) >> 4);
++    if (!w) return 0;
++    if (k && h > 0) {                    /* the second map repeats: dust, clouds and light drift past its edge */
++        tx = (tx % (2 * w) + 2 * w) % (2 * w);
++        ty = (ty % (2 * h) + 2 * h) % (2 * h);
+     }
+-    if (s_hi > mapw) s_hi = mapw;
+-    if (s_lo < 0) s_lo = 0;
+-    if (s_hi < s_lo + 32) s_hi = s_lo + 32;
++    unsigned idx = (unsigned)((ty >> 1) * w + (tx >> 1)) & LW(0x862 + o);
++    unsigned block = LW((LW(0x832 + o) + idx * 2) & 0x1FFFE) & 0x1FF;
++    *out = (uint16_t)LW((LW(0x83A + o) + block * 8 + ((tx & 1) ? 2 : 0) + ((ty & 1) ? 4 : 0)) & 0x1FFFE);
++    return 1;
+ }
+ 
+ static WsShadowSource MapProvider(void *ctx, uint32_t tx, uint32_t ty, uint16_t *entry)
+ {
+-    (void)ctx;
+-    /* Welt-X traegt den Versatz kWorldBias (der Shadow ueberspringt negative Koordinaten). */
+-    int32_t x = (int32_t)tx - (kWorldBias >> 3);
+-    if (!s_map_ok) return kWsShadowMiss;
+-    /* Ausserhalb des erlaubten Bereichs [lo,hi) (Kartenrand bzw. Nachbarraum): leere Kachel ->
+-     * Hintergrundfarbe (CGRAM 0) scheint durch. */
+-    if (x < s_lo || x >= s_hi) {
+-        int side = x < s_lo ? 0 : 1;
+-        /* Einheitliche Randspalte (Raum: dunkle Kachel) -> wiederholen; sonst leere Kachel. */
+-        if (s_edge_uniform[side] || s_blank_entry < 0) { x = side ? s_hi - 1 : s_lo; }
+-        else { *entry = (uint16_t)s_blank_entry; return kWsShadowExact; }
+-    }
+-    if (!WorldTile((uint32_t)x, ty, entry)) return kWsShadowMiss;
+-    /* Aeusserste native Spalten (die das Spiel unter dem 8-px-Rand von BG3 versteckt): der
+-     * VRAM ist dort waehrend des Nachladens veraltet -> Kachel aus der Weltkarte erzwingen. */
+-    if (x <= (int32_t)((s_cam_x + 7) >> 3) || x >= (int32_t)((s_cam_x + 248) >> 3))
+-        return kWsShadowOverride;
++    const WorldLayer *l = (const WorldLayer *)ctx;
++    /* world X carries kWorldBias (the shadow skips negative coordinates) */
++    int x = (int)tx - (kWorldBias >> 3);
++    if (!s_map_ok || !l->ok) return kWsShadowMiss;
++    if (l->k == 0 || l->same_camera) {
++        if (x < s_lo || x >= s_hi) {                     /* outside the room */
++            int side = x >= s_hi;
++            if (l->uniform[side] && s_edge_uniform[side]) x = side ? s_hi - 1 : s_lo;
++            else if (l->blank >= 0) { *entry = (uint16_t)l->blank; return kWsShadowExact; }
++            else x = side ? s_hi - 1 : s_lo;
++        }
++    }                                                    /* a backdrop with a camera of its own repeats */
++    if (!WorldTile(l->k, x, (int)ty, entry)) return kWsShadowMiss;
++    /* The outermost native columns lie under the 8 px frame of BG3 and may be stale while the game loads */
++    int screen = (int)tx - (kWorldBias >> 3) - (l->cam_x >> 3);
++    if (screen <= 0 || screen >= 31) return kWsShadowOverride;
+     return kWsShadowExact;
+ }
+ 
+@@ -258,7 +254,7 @@ static void Bg3RestoreBorder(Ppu *ppu)
+ /* Wie snes_beam_frame_driver_draw_ppu_frame(), aber mit dem BG3-Eingriff NACH
+  * ppu_rasterRenderBegin (das laedt das aufgezeichnete VRAM des Fields und wuerde ihn
+  * sonst ueberschreiben). Ohne aktiven Mod: unveraenderter Framework-Aufruf. */
+-void TerraWsDrawFrame(Ppu *ppu)
++static void DrawFrameInner(Ppu *ppu)
+ {
+     if (!s_active || s_policy != kPolicyNatural || !ppu_rasterReplayReady()) {
+         snes_beam_frame_driver_draw_ppu_frame();
+@@ -277,63 +273,167 @@ void TerraWsDrawFrame(Ppu *ppu)
+     ppu_rasterRenderEnd(ppu);
+ }
+ 
+-/* Selbsttest: stimmt die Formel mit dem echten VRAM der 32x28 nativen Kacheln? */
+-static int MapMatchesVram(const Ppu *ppu, unsigned camx, unsigned camy)
++/* The last visible row is black in many scenes: the text layer's frame, hidden by the edge of a television.
++ * In the wide picture it was a line under the middle part only. Repeat the row above it. */
++static void LastRow(void)
++{
++    Ppu *p = g_ppu;
++    if (!p || !p->renderBuffer || p->extraLeftRight <= 0 || !(p->extraLeftCur | p->extraRightCur)) return;
++    uint32_t *last = (uint32_t *)(p->renderBuffer + (size_t)223 * p->renderPitch), *above = (uint32_t *)(p->renderBuffer + (size_t)222 * p->renderPitch);
++    const int width = 256 + 2 * p->extraLeftRight;
++    int dark = 0, lit = 0;                    /* lit: columns that are dark here and not in the row above */
++    for (int x = 0; x < width; x++)
++        if (!(last[x] & 0xF8F8F8)) { dark++; lit += (above[x] & 0xF8F8F8) != 0; }
++    if (dark >= 250 && lit >= 64) memcpy(last, above, sizeof(uint32_t) * (size_t)width);
++}
++
++/* The game never shows its backdrop colour (CGRAM 0) at the picture's sides: a black BG3 frame
++ * covers it. In the margins it came out as pink, gold or light blue bars beside every room.
++ *  - World scene: columns outside the map (or the current room) become black, unless the map's
++ *    edge column is one uniform tile, which simply continues.
++ *  - Any other scene: the side's main colour, where the picture does not end in it. */
++static void BlackenSides(Ppu *ppu)
++{
++    const int m = ppu->extraLeftRight;
++    if (!s_active || s_policy != kPolicyNatural || m <= 0 || !ppu->renderBuffer) return;
++    const int width = 256 + 2 * m;
++    for (int side = 0; side < 2; side++) {
++        int x0 = side ? m + 256 : 0, x1 = side ? width : m;      /* the side's columns */
++        if (s_map_ok) {
++            if (s_edge_uniform[side]) continue;
++            /* screen column of the first/last column of the room */
++            int lo = m + s_lo * 8 - s_cam_x, hi = m + s_hi * 8 - s_cam_x;
++            if (side) { if (hi > x0) x0 = hi; }
++            else if (lo < x1) x1 = lo;
++        } else {
++            /* The side's most common colour (majority vote); black it out where the picture
++             * does not end in it (16 columns beside the side). Sprites in the margin stay. */
++            uint32_t c = 0;
++            int votes = 0, in_side = 0, beside = 0;
++            const int b0 = side ? m + 232 : m + 8;
++            for (int y = 0; y < 224; y++) {
++                const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++                for (int x = x0; x < x1; x++) {
++                    const uint32_t v = row[x] & 0xffffff;
++                    if (!votes) { c = v; votes = 1; } else votes += v == c ? 1 : -1;
++                }
++            }
++            for (int y = 0; y < 224; y++) {
++                const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++                for (int x = x0; x < x1; x++) in_side += (row[x] & 0xffffff) == c;
++                for (int x = b0; x < b0 + 16; x++) beside += (row[x] & 0xffffff) == c;
++            }
++            if (!c || in_side * 2 < (x1 - x0) * 224 || beside * 10 > 16 * 224) continue;
++            for (int y = 0; y < 224; y++) {
++                uint32_t *row = (uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++                for (int x = x0; x < x1; x++) if ((row[x] & 0xffffff) == c) row[x] = 0;
++            }
++            continue;
++        }
++        if (x0 < 0) x0 = 0;
++        if (x1 > width) x1 = width;
++        if (x0 >= x1) continue;
++        for (int y = 0; y < 224; y++)
++            memset((uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch) + x0, 0, (size_t)(x1 - x0) * 4);
++    }
++}
++
++void TerraWsDrawFrame(Ppu *ppu)
++{
++    DrawFrameInner(ppu);
++    BlackenSides(ppu);
++    if (s_active) LastRow();
++}
++
++/* Does this map really show in the native 32x28 tiles? (scenes that draw their tiles themselves) */
++static int MapMatchesVram(const Ppu *ppu, const WorldLayer *l)
+ {
+     const uint16_t *vram = PpuRenderVram(ppu);
+-    unsigned base = ((unsigned)(ppu->bgXsc[1] & 0xFC)) << 8;
++    const unsigned base = LW(0x836 + 2 * l->k);
+     int bad = 0;
+-    for (unsigned r = 0; r < 28; r++)
+-        for (unsigned c = 0; c < 32; c++) {
+-            uint32_t tx = (camx >> 3) + c, ty = (camy >> 3) + r;
++    for (int r = 0; r < 28; r++)
++        for (int c = 0; c < 32; c++) {
++            int tx = (l->cam_x >> 3) + c, ty = (l->cam_y >> 3) + r;
+             uint16_t e;
+-            if (!WorldTile(tx, ty, &e)) return 0;
+-            if (e != vram[(base + (ty & 31) * 32 + (tx & 31)) & 0x7fff]) bad++;
++            if (!WorldTile(l->k, tx, ty, &e)) return 0;
++            if (e != vram[(base + (ty & 31) * 32 + (tx & 31)) & 0x7fff] && ++bad > 72) return 0;
+         }
+-    return bad <= 40;
++    return 1;
++}
++
++static void FindWorld(const Ppu *ppu, WorldLayer *l)
++{
++    const int o = 2 * l->k;
++    l->ok = 0;
++    for (l->bg = 0; l->bg < 2; l->bg++)
++        if ((((unsigned)ppu->bgXsc[l->bg] & 0xFC) << 8) == LW(0x836 + o)) break;
++    if (l->bg == 2 || !LW(0x826 + o) || (ppu->bgmode & 7) != 1) return;
++    /* phase from the PPU, high bits from the game's camera */
++    int wx = (int16_t)LW(0x81E + o), wy = (int16_t)LW(0x822 + o);
++    int dx = ((int)ppu->hScroll[l->bg] - wx) & 1023, dy = ((int)ppu->vScroll[l->bg] - wy) & 1023;
++    if (dx >= 512) dx -= 1024;
++    if (dy >= 512) dy -= 1024;
++    l->cam_x = wx + dx; l->cam_y = wy + dy;
++    if (l->k) {                          /* same place in the repeating map, as positive numbers */
++        const int w = (int)LW(0x826 + o), h = (int)LW(0x82A + o);
++        if (h <= 0) return;
++        if (l->cam_x < 0 || l->cam_x >= 4096) l->cam_x = (l->cam_x % w + w) % w;
++        if (l->cam_y < 0 || l->cam_y >= 4096) l->cam_y = (l->cam_y % h + h) % h;
++    }
++    if (l->cam_x < -256 || l->cam_y < 0) return;
++    l->ok = MapMatchesVram(ppu, l);
++    if (l->ok) l->blank = FindBlankTile(ppu, l->bg);
+ }
+ 
+ void TerraWsApplyPolicy(Ppu *ppu)
+ {
+     if (!s_active) return;
+-    /* BG2 (Welt): Welt-Shadow. Rand aus der Weltkarte (Provider), sonst aus dem Verlauf. */
++    s_room_l = 0; s_room_r = 256;
+     if (s_policy == kPolicyNatural) {
+-        const int L = 1;
+-        /* Phase aus dem PPU (P1), hohe Bits aus der WRAM-Kamera. */
+-        int wx = (int)LW(kLayerD + 0x1E), wy = (int)LW(kLayerD + 0x22);
+-        int dx = ((int)ppu->hScroll[L] - wx) & 1023, dy = ((int)ppu->vScroll[L] - wy) & 1023;
+-        if (dx >= 512) dx -= 1024;
+-        if (dy >= 512) dy -= 1024;
+-        unsigned camx = (unsigned)(wx + dx), camy = (unsigned)(wy + dy);
+-        s_map_ok = MapMatchesVram(ppu, camx, camy);
+-        s_cam_x = camx;
+-        s_blank_entry = FindBlankTile(ppu);
+-        {
+-            ComputeVisible(camx);
+-            for (int side = 0; side < 2; side++) {
+-                s_edge_uniform[side] = 0;
+-                if (!s_map_ok) continue;
+-                uint32_t ex = side ? (uint32_t)s_hi - 1 : (uint32_t)s_lo, ty0 = camy >> 3;
+-                uint16_t first, e;
+-                int same = WorldTile(ex, ty0, &first);
+-                for (uint32_t r = 1; same && r < 28; r++)
+-                    if (!WorldTile(ex, ty0 + r, &e) || e != first) same = 0;
+-                s_edge_uniform[side] = same;
+-            }
+-        }
+-        /* Raum: BG1/BG3 haben keine Weltkarte im Shadow, ihr Wrap darf nicht in den Rand laufen. */
+-        if (ROOM_MODE()) PpuSetWidescreenLayerClamp(ppu, 0x05);
++        FindWorld(ppu, &s_world[0]);
++        FindWorld(ppu, &s_world[1]);
++        WorldLayer *a = &s_world[0], *b = &s_world[1];
++        s_map_ok = a->ok;
++        s_cam_x = a->cam_x;
++        a->same_camera = 1;
++        b->same_camera = b->cam_x == a->cam_x && LW(0x828) == LW(0x826);
++        s_edge_uniform[0] = s_edge_uniform[1] = 0;
+         if (s_map_ok) {
+-            /* Provider wird nur ohne retainHistory gefragt (ws_shadow.c). */
+-            WsShadowSetWorld(L, camx + kWorldBias, camy);
+-            WsShadowSetScroll(L, ppu->hScroll[L], ppu->vScroll[L]);
+-            WsShadowSetRetainHistory(L, false);
+-            WsShadowSetWorldProvider(L, MapProvider, NULL, true);
++            s_lo = (int)(LW(0x874) >> 3); s_hi = (int)(LW(0x878) >> 3);
++            const int first = s_cam_x >> 3, mapw = (int)(LW(0x826) >> 3);
++            if (s_hi > mapw) s_hi = mapw;
++            /* on the way through a door the limits are already those of the other room */
++            if (s_hi < s_lo + 32 || first < s_lo - 1 || first + 32 > s_hi + 1) { s_lo = first; s_hi = first + 32; }
++            for (int side = 0; side < 2; side++)
++                for (int k = 0; k < 2; k++) {
++                    WorldLayer *l = &s_world[k];
++                    uint16_t e0, e;
++                    l->uniform[side] = 0;
++                    if (!l->ok) continue;
++                    int ex = side ? s_hi - 1 : s_lo, ty0 = l->cam_y >> 3, same = WorldTile(k, ex, ty0, &e0);
++                    for (int r = 1; same && r < 28; r++)
++                        if (!WorldTile(k, ex, ty0 + r, &e) || e != e0) same = 0;
++                    l->uniform[side] = same;
++                }
++            for (int side = 0; side < 2; side++) s_edge_uniform[side] = a->uniform[side];
++            s_room_l = s_lo * 8 - s_cam_x; s_room_r = s_hi * 8 - s_cam_x;
++            for (int k = 0; k < 2; k++) {
++                WorldLayer *l = &s_world[k];
++                if (!l->ok) continue;
++                WsShadowSetWorld(l->bg, (uint32_t)(l->cam_x + kWorldBias), (uint32_t)l->cam_y);
++                WsShadowSetScroll(l->bg, ppu->hScroll[l->bg], ppu->vScroll[l->bg]);
++                WsShadowSetRetainHistory(l->bg, false);
++                WsShadowSetWorldProvider(l->bg, MapProvider, l, true);
++            }
++            if (!b->ok) {                /* the other layer keeps to the original picture */
++                WsShadowUseVram(1 - a->bg);
++                PpuSetWidescreenLayerClamp(ppu, (uint8_t)(1 << (1 - a->bg)));
++            }
+             WsShadowFrame(ppu);
+         } else {
+-            /* Statische Szene (Raum, Menue, Titel): kein Streaming, die Karte passt nicht zum
+-             * VRAM. Der Rand wiederholt die Randspalte (clamp) statt den VRAM zu wrappen. */
+-            WsShadowUseVram(L);
++            /* Menus, title and the like: no map. Nothing of the tilemaps' wrap may show at the sides. */
++            WsShadowUseVram(0);
++            WsShadowUseVram(1);
+             PpuSetWidescreenLayerClamp(ppu, 0x07);
+         }
+     }

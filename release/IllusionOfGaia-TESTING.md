@@ -1,0 +1,31 @@
+# Illusion of Gaia 1.1.0-rc10: what to test
+
+## Please try
+
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
+1. Stick: walk straight and then diagonally: are diagonals still easy to hit when you want them?
+1. Quit the game in every way you use: QUIT GAME in the menu, and Exit game in the Steam menu. It must end within a few seconds.
+1. Walk slowly and in curves with the stick: Will must not dash by himself, and a real double push must still make him dash.
+1. Look at the left and right ends of the picture in the diary menu and right after entering a room: the map must continue there without a straight cut.
+1. Load save states often, also while the screen is black between two scenes. It must never freeze.
+1. Play to the first boss (Castoth) and beat it.
+1. Look at the sides of the picture in big outdoor scenes.
+1. Save at a Dark Space, close the game, continue.
+1. Listen: is the music clean, at the right speed, without crackling?
+1. On the Steam Deck: does it start from Gaming Mode, and do all buttons work?
+
+If something is wrong, make a save state just before it and send the file from the `saves` folder with a screenshot.
+
+## Already tested automatically
+
+- All 198 scenes that have an entrance, compared with an emulator at three moments: 512 of 594 pictures identical, the others the same scene a few frames apart.
+- The same tour in 1280x800 widescreen, with and without the corrected strips: the original 256 columns never change.
+- Save states loaded at 20 moments of a scene change: no freeze (before the fix it froze at 80 to 120 frames).
+- Windows and Linux builds given the same input: identical pictures.
+- Zipped and unzipped ROM: identical pictures and memory on both. A zip with the wrong game or with two games is explained in the launcher.
+
+## Known
+
+- Rooms one screen wide keep black sides.
+- Sound was never checked by ear.
+- Play tests on a real Steam Deck have begun; none is finished.

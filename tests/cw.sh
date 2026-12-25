@@ -1,0 +1,3 @@
+# finished Windows package through the monster test, compared with the Linux run cul2new_5
+cd /tmp/quintet-work/an; W=$PWD/cw/run; rm -rf $W; mkdir -p $W/dump; cd $W; unzip -q /tmp/quintet-repo/release/SoulBlazer-Windows.zip; cd SoulBlazer-Windows; mkdir -p saves; cp ../../save1.sav saves/; cp ../../config.ini ../../sb_menu.ini .
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software SNESRECOMP_DUMP_DIR="$(cygpath -w $W/dump)" timeout 250 ./SoulBlazerSNESRecomp.exe --no-launcher --rom "$(cygpath -w $W/../../../ziproms/sb.zip)" --script "$(cygpath -w $W/../s.txt)" > ../log.txt 2>&1; echo "windows exit $?" $(grep -m1 host_report ../log.txt)

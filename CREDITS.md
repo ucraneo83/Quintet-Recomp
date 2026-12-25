@@ -1,0 +1,42 @@
+# Credits: where everything comes from
+
+This project stands on other people's work. We changed and tested; they built the ports and the tools.
+
+## The three ports
+
+| Game | Original project | Author | Licence |
+|---|---|---|---|
+| Soul Blazer | [soulblazerecomp](https://github.com/NineKain/soulblazerecomp) | NineKain | PolyForm Noncommercial 1.0.0 |
+| Illusion of Gaia | [babel-recomp](https://github.com/mrOt4/babel-recomp) | mrOt4 | PolyForm Noncommercial 1.0.0 |
+| Terranigma | [Terranigma-Recomp](https://github.com/Benexdrake/Terranigma-Recomp) | Benexdrake | PolyForm Noncommercial 1.0.0 |
+
+Notices these projects ask to pass on:
+
+> Required Notice: Copyright (c) 2026 mr0ta (Babel Recomp, the Illusion of Gaia port)
+> Required Notice: Copyright (c) 2026 Matthew Stanley (project scaffold and the snesrecomp framework)
+
+## What the ports are built with
+
+| Part | What it does | Licence |
+|---|---|---|
+| [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) | the framework that runs the game | PolyForm Noncommercial 1.0.0; based on [zelda3](https://github.com/snesrev/zelda3) and [smw](https://github.com/snesrev/smw) by snesrev and LakeSnes by elzo_d (MIT). Its full list is in `THIRD_PARTY_ATTRIBUTION.md` there and in every package |
+| [recomp-ui](https://github.com/mstan/recomp-ui) | the launcher | MIT, Copyright (c) 2026 Matthew Stanley; carries stb and tinyfiledialogs with their own licences |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the launcher's windows and buttons | MIT |
+| [SDL 2](https://www.libsdl.org) | picture, sound, controllers | zlib |
+| Lato, Noto Sans Symbols 2, OpenMoji | fonts of the launcher | SIL OFL 1.1 (Lato, Noto), CC BY-SA 4.0 (OpenMoji) |
+| CRT filter and pixel font of Soul Blazer | came with soulblazerecomp; the filter's files name "Gunman's Proof Recomp" as their origin, GPL-3.0 | see the files |
+
+## What we used to build and test
+
+| Tool | For |
+|---|---|
+| [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) | building the Windows programs on Linux |
+| [CMake](https://cmake.org), [Ninja](https://ninja-build.org), GCC | building |
+| [snes9x](https://github.com/snes9xgit/snes9x) (libretro core) | the reference: every map and scene was compared with it |
+| Python 3, NumPy, Pillow | the test scripts |
+| [terranigma-disasm](https://github.com/verdite-project/terranigma-disasm) by verdite-project | reading how Terranigma works |
+| [Claude Code](https://claude.com/claude-code) | wrote most of our changes, tests and notes, directed and play-tested by the maintainer |
+
+## The games
+
+Soul Blazer, Illusion of Gaia and Terranigma were made by Quintet and published by Enix (Terranigma in Europe by Nintendo). All rights to them belong to their holders. This is an unofficial fan project without any connection to them, and it contains nothing taken from the games.

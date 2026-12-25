@@ -1,0 +1,78 @@
+Soul Blazer - PC and Steam Deck port
+========================================
+
+Builds (CRC32 of the program)
+  Build 12, 1.2.0-rc12, 2026-12-25: Windows 81B11DD2, Linux/Steam Deck BAAF1B5C
+    New: the hero walks in four directions, but the stick gave him eight, and the game always takes the sideways half of a diagonal: a push up that leaned a little to the side sent him sideways. The stick now gives four clean directions. Also: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Select + L3 opens the settings menu.
+  Build 11, 1.2.0-rc11, 2026-12-25: Windows FDB53310, Linux/Steam Deck 9F9DEADF
+    New: small faults from the audit: a state loaded on the "Rest well" screen leads back to the title again; in 4:3 the game's own test decides which figures are drawn. A quit signal always ends the game, also while its launcher is open; the game no longer changes the output pipe of the program that started it. A zip file named .sfc is read as a zip.
+  Build 10, 1.2.0-rc10, 2026-12-24: Windows AA963AAF, Linux/Steam Deck E6783E6D
+    New: stick: the launcher gave every controller its own 10% and so undid the 25%; now it is 25% there too. After letting go the hero no longer walks on or steps back (a fault of the last build). Music packs (MSU-1) play again; with a pack the game was silent. At 21:9 no more strip of wrong tiles at the left edge.
+  Build 9, 1.2.0-rc9, 2026-12-24: Windows B146FF11, Linux/Steam Deck F294365B
+    New: widescreen: monsters and people at the sides of the picture are drawn; before, they were invisible there although they moved and could hurt you. Also the game always ends when you quit, even if Steam no longer reads its messages; the stick no longer flutters between two directions.
+  Build 8, 1.2.0-rc8, 2026-12-24: Windows 2868FC85, Linux/Steam Deck C10244EC
+    New: widescreen: the life bars stay in one piece however long they are, and the EXP number stands beside its label; no dark line under the middle of the picture; the text speed option no longer disturbs scenes without text.
+  Build 7, 1.2.0-rc7, 2026-12-24: Windows 9EAC0A37, Linux/Steam Deck 36F367CF
+    New: the music no longer hangs when one song fades into another, as after saving and stopping; pausing lowers the music again; the black squares of a rescue cover the whole wide picture; after "Rest well" the quiet tune plays and any button leads to the title screen.
+  Build 6, 1.2.0-rc6, 2026-12-24: Windows CAC92AE6, Linux/Steam Deck 77427A14
+    New: after saving, "No" to "Do you wish to continue?" leads back to the title screen; a save is written to disk at once, not only when the game is closed.
+  Build 5, 1.2.0-rc5, 2026-12-24: Windows 286172D3, Linux/Steam Deck 4A057BCC
+    New: the title music no longer drags while the logo slides in (a fault of the original game).
+  Build 4, 1.2.0-rc4, 2026-12-24: Windows 5B478AD8, Linux/Steam Deck 84713933
+    New: the painted sky on the mountain rests too while you walk near a side wall.
+  Build 3, 1.2.0-rc3, 2026-12-24: Windows 592F30E6, Linux/Steam Deck 5BDC3193
+    New: near a side wall the picture no longer shifts and no bar appears at the edge; launcher buttons show their whole text.
+  Build 2, 1.2.0-rc2, 2026-12-24: Windows 08ECFA6B, Linux/Steam Deck E07645ED
+    New: the ROM can stay in its zip file.
+  Build 1, 1.2.0-rc1, 2026-12-23: Windows 0D84068B, Linux/Steam Deck 89F8BCCB
+
+What you need
+  Your own ROM: Soul Blazer (USA).sfc, CRC32 31B965DB. No game data is in this package.
+  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+
+Windows
+  Unpack the zip, start SoulBlazerSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+
+Steam Deck
+  1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
+  2. Start SoulBlazerSNESRecomp once, choose the ROM, press PLAY. Tick "Skip launcher on boot" if you like.
+  3. In Steam: Add a Non-Steam Game, pick SoulBlazerSNESRecomp. Then play it from Gaming Mode.
+
+Controls
+  A gamepad works at once. Keys can be changed in the launcher (Configure).
+  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
+  The settings menu (Insert on the keyboard) has aspect, text speed, A/B swap, CRT filter and controls.
+  A talks and examines, B is the sword, as on the console. In text and menus the port lets A confirm; the console uses B there.
+  For that, turn off "A=OK B=CANCEL" in the settings menu.
+
+New in this build, compared with the original port
+  - Music packs (MSU-1, optional files the original port can play instead of the game's music) work again. With a pack present the game was silent.
+  - Ultra-wide screens (21:9): no strip of wrong tiles at the left edge. The picture is 496 columns wide at most, so a 21:9 screen has narrow black bars left and right.
+  - Stick: four clean directions, no diagonals. The hero walks in four directions only and the game turned every diagonal into a step to the side.
+  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
+  - Widescreen: monsters and people at the sides of the picture are drawn now. The game tested every piece of a figure against the old screen width, so they stood there invisible. A monster that has just left its lair still blinks for a moment; that is the original.
+  - The ROM can stay in its zip file.
+  - The music no longer hangs when one song fades into another. The original port skipped the game's fade for its optional music packs even without a pack, so the next song could stay away for good, for example after saving and stopping. Pausing lowers the music again too.
+  - After saving, "No" to "Do you wish to continue?" plays the quiet farewell tune; any button (or 30 seconds) then leads to the title screen. The original game stops there for good and waits to be switched off.
+  - Widescreen: long life bars were torn into three pieces and the EXP number stood beside GEM. Both bars are whole now.
+  - The text speed option (off by default) shortens the pause between letters at the right place. Before, it also changed memory that had nothing to do with text.
+  - Widescreen: the black squares that close and open the picture at a rescue cover the whole width.
+  - A save made in the game is on disk half a second later. Before, it was written only when the game was closed.
+  - The title music keeps its tempo. On the console it drags for four seconds while the logo slides in, because a sliding drum note sends the sound program into a loop of 250 turns.
+  - Runs your unmodified US cartridge ROM. The original port needed a fan-patched ROM.
+  - Widescreen: near a side wall the picture jumped a few pixels while walking and a bar of wrong colour showed at the edge. Both are gone.
+  - Widescreen: fixed garbage tiles that covered part of the picture on 12 of the 69 scrolling maps.
+  - Steam Deck: the picture fills the 16:10 screen.
+  - Fixed a possible crash when the game makes a system call during a screen interrupt (found in Terranigma, same engine family).
+  - The program contains no code made from the game; everything is read from your ROM.
+
+Known
+  - Fixed-size rooms stay 4:3 with black sides.
+  - Sound was never checked by ear.
+
+Credits and licence
+  Based on soulblazerecomp 1.1.5 by NineKain (github.com/NineKain/soulblazerecomp)
+  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
+  free to use and share, not to be sold. See the LICENSE files.
+  Soul Blazer belongs to its rights holders. This is an unofficial fan project.

@@ -1,0 +1,15 @@
+# Never commit games, builds made from them, or packages (packages are GitHub release files)
+/roms/
+/ActRaiser/
+/release/*.zip
+/release/*.tar.gz
+/release/ActRaiser/
+*.sfc
+*.smc
+*.srm
+*.bin
+__pycache__/
+# unpacked play copies
+/release/SoulBlazer-*/
+/release/IllusionOfGaia-*/
+/release/Terranigma-*/

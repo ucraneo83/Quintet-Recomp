@@ -1,0 +1,68 @@
+Terranigma - PC and Steam Deck port
+========================================
+
+Builds (CRC32 of the program)
+  Build 10, 0.2.0-rc10, 2026-12-25: Windows 10061D3D, Linux/Steam Deck CDD53B67
+    New: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Straight directions are wider and diagonals narrower, as on a D-pad.
+  Build 9, 0.2.0-rc9, 2026-12-25: Windows 46CC5A2A, Linux/Steam Deck 1E122EBD
+    New: small faults from the audit: two kinds of sprites were judged 16 pixels off at a room's edge. A quit signal always ends the game, also while its launcher is open; the game no longer changes the output pipe of the program that started it. A zip file named .sfc is read as a zip.
+  Build 8, 0.2.0-rc8, 2026-12-25: Windows BB82C4B9, Linux/Steam Deck 23CFBF13
+    New: music packs (MSU-1): put a pack's files into a folder "msu1" beside the game and its tracks play in place of the game's music. Without such files nothing changes.
+  Build 7, 0.2.0-rc7, 2026-12-24: Windows 4CDF0CCA, Linux/Steam Deck 60B0DD62
+    New: the picture fills a 16:10 screen such as the Steam Deck (before: black bars above and below) and a 16:9 screen; stick: the launcher gave every controller its own 10% and so undid the 25%; now it is 25% there too. After letting go the hero no longer walks on or steps back (a fault of the last build).
+  Build 6, 0.2.0-rc6, 2026-12-24: Windows 74EE1701, Linux/Steam Deck B8D33ABC
+    New: real widescreen on 266 maps (towns, forests, dungeons); before, only 22 of them were wide. No more figures from the next room in the black sides. The stick is calmer (reacts from 25% of its travel instead of 10%, no flutter); the game always ends when you quit, even if Steam no longer reads its messages.
+  Build 5, 0.2.0-rc5, 2026-12-24: Windows A68EDCB6, Linux/Steam Deck 4EB4C485
+    New: widescreen: no dark line under the middle of the picture.
+  Build 4, 0.2.0-rc4, 2026-12-24: Windows A5CE1791, Linux/Steam Deck D5BDB268
+    New: a save made in the game is written to disk at once, not only when the game is closed.
+  Build 3, 0.2.0-rc3, 2026-12-24: Windows 64430F39, Linux/Steam Deck 04F73EEA
+    New: launcher buttons and lists always show their whole text.
+  Build 2, 0.2.0-rc2, 2026-12-24: Windows E5CF8C33, Linux/Steam Deck 31BB4080
+    New: the ROM can stay in its zip file.
+  Build 1, 0.2.0-rc1, 2026-12-23: Windows C1A916D7, Linux/Steam Deck 51FD4FD0
+
+What you need
+  Your own ROM: Terranigma (Europe).sfc, CRC32 974523FF. No game data is in this package.
+  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+
+Windows
+  Unpack the zip, start TerranigmaSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+
+Steam Deck
+  1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
+  2. Start TerranigmaSNESRecomp once, choose the ROM, press PLAY. Tick "Skip launcher on boot" if you like.
+  3. In Steam: Add a Non-Steam Game, pick TerranigmaSNESRecomp. Then play it from Gaming Mode.
+
+Controls
+  A gamepad works at once. Keys can be changed in the launcher (Configure).
+  Controller: Select + R save states, Select + R3 rewind.
+  F1 to F10 load a save state, Shift+F1 to F10 save one. Tab: fast forward. F12: rewind.
+
+New in this build, compared with the original port
+  - Music packs (MSU-1), optional. Make a folder "msu1" beside the game and put the pack's .pcm files in it; any file name that ends in -<number>.pcm works, the number is the track. Track N replaces the game's song N (1 to 58), as in the existing Terranigma packs; a song without a file keeps the game's own music. Sound effects stay the game's. No pack is included.
+  - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
+  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
+  - The picture fills the screen of a Steam Deck (16:10) and of a 16:9 screen. Before, it was a little too wide and had black bars above and below. In a window, changing the window size no longer narrows the view.
+  - The ROM can stay in its zip file.
+  - A save made in the game is on disk half a second later. Before, it was written only when the game was closed.
+  - Runs the English European ROM. The original port only accepted the German one.
+  - 60 pictures a second. That makes everything move 20 % faster than on a European console. For the original speed turn on Mods, "Original 50 Hz speed".
+  - Fixed a crash while a new song loads (for example in a tourist office).
+  - Widescreen that works: the port looked for the world on the wrong background layer and read a map size as the camera limit, so 244 of the 266 maps wider than a screen stayed narrow. All of them are wide now.
+  - Widescreen: people and monsters of the next room no longer stand in the black sides.
+  - Widescreen: no more pink, gold or blue bars beside rooms.
+  - Steam Deck: the picture fills the 16:10 screen.
+  - The program contains no code made from the game; everything is read from your ROM.
+
+Known
+  - At the end of a map or room the side is black.
+  - Rooms one screen wide keep black sides.
+  - Sound was never checked by ear.
+
+Credits and licence
+  Based on Terranigma-Recomp 0.1.0 by Benexdrake (github.com/Benexdrake/Terranigma-Recomp)
+  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
+  free to use and share, not to be sold. See the LICENSE files.
+  Terranigma belongs to its rights holders. This is an unofficial fan project.

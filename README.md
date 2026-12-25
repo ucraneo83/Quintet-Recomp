@@ -1,0 +1,52 @@
+# Quintet Recomp
+
+Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and the Steam Deck. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
+
+**There are no games here.** You need your own ROMs. The programs contain no game code and no game data; they read everything from your file.
+
+| Game | Version | ROM you need |
+|---|---|---|
+| Soul Blazer | 1.2.0-rc12 | USA |
+| Illusion of Gaia | 1.1.0-rc10 | USA |
+| Terranigma | 0.2.0-rc10, 60 pictures a second (50 as an option) | Europe, English |
+
+These are release candidates: every map was visited by script and compared with an emulator, but nobody has finished a full playthrough yet.
+
+## Play
+
+1. Get the package for your system from [Releases](../../releases/latest).
+2. Unpack it, start the game, choose your ROM once, press PLAY.
+3. Steam Deck: do that in Desktop Mode, then add the program to Steam as a non-Steam game.
+
+Controller, in all three games: **Select + R** opens the save states, **Select + R3** rewinds.
+
+Each game's `README.txt` in [`release/`](release) lists its builds and changes; `TESTING.md` says what is worth trying.
+
+## What we added to the original ports
+
+- Widescreen that works on the maps the ports left narrow or broken, fitted to the Steam Deck's 16:10
+- Unmodified US and European cartridge ROMs, also inside a zip file
+- Freezes, crashes and hanging music fixed
+- A stick that behaves like a D-pad
+- Music packs (MSU-1) in all three games
+
+The full list is in [`docs/STATUS.md`](docs/STATUS.md).
+
+## Take part
+
+Reports, tests and changes are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+- `patches/`: our changes to the original projects
+- `docs/BUILD.md`: how to build the packages
+- `docs/MUSIC-PACKS.md`: how to use other music
+- `docs/STATUS.md`, `docs/AUDIT.md`: what was tested, what was not
+- `tests/`: the scripts that compare the ports with an emulator
+
+## Whose work this is
+
+The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul Blazer), [mrOt4](https://github.com/mrOt4/babel-recomp) (Illusion of Gaia) and [Benexdrake](https://github.com/Benexdrake/Terranigma-Recomp) (Terranigma), built with [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) and [recomp-ui](https://github.com/mstan/recomp-ui). Every tool and part we use is listed in [`CREDITS.md`](CREDITS.md).
+
+## Licence
+
+- `patches/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports. Free to use, change and share, not to be sold.
+- Our own scripts and notes (`tests/`, `docs/`): [MIT](LICENSE-MIT). Free for everything.

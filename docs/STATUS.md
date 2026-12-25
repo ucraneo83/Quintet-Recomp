@@ -1,0 +1,143 @@
+# Status, 2026-12-25
+
+Release candidates of Soul Blazer, Illusion of Gaia and Terranigma. Two people play them on a Steam Deck. (ActRaiser was part of the project until 2026-12-25; its own port is [ar-recomp](https://github.com/DerrickGold/ar-recomp).)
+
+**Audit of 2026-12-24: see `docs/AUDIT.md`.** Its four main faults (stick, Terranigma bars on 16:10, Soul Blazer music packs, Soul Blazer 21:9) are fixed in Soul Blazer build 10, Gaia build 8 and Terranigma build 7. The smaller ones are fixed in Soul Blazer build 11, Gaia build 9 and Terranigma build 9 (table in `docs/AUDIT.md`). Full map runs of these builds on 2026-12-25 found no visible change against the builds before.
+
+## Tested by script
+
+| Game | Result |
+|---|---|
+| Soul Blazer | 91 maps at three moments, same map as the emulator every time; 7 boss rooms replayed for about 27 seconds without a difference; 69 scrolling maps in widescreen, no garbage left |
+| Illusion of Gaia | all 198 scenes entered; the freeze after loading a state during a scene change is fixed (20 moments) |
+| Terranigma | all 829 maps with an entrance, at 60 and at 50 pictures a second, no crash; states loaded at 11 moments at each speed |
+
+The Windows and Linux packages give the same pictures for the same input.
+
+## Decisions
+
+- Terranigma runs at 60 pictures a second. Everything moves 20 % faster than on a European console; the music keeps its speed. The original 50 Hz is the mod "Original 50 Hz speed".
+
+## Faults found and fixed
+
+- Soul Blazer: garbage tiles in widescreen on 12 of 69 maps.
+- Illusion of Gaia: freeze after loading a state made during a scene change.
+- Terranigma: crash on map 0x252 (tourist office) at 50 Hz. A system call (COP) inside the screen interrupt ended the interrupt too early and damaged the stack. Same fix in Soul Blazer.
+- Terranigma: coloured bars beside rooms in widescreen.
+
+## Build 2 (rc2)
+
+- The three launchers open a ROM inside a zip file. The zip must hold only that ROM; 7z and rar are not read.
+- Same pictures and memory with a zipped and an unzipped ROM, on Windows and Linux.
+- Soul Blazer's intro was reported as slow. Port and emulator run in step there (title logo and new game); the logo stops for about 26 pictures and then zooms at a constant rate in both. Not changed.
+
+## Build 3 (rc3)
+
+Both faults came from the player's test on Windows.
+
+- Launchers: button labels were cut off (Soul Blazer's Shader row, hotkeys, controller buttons), because fixed button widths were made for a narrower font. Every text button now fits its label; rows wrap in narrow windows. `tests/clip_mk.py` and `tests/clip_run.py` build a launcher that reports clipped labels and open every page at six sizes: 43 findings before, 6 after, all false alarms (the ROM name on the start page).
+- Soul Blazer, picture jumping and a bar near side walls. Three causes: the margins used the camera of the next frame instead of the scroll on screen; the second background layer followed the camera while the wide window rested at the map border; that layer's margin was never refilled, because the port put the layer's attribute byte in the low half of the map word (the game uses the high half).
+- One-screen cloud layers are continued as their mirror image, so no seam shows.
+- `tests/still.py` moves the hero along both side walls of all 69 scrolling maps. The edge rests in 113 of 138 cases (74 with build 2); in the others clouds, mist, water, lamps or enemies move. First caves also at 16:9.
+- Gaia and Terranigma already take their margins from the scroll on screen. (Their tiles were not checked then; see build 6 for Gaia.)
+
+## Build 4 (Soul Blazer rc4 only)
+
+- Mountain map 11,1: the painted sky slid near the left wall. A per-line table at 7E:7800 shifts line k by k * (2 * camera - 192) / 256. The port now rebuilds that table for the wide window while a picture is drawn and puts the original back. Edge movement there 56.5 % before, 0 now; game memory identical; the other 68 maps unchanged (114 of 138 cases rest). `tests/sky.py`, `tests/skymid.py`, `tests/skymem.py`.
+
+## Build 5 (Soul Blazer rc5 only)
+
+- Title music dragged from second 6.3 to 10.6 while the logo slides in: 19 of 100 note gaps off the beat, 0.9 s lost. Build 2's note "not changed" compared only pictures.
+- Cause, in the original sound program: a pitch slide passes below the lowest note, the octave counter becomes 9 or more, and the loop `LSR dp / ROR A / INC X / CMP X,#6 / BNE` runs about 250 turns instead of 6 for that voice, every tick. The sound CPU then misses music ticks. snes9x plays the same dragged times (`tests/emuaud.py`), so a console with the same program should too.
+- Fix: the port gives that loop's end result (pitch 0) at once. Same notes, 0 of 107 gaps off the beat. `SNESRECOMP_SPC_OCTAVE_LOOP=1` brings the original back. The Windows build uses another sound engine (`apu_native.inc`) than the Linux build: a sound fix must go into both, and the finished packages must be tested (`tests/t9.sh`).
+- The loop strikes 1,491 times in the title tune and briefly on 5 other maps. Illusion of Gaia contains the same code; it never struck in Gaia's 198 scenes, so Gaia is unchanged. Terranigma does not contain it.
+
+## Build 6 (Soul Blazer rc6, Gaia rc4, Terranigma rc4)
+
+From the player's test on a Steam Deck.
+
+- Soul Blazer: "saved, decided to quit playing, and the sound started to loop". Answering No to "Do you wish to continue?" ends the original game for good: the hero leaves, the music fades, and the shrine stays on screen with a sound running. The emulator does the same; no button in 100 seconds changes it. Build 6 returned to the title screen 4 seconds after the hero has left (hook at 00:F74E); that hid the real fault, see build 7. `tests/q6.py`, `tests/q8.py`, `tests/q9.py`.
+- Soul Blazer and Terranigma wrote the battery save only at a clean exit. A killed program lost it. It is now on disk half a second after the last change (function taken from Gaia's framework).
+- Gaia: the strips beside the original picture held another part of the map in the diary menu and in 49 of 198 scenes, South Cape among them. The game fills a 512-pixel ring from the camera to the right and later loads one column at a time, so the columns at the left belong to the map 512 pixels further on. The strips are now filled from the map data for each drawn picture, and put back afterwards. In 594 pictures compared, the original 256 columns differ in one, by 2 pixels. `tests/gw.py`, `tests/an_gw.py`, `tests/gm1.py`.
+- Gaia: rooms that share a map with others showed a slice of the room next door (scenes 0AD, 0AE). The picture now stops at the game's own camera limits ($06D6, $06DA).
+- Gaia: the colours of the diary menu equal the emulator's.
+- Gaia: RetroAchievements removed (build switch SNESRECOMP_RETROACHIEVEMENTS, off). The other two never had it. It was casual mode only, and the Steam Deck build had no network part. Hardcore is not possible: https://docs.retroachievements.org/general/recomps-and-decomps says it is not supported for recompilations, with no date and no approval route.
+- Terranigma has no wrong strips (`tests/seam.py` over 2,487 pictures).
+
+## Build 7 (Soul Blazer rc7 only)
+
+- "When deciding to quit playing, the music hangs and the next tune won't start." In the original the music fades and a quiet tune follows; in the port nothing followed. The song change with a fade (00:AC9A) sends F1, then 01, and waits for a 0 from the sound chip. The original port arms its MSU-1 music feature always, also without music files, and its hook at 00:ACB6 skipped the 01. A second hook was to answer instead of the chip, but did not set the processor's zero flag, so it depended on chance whether the wait ended. Nine places in the game use the routine (scripts at 00:ABF9, 00:D368, 00:F647, 00:F74E, 03:A0D0, 03:EC96, 04:8664, 04:C5B8, 04:DF96); only 00:F74E, the save scene, was played. By their texts the others include the victory over Deathtoll (00:D368), the opening of the World of Evil (03:EC96), the harp scene in Magridd's castle (04:C5B8) and Dr. Leo's scene (04:DF96). The hooks for pausing also skipped the "quiet" command F2; from a normal start the old build never sends it, the new one does (`tests/pau2.py`). Fade and pause are now taken over only while a music-pack track really plays, and the zero flag is set.
+- Proof: from a normal start the old build plays no note for 17 seconds after the fade, the new one plays the next tune (`tests/q10.py`). A test from an older saved state does not show the fault, because the music feature is off in it.
+- After "Rest well" the quiet tune plays; any button, or 30 seconds, leads to the title screen (`tests/q15.py`).
+- The black squares of a rescue stopped at the edges of the original picture. They are one tile repeated over the text layer, which the port keeps at 256 pixels. While that tile fills the layer it now covers the whole width. At one moment: middle 66 % black, sides 23 % before and 67 % now (`tests/sq.py`, a real rescue replayed).
+- The darker column on the river in the first valley is in the original too (the shadow of the bank).
+
+## Build 8 (Soul Blazer rc8, Gaia rc5, Terranigma rc5): the audit
+
+Looked for the kinds of faults the player had found. Found and fixed:
+
+- Soul Blazer, status bar in widescreen: the life bar runs up to column 25, but the port cut every status line at column 15, so more than 18 points tore the bar into three pieces; the EXP number stood beside GEM. The top line is now cut behind the EXP number, the bars stay whole at the left (`tests/hud4.py`).
+- Gaia, the same: ten orbs a side reach columns 2-11 and 20-29, the cut was at 11 and 21. With 40 points the tenth orb stuck to the ornament (`tests/hudg.py`).
+- Gaia, item screen: it has no map size of its own and kept that of the last room, so a slice of a box showed at the right. Scenes FB, FC and FF now count as one screen (`tests/menus.py`).
+- Soul Blazer, text speed option (off by default): it guessed the place of a counter on the processor's stack and overwrote other values; 51 of 138 moments differed on maps without text. It now shortens the wait at 02:B133, where the game reads its own speed variable $1B84; differences begin only where text is typed (`tests/tspeed.py`, `tests/tsp2.py`).
+- Soul Blazer and Terranigma: the last picture row is black in the original, hidden by a television. In the wide picture it was a line under the middle part (`tests/lastrow2.py`).
+
+Checked without a finding:
+
+- All seven Soul Blazer bosses beaten by script (`tests/vic2.py` in the emulator, `tests/vic3.py` in the port, from a normal start): the next music starts each time, and the story goes on after Deathtoll, same scenes as the emulator. No change between wide and narrow picture in 5,740 pictures (`tests/flick.py`).
+- The five Soul Blazer scenes left out of the map test (opening story, Master's speech, sunset at the end) and seven of Terranigma's (logos, intro, name entry, credits) match the emulator (`tests/spec.py`, `tests/tnsp.py`).
+- Full-width text layers: none in Terranigma (829 maps), Gaia (198 scenes) and Soul Blazer (91 maps) besides the rescue squares (`tests/tnbg.py`).
+- Pause and item screens of Soul Blazer and Gaia, and Terranigma's box (`tests/tnbox.py`). Soul Blazer in 21:9 (`tests/ultra.py`).
+- Closing: all three end within a second when asked by the system, saves on disk (`tests/term.py`).
+- Gaia keeps one value for sprites at $1E00: never touched by the original in 85 scenes (`tests/cell.py`).
+
+- Gaia: Castoth, the Viper (with the Mystic Statue screen) and the arena F6 fall with the same scenes and songs as in the emulator (`tests/ib2.py`, `tests/ib3.py`). In room 8A a blow crashes the original too, when the room is entered without its story, so it proves nothing.
+
+Not covered: a complete playthrough, the other bosses of Gaia and all of Terranigma's, sound by ear, a real Steam Deck (the player tests there).
+
+## Music packs: Terranigma build 8 (rc8), and the other two tested
+
+- Gaia already had it from its original port; tested with tone files and works. Soul Blazer's was repaired in build 10. See `docs/MUSIC-PACKS.md`.
+- Terranigma got it new (`src/terranigma_msu.c`). Two simpler ways failed the test and are worth remembering: not sending the "play" command, and uploading a song that ends at once. In both the music was silent, but so were all sound effects: this sound program plays effects only while a song runs (`tests/tbox2.py` with POKE=1 counts the notes). The song is now uploaded with a rest that repeats.
+- A real song can begin exactly like the silent replacement (two phrases, then a loop): the check after loading a state looks at the two rests as well.
+
+## Gaia build 7, and all old-width tests looked up
+
+- Status bar: five tile rows high, the port moved four; the lower curls of the golden frame (row 4) stayed at their 4:3 place. Found by a player. In 592 recorded moments that row holds nothing else.
+- `tests/sites.py` lists every comparison with the old picture width in the three games. One more was open: Gaia's list of damage numbers (7F:3100, test at 03:C7BD) could not reach the left side. `NumberHook` fixes it; proved with a test copy that puts numbers at -60, -20, -4 and 270 (`tests/gnum.py`).
+- The remaining places draw light circles (checked in the effects audit) or belong to Terranigma's magic and box loops (00:E9A2, 00:EA4A). During a spell the game blacks out the landscape; six spells were cast in the original and four of them in the port (`tests/magemu5.py`, `tests/tnmag2.py`): same picture, black to both ends. Spell effects end at the old edge.
+
+## Soul Blazer build 9, Gaia build 6: three reports from the Steam Deck
+
+- **Monsters invisible at the sides (Soul Blazer).** The object loop (00:85D3) was widened, but the sprite builder tests every piece again (x + 16 < $0110, at 00:87ED and 00:88A6) and dropped them: the monster moved, could hurt, and was not drawn. `SbPieceHook` lets pieces inside the wide window through. `tests/cul2.py` compares the pieces the game's own tables ask for with the sprite table: over all acts the released build drew 27 of 1,422 pieces in the sides, this one 1,288 of 1,335 (some views ran out of time, hence two totals); nothing else in memory changed at 1,635 moments. A monster fresh from its lair (object flag $0800) blinks on alternate pictures in the original too. Gaia and Terranigma already widened both tests.
+- **Quitting Gaia froze the Deck.** Only Gaia copies its log to the program that started it. When that pipe is full and nobody reads it, the copying thread waits for ever, and the exit waited for the thread. Reproduced with the released rc5 package (`tests/exitq.py`, line "full"). Now the pipes never block, a closed pipe does not kill the game (Soul Blazer and Terranigma died of that), and five seconds after the order to quit the process ends in any case. That this was the cause on the user's Deck is likely, not proven.
+- **Stick too sensitive (Gaia).** It reacted from 10% of the travel, without hysteresis; Gaia dashes on two quick presses. Now 25% as in Soul Blazer, a held direction ends at 60% of that, and direction borders have 7 degrees of slack; same code in all three. `tests/stick.py`: a stick resting 9% off centre made 1,047 false presses in 2,000 readings, now 0. A stored setting of exactly 10% is raised once.
+
+## Build 6 of Terranigma (rc6): the wide picture
+
+- Found while looking through overview pictures: figures standing in the black sides, and green sides with a black gap. Cause: the original port compared the first of the game's two maps with BG2 only, although in 606 of 798 maps BG1 shows it, and it read the width of the second map as the camera limit. So of 266 maps wider than a screen only 22 were wide; the others fell back to the original picture.
+- The data are pairs of words from $0800 on, one per map: camera $081E/$0822, size $0826/$082A, blocks $0832/$083A, index mask $0862, VRAM address $0836. The tilemap address tells which background shows which map. The room's limits are $0874 and $0878. Checked over all dumps: the first map equals the picture in 2,424 of 2,443 moments, the second in 2,273 of 2,440 (`tests/tnmap2.py`).
+- Both layers are now drawn from their own map. A second map with a camera of its own (dust, clouds, light) repeats. Sprites are only let into the sides as far as the room reaches.
+- Old and new version over the 266 wide maps and 75 others: `tests/tnw.py`, `tests/tnwc.py`, `tests/seam3.py`.
+
+## The stick: Soul Blazer build 12, Gaia build 10, Terranigma build 10 (2026-12-25)
+
+A player found the stick jumpy on a Steam Deck after two attempts to calm it, while the D-pad felt right. Three causes:
+
+- **Soul Blazer's hero walks in four directions, the stick gave eight.** The original takes the sideways half of every diagonal (`tests/diag.py`, in the emulator: up and right held together moves only right). So a push up that leaned about 23 degrees or more sent him sideways. The stick now gives four directions there. `tests/sbdg.py`, in the running game: pushed up but 30 degrees to the side, build 11 walks sideways, build 12 walks up.
+- **The old 10 % outlived every update.** Soul Blazer's and Terranigma's launchers store the dead zone together with the controller (`[GamepadMap] Deadzone`, `GuidP1`) and never look at the default again; a saved profile keeps it in all three. Now 10 and 25 count as old defaults unless somebody chose them (`DeadzoneSet = 1`). `tests/dz4.py` replays the update: with the builds before, 10 % stays in those two; now it becomes the default. In Gaia a moved slider was forgotten at the next start; it is now stored when it is let go.
+- **25 % was still too little.** The hero runs at full speed at once, so the default is now 40 %. Straight directions cover 60 degrees and diagonals 30 in Gaia and Terranigma.
+
+`tests/stick4.py` imitates a thumb that aims with a spread of 12 degrees, drifts, and lets the stick spring back: Soul Blazer goes the wrong way 5.5 % of the time before, 0.1 % now; Gaia and Terranigma 7.5 % before, 1.8 % now. The numbers depend on that model; a real thumb was not measured.
+
+Also: a simulated controller can now be attached to the real launchers and games (`tests/vpad.c`), and Select + L3 opens Soul Blazer's settings menu, which a Steam Deck could not reach.
+
+## Not tested
+
+- A real Steam Deck by script (two people play on one)
+- Sound by ear
+- A full playthrough; most bosses of Gaia and all of Terranigma's
+
+## Known
+
+- Gaia and Terranigma: at the end of a map or room the side is black.

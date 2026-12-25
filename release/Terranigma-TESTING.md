@@ -1,0 +1,33 @@
+# Terranigma 0.2.0-rc10: what to test
+
+## Please try
+
+1. Only if you use a music pack: does every place play its track, do sound effects still play, and does the music change properly when you enter a house, a boss room or a story scene?
+1. Steam Deck: the picture must fill the whole screen, without black bars above and below.
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
+1. Stick: walk straight and then diagonally: are diagonals still easy to hit when you want them?
+1. Walk through towns, forests and dungeons and watch the left and right ends of the picture: the landscape must go on there, without cuts and without figures in black areas.
+1. Play from the start to the first tower and beat its boss.
+1. Go to the world map (underworld and later the surface) and walk a full round.
+1. Open every menu, the box and the shops: is anything cut off or in the wrong place?
+1. Try the "Original 50 Hz speed" mod too. Is the music right at both speeds?
+1. Save, close the game, continue.
+1. Listen: is the music clean, at the right speed, without crackling?
+1. On the Steam Deck: does it start from Gaming Mode, and do all buttons work?
+
+If something is wrong, make a save state just before it and send the file from the `saves` folder with a screenshot.
+
+## Already tested automatically
+
+- All 829 maps with an entrance visited at 60 pictures a second in 1280x800 widescreen and compared with an emulator at three moments: no crash. In 6 of 2487 comparisons one of the two had just gone through a door and the other had not.
+- The same 829 maps at the original 50 Hz: no crash, always the same map as the emulator, 1730 of 2487 pictures identical.
+- Save states loaded at 11 moments of a map change: no freeze.
+- Windows and Linux builds given the same input: identical pictures.
+- Zipped and unzipped ROM: identical pictures and memory on both. A zip with the wrong game or with two games is explained in the launcher.
+
+## Known
+
+- At the end of a map or room the side is black.
+- Rooms one screen wide keep black sides.
+- Sound was never checked by ear.
+- Play tests on a real Steam Deck have begun; none is finished.

@@ -1,0 +1,1009 @@
+diff --git a/runner/runner.cmake b/runner/runner.cmake
+index e8e8f5e..3166f97 100644
+--- a/runner/runner.cmake
++++ b/runner/runner.cmake
+@@ -1019,7 +1019,16 @@ option(SNESRECOMP_SETUP_HOST
+ # gen directory with the option OFF is still a hard configure error, because
+ # that is a developer who forgot to regenerate, and a silent fallback there
+ # would hand them a binary that cannot play and does not say why.
++option(SNESRECOMP_INTERPRETER_ONLY
++    "Playable build with no recompiled code: nothing in it is derived from a ROM" OFF)
+ function(snesrecomp_target_generated_code target gen_dir)
++    if(SNESRECOMP_INTERPRETER_ONLY)
++        target_sources(${target} PRIVATE
++            ${SNESRECOMP_RUNNER_ROOT}/src/setup_host_dispatch.c)
++        target_compile_definitions(${target} PRIVATE SNESRECOMP_INTERPRETER_ONLY=1)
++        message(STATUS "${target}: INTERPRETER ONLY -- no recompiled code linked")
++        return()
++    endif()
+     file(GLOB _gen_sources CONFIGURE_DEPENDS "${gen_dir}/*.c")
+     if(_gen_sources)
+         if(SNESRECOMP_SETUP_HOST)
+diff --git a/runner/src/apu_frame_clock.h b/runner/src/apu_frame_clock.h
+index f00c233..d0ec1fd 100644
+--- a/runner/src/apu_frame_clock.h
++++ b/runner/src/apu_frame_clock.h
+@@ -1,8 +1,10 @@
+ #pragma once
+ #include <stdint.h>
+ 
+-#define RTL_MASTER_CYCLES_PER_FRAME 357368ull
+-#define RTL_APU_CYCLES_PER_FRAME 17088ull
++extern uint32_t g_snes_field_lines;           /* 262 NTSC, 312 PAL */
++#define RTL_MASTER_CYCLES_PER_FRAME ((uint64_t)g_snes_field_lines * 1364u)
++extern uint64_t g_rtl_apu_cycles_per_frame;   /* 17088 NTSC; snes_set_pal_timing() */
++#define RTL_APU_CYCLES_PER_FRAME g_rtl_apu_cycles_per_frame
+ 
+ /* A host iteration can include an NMI-disabled loader spanning many hardware
+  * frames. Keep its elapsed time when beginning the following iteration. */
+diff --git a/runner/src/common_rtl.c b/runner/src/common_rtl.c
+index 3a408bc..ae35e57 100644
+--- a/runner/src/common_rtl.c
++++ b/runner/src/common_rtl.c
+@@ -989,7 +989,7 @@ bool RtlRunFrame(uint32 inputs) {
+     if (s_audio && !rtl_netplay_locks_audio()) {
+       static double s_acc = 0.0;
+       static int16 s_buf[1024 * 2];
+-      s_acc += 32040.0 / 60.0988;           /* SNES native audio samples per frame */
++      s_acc += g_snes_field_lines > 262u ? 32040.0 / SNES_PAL_HZ : 32040.0 / 60.0988;           /* SNES native audio samples per frame */
+       int want = (int)s_acc; s_acc -= (double)want;
+       while (want > 0) {
+         int chunk = want > 1024 ? 1024 : want;
+@@ -2115,7 +2115,7 @@ void rtl_accumulate_apu_catchup(void) {
+   if (s_accurate < 0) { const char *e = getenv("SNES_COSIM_ACCURATE_APU");
+                         s_accurate = (e && e[0] && e[0] != '0') ? 1 : 0; }
+   if (s_accurate) {
+-    static const double kApuPerMaster = (32040.0 * 32.0) / (1364.0 * 262.0 * 60.0);
++    const double kApuPerMaster = g_snes_apu_per_master;
+     uint64_t md = g_cpu.master_cycles - g_apu_last_sync_master;
+     g_apu_last_sync_master = g_cpu.master_cycles;
+     g_apu_last_sync_cycles = g_apu_pace_cycles_estimate;   /* keep sync ptr current */
+diff --git a/runner/src/desktop/config.h b/runner/src/desktop/config.h
+index a152a28..e3316d2 100644
+--- a/runner/src/desktop/config.h
++++ b/runner/src/desktop/config.h
+@@ -291,7 +291,8 @@ void ConfigEnableInputActions(int count);
+ /* Analog stick deadzone, in raw axis units of a 32767 full scale. 10% is the
+  * default because it clears a resting stick on the pads players actually own
+  * without eating a third of the throw, which 10000 (30%) did. */
+-#define SNES_CONFIG_DEFAULT_DEADZONE 3277
++#define SNES_CONFIG_DEFAULT_DEADZONE 13107  /* 40%: the hero runs at full speed at once, so the stick must be pushed on purpose (common emulators: 50%) */
++#define SNES_CONFIG_FORMER_DEADZONE  3277
+ #define SNES_CONFIG_LEGACY_DEADZONE  10000
+ // Persist the launcher-editable settings back into `filename` (or config.ini)
+ // with a surgical, comment-preserving in-place update. Called after the GUI
+diff --git a/runner/src/desktop/host_api.h b/runner/src/desktop/host_api.h
+index 9c93152..4c0b546 100644
+--- a/runner/src/desktop/host_api.h
++++ b/runner/src/desktop/host_api.h
+@@ -39,6 +39,8 @@ bool snesrecomp_host_frame_is_live(void);
+  * same shutdown path as closing the window. Call after SDL initialization.
+  * Speculative frames and netplay rollback replays cannot request an exit. */
+ void snesrecomp_request_exit(void);
++/* Return to the title screen, as the Reset hotkey does, before the next frame. */
++void snesrecomp_request_reset(void);
+ 
+ /* Return through normal SRAM/config shutdown. Refused outside a live guest
+  * frame, during netplay, and while running speculative/rollback work. */
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+index 4dd413c..2ec0b96 100644
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -313,6 +313,9 @@ static double g_simulation_hz = SNES_HOST_NTSC_HZ;
+ int snesrecomp_desktop_frame_width(void) { return g_snes_width > 0 ? g_snes_width : 256; }
+ int snesrecomp_desktop_frame_height(void) { return g_snes_height > 0 ? g_snes_height : 224; }
+ void snesrecomp_desktop_request_clock_reset(void) { g_reset_clock = true; }
++void snesrecomp_desktop_set_simulation_hz(double hz) {
++  if (hz > 0 && hz != g_simulation_hz) { g_simulation_hz = hz; g_reset_clock = true; }
++}
+ 
+ static double MonotonicSeconds(void) {
+ #if defined(__linux__)
+@@ -693,6 +696,55 @@ static void ConsoleReset(void) {
+   GameReset();
+ }
+ 
++/* The game's battery save (SRAM) goes to disk as soon as the game writes
++ * it -- half a second after the last change -- not only at a clean exit: on
++ * a console the session usually ends from the HOME menu, which kills the
++ * process, and a save made in the game was then never written at all. */
++static void SramAutoFlush(void) {
++  static uint8 *copy;
++  static int copy_size, quiet = -1;
++  static uint64_t gen;
++  if (!g_sram || g_sram_size <= 0 || g_netplay_session) return;
++  /* A state load or a reset brings back an older SRAM: never written over
++   * the save on disk -- only a change the game itself makes is. */
++  if (copy_size != g_sram_size || gen != RtlStateGeneration()) {
++    gen = RtlStateGeneration();
++    if (copy_size == g_sram_size && copy) {
++      memcpy(copy, g_sram, (size_t)g_sram_size);
++      quiet = -1;
++      return;
++    }
++    free(copy);
++    copy = (uint8 *)malloc((size_t)g_sram_size);
++    copy_size = copy ? g_sram_size : 0;
++    if (copy) memcpy(copy, g_sram, (size_t)g_sram_size);
++    quiet = -1;
++    return;
++  }
++  if (memcmp(copy, g_sram, (size_t)g_sram_size)) {
++    memcpy(copy, g_sram, (size_t)g_sram_size);
++    quiet = 0;                       /* changed: wait for it to settle */
++  } else if (quiet >= 0 && ++quiet >= 30) {
++    quiet = -1;
++    RtlWriteSram();
++    host_report_breadcrumb("game save (SRAM) written to disk");
++  }
++}
++
++/* A title may end its session on the title screen (host_api.h). Served by the
++ * frame loop, never from inside a guest frame. The save goes to disk first. */
++static bool g_reset_requested;
++void snesrecomp_request_reset(void) {
++  if (snesrecomp_host_frame_is_live() && !g_netplay_session) g_reset_requested = true;
++}
++static void ServeResetRequest(void) {
++  if (!g_reset_requested) return;
++  g_reset_requested = false;
++  RtlWriteSram();
++  ConsoleReset();
++}
++
++
+ /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
+  * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
+  * behaviour of a build that never had this control. "opengl" is the
+@@ -1194,6 +1246,10 @@ static bool ScriptCondHolds(const ScriptEntry *e) {
+ static void ScriptDump(const char *tag, unsigned frame) {
+   const char *dir = getenv("SNESRECOMP_DUMP_DIR");
+   const int pitch = (g_game->native_widescreen ? g_snes_width : 256) * 4;
++  if (dir && g_snes_width > 256) {   /* test harness: the whole widened picture */
++    char wp[1024]; snprintf(wp, sizeof wp, "%s/%s.%d.wide.bgrx", dir, tag, g_snes_width);
++    FILE *wf = fopen(wp, "wb"); if (wf) { fwrite(g_my_pixels, 4, (size_t)g_snes_width * g_snes_height, wf); fclose(wf); }
++  }
+   int rc = snes_state_dump(dir ? dir : "", tag, g_my_pixels, pitch, g_ws_extra,
+                            g_snes_height, frame);
+   fprintf(stderr, "script f=%u dump %s %s\n", frame, tag, rc ? "partial" : "ok");
+@@ -3095,6 +3151,70 @@ static void dump_cpu_state(void) {
+                   g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
+                   g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
+ }
++/* ── Leaving the game must always work ──────────────────────────────────────
++ * Seen on a Steam Deck: the game was told to quit and the machine stood still. Whoever starts the game
++ * (Steam, a script) gets its messages through a pipe. When that pipe is no longer read, every write waits
++ * for ever, and so did the exit; when it is closed, a write kills the game. So: never wait for the pipe,
++ * survive its end, and if the exit still hangs (display, sound), end the process after a few seconds. The
++ * save is on disk long before that (SramAutoFlush). */
++enum { kExitSeconds = 5 };
++#if !defined(_WIN32) && !defined(__SWITCH__) && !defined(__3DS__) && !defined(__vita__)
++#include <fcntl.h>
++#include <sys/stat.h>
++static void (*s_guard_term)(int), (*s_guard_int)(int);
++static volatile sig_atomic_t s_guard_quit, s_guard_code;   /* a forced end after a signal reports 128 + signal */
++static void GuardAlarm(int sig) { (void)sig; _exit(s_guard_code); }
++static void GuardSignal(int sig) {
++  void (*old)(int) = sig == SIGINT ? s_guard_int : s_guard_term;
++  s_guard_quit = 1;
++  s_guard_code = 128 + sig;
++  alarm(kExitSeconds);
++  if (old == SIG_DFL || old == SIG_ERR) _exit(128 + sig);
++  if (old != SIG_IGN) old(sig);
++}
++static void ExitGuard_Pipes(void) {
++  signal(SIGPIPE, SIG_IGN);
++  signal(SIGALRM, GuardAlarm);
++  /* Never wait for a pipe: open it once more for ourselves, non-blocking. Setting the flag on the
++   * descriptor we were given would change it for every program that shares that pipe. Where that is not
++   * possible (a socket, no /proc) the output stays as it is and the timer above covers the exit. */
++  for (int fd = 1; fd <= 2; fd++) {
++    struct stat st;
++    if (fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode)) {
++      char name[32];
++      snprintf(name, sizeof(name), "/proc/self/fd/%d", fd);
++      int own = open(name, O_WRONLY | O_NONBLOCK);
++      if (own >= 0) {
++        dup2(own, fd);
++        close(own);
++      }
++    }
++  }
++}
++/* A quit signal ends the main loop even when its quit event was thrown away (the in-game launcher does
++ * that with the one its own window leaves behind). */
++static bool ExitGuard_QuitAsked(void) { return s_guard_quit != 0; }
++/* After SDL_Init: SDL's own handlers (they post the quit event) stay behind these. */
++static void ExitGuard_Signals(void) {
++  void (*old)(int) = signal(SIGTERM, GuardSignal);
++  if (old != GuardSignal) s_guard_term = old;
++  old = signal(SIGINT, GuardSignal);
++  if (old != GuardSignal) s_guard_int = old;
++}
++static void ExitGuard_Leaving(void) { s_guard_code = 0; alarm(kExitSeconds); }
++#elif defined(_WIN32)
++static bool ExitGuard_QuitAsked(void) { return false; }
++static int SDLCALL GuardThread(void *ud) { (void)ud; SDL_Delay(kExitSeconds * 1000); TerminateProcess(GetCurrentProcess(), 0); return 0; }
++static void ExitGuard_Pipes(void) {}
++static void ExitGuard_Signals(void) {}
++static void ExitGuard_Leaving(void) { SDL_Thread *t = SDL_CreateThread(GuardThread, "exit-guard", NULL); if (t) SDL_DetachThread(t); }
++#else
++static bool ExitGuard_QuitAsked(void) { return false; }
++static void ExitGuard_Pipes(void) {}
++static void ExitGuard_Signals(void) {}
++static void ExitGuard_Leaving(void) {}
++#endif
++
+ static void crash_handler(int sig) {
+   extern const char *g_last_recomp_func;
+   extern void RecompStackDump(void);
+@@ -3753,6 +3873,7 @@ static void LauncherCommit(const RecompLauncherCSettings *ls, const char *config
+ #endif
+   }
+   g_config.gamepad_deadzone    = (ls->deadzone[0] * 32767 + 50) / 100;
++  if (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) g_config.gamepad_deadzone++;   /* 10% on purpose */
+   g_config.skip_launcher       = ls->skip_launcher != 0;
+   g_config.frame_blend         = ls->frame_blend != 0;
+   g_config.run_ahead           = ls->run_ahead;
+@@ -4039,6 +4160,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+   signal(SIGSEGV, crash_handler);
+ #endif
+   signal(SIGABRT, crash_handler);
++  ExitGuard_Pipes();
+ #ifdef __ANDROID__
+   /* Match the Java launcher's private storage and host_paths.c. A consumer
+    * can explicitly select a different private root before entering the host. */
+@@ -4180,6 +4302,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+       fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
+     }
+   }
++  /* A file that never named the players' devices says it with EnableGamepadN; without this the rewrites below
++   * wrote "keyboard" into it. */
++  if (ConfigKeyMapMigrated() || ConfigDeadzoneMigrated())
++    for (int p = 0; p < 2; p++)
++      if (!ConfigHasPlayerSource(p)) g_config.player_src[p] = g_config.enable_gamepad[p] ? 2 : p ? 0 : 1;
+   if (ConfigKeyMapMigrated()) {
+     /* A [KeyMap] line still spelled a former generated default; the binding
+      * is the current one and the file is made to agree, once. */
+@@ -4501,6 +4628,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+     printf("Failed to init SDL: %s\n", SDL_GetError());
+     return 1;
+   }
++  ExitGuard_Signals();
+   host_report_breadcrumb("SDL init ok: video=%s audio=%s",
+                          SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
+                          SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
+@@ -4946,8 +5074,14 @@ error_reading:;
+         break;
+       }
+     }
++    if (ExitGuard_QuitAsked() && running) {
++      running = false;
++      exit_reason = "quit signal";
++    }
+     if (!running)
+       break;
++    SramAutoFlush();
++    ServeResetRequest();
+ #if SNESRECOMP_TRACE
+     /* Match the existing frozen-overlay headless qualification route. */
+     static long raster_selftest_frame = -2;
+@@ -5437,6 +5571,7 @@ error_reading:;
+   }
+   lua_bridge_shutdown();
+   HeadlessCapture_Finish();
++  ExitGuard_Leaving();
+   host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
+   host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
+                          frameCtr, (unsigned long long)presentations,
+@@ -5887,52 +6022,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+   snes_osd_note_volume(g_config.volume);
+ }
+ 
+-// Approximates atan2(y, x) normalized to the [0,4) range
+-// with a maximum error of 0.1620 degrees
+-// normalized_atan(x) ~ (b x + x^2) / (1 + 2 b x + x^2)
+-static float ApproximateAtan2(float y, float x) {
+-  uint32 sign_mask = 0x80000000;
+-  float b = 0.596227f;
+-  // Extract the sign bits
+-  uint32 ux_s = sign_mask & *(uint32 *)&x;
+-  uint32 uy_s = sign_mask & *(uint32 *)&y;
+-  // Determine the quadrant offset
+-  float q = (float)((~ux_s & uy_s) >> 29 | ux_s >> 30);
+-  // Calculate the arctangent in the first quadrant
+-  float bxy_a = b * x * y;
+-  if (bxy_a < 0.0f) bxy_a = -bxy_a;  // avoid fabs
+-  float num = bxy_a + y * y;
+-  float atan_1q = num / (x * x + bxy_a + num + 0.000001f);
+-  // Translate it to the proper quadrant
+-  uint32_t uatan_2q = (ux_s ^ uy_s) | *(uint32 *)&atan_1q;
+-  return q + *(float *)&uatan_2q;
+-}
+-
+ static void HandleGamepadAxisInput(GamepadInfo *gi, int axis, Sint16 value) {
+   if (axis == SDL_CONTROLLER_AXIS_LEFTX || axis == SDL_CONTROLLER_AXIS_LEFTY) {
+     *(axis == SDL_CONTROLLER_AXIS_LEFTX ? &gi->last_axis_x : &gi->last_axis_y) = value;
++    /* The stick becomes a D-pad. A straight direction covers 60 degrees and a diagonal 30: a thumb is seldom
++     * exact, and a D-pad gives a diagonal only on purpose. A game whose hero walks in four directions gets no
++     * diagonals at all (stick_four_way): Soul Blazer takes the sideways half of every diagonal, so "up, a little
++     * to the right" sent him right. The held direction reaches 8 degrees further and ends at 80% of the dead
++     * zone; every other one needs the whole dead zone, so a stick that springs back gives no step. */
++    static const uint8 kDirection[8] = {   /* clockwise from right, 45 degrees apart */
++      1 << 7, 1 << 7 | 1 << 5, 1 << 5, 1 << 5 | 1 << 6, 1 << 6, 1 << 6 | 1 << 4, 1 << 4, 1 << 4 | 1 << 7 };
++    const int four = g_game && g_game->stick_four_way;
++    const double x = gi->last_axis_x, y = gi->last_axis_y, reach = x * x + y * y;
++    const double dead = g_config.gamepad_deadzone, hold = dead * 0.8;
+     int buttons = 0;
+-    if (gi->last_axis_x * gi->last_axis_x + gi->last_axis_y * gi->last_axis_y >= g_config.gamepad_deadzone * g_config.gamepad_deadzone) {
+-      // in the non deadzone part, divide the circle into eight 45 degree
+-      // segments rotated by 22.5 degrees that control which direction to move.
+-      static const uint8 kSegmentToButtons[8] = {
+-        1 << 4,           // 0 = up
+-        1 << 4 | 1 << 7,  // 1 = up, right
+-        1 << 7,           // 2 = right
+-        1 << 7 | 1 << 5,  // 3 = right, down
+-        1 << 5,           // 4 = down
+-        1 << 5 | 1 << 6,  // 5 = down, left
+-        1 << 6,           // 6 = left
+-        1 << 6 | 1 << 4,  // 7 = left, up
+-      };
+-      uint8 angle = (uint8)(int)(ApproximateAtan2(gi->last_axis_y, gi->last_axis_x) * 64.0f + 0.5f);
+-      buttons = kSegmentToButtons[(uint8)(angle + 16 + 64) >> 5];
++    if (reach > 0 && reach >= hold * hold) {
++      const double angle = atan2(y, x) * (180.0 / 3.14159265358979);
++      double best = 1000;
++      for (int i = 0; i < 8; i += four ? 2 : 1) {
++        double off = fabs(remainder(angle - 45.0 * i, 360.0)) - (four ? 45.0 : i & 1 ? 15.0 : 30.0);
++        if (kDirection[i] == gi->axis_buttons) off -= 16.0;   /* both sides move: 16 here is 8 on the stick */
++        if (off < best) { best = off; buttons = kDirection[i]; }
++      }
++      if (reach < dead * dead && buttons != gi->axis_buttons) buttons = 0;
+     }
+     gi->axis_buttons = buttons;
+-  } else if (axis == SDL_CONTROLLER_AXIS_RIGHTX) {
+-    gi->right_axis_x = value;
+-  } else if (axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+-    gi->right_axis_y = value;
+   } else if ((axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
+     *(axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? &gi->left_trigger : &gi->right_trigger) =
+         value > 0 ? value : 0;
+diff --git a/runner/src/desktop/host_main.h b/runner/src/desktop/host_main.h
+index f2af365..460ecc3 100644
+--- a/runner/src/desktop/host_main.h
++++ b/runner/src/desktop/host_main.h
+@@ -91,6 +91,7 @@ typedef struct SnesDesktopHostGame {
+   int num_players;               /* 1..8; 0 = 1 */
+   int debug_port;                /* TCP debug server; 0 = 4377 */
+   int widescreen_supported;      /* launcher: show the Widescreen controls */
++  int stick_four_way;            /* the hero walks in four directions: the left stick gives no diagonals */
+   int msu1_supported;            /* launcher: show the MSU-1 panel */
+   double simulation_hz;          /* 0 = NTSC (60.0988 Hz) */
+   /* Guest-side polling that decides the default frame width. Left at 0 the
+@@ -257,6 +258,8 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+ int snesrecomp_desktop_frame_width(void);
+ int snesrecomp_desktop_frame_height(void);
+ void snesrecomp_desktop_set_widescreen(int enabled);
++/* Change the guest's frame rate (a PAL title offering a 60 Hz mode). */
++void snesrecomp_desktop_set_simulation_hz(double hz);
+ /* Selected PPU renderer, shared by hotkeys and diagnostic playback. Setting
+  * this also updates the live config; it does not write the user's file. */
+ int snesrecomp_desktop_new_renderer(void);
+diff --git a/runner/src/desktop/mmx_config.c b/runner/src/desktop/mmx_config.c
+index b0b9cd4..ec483f7 100644
+--- a/runner/src/desktop/mmx_config.c
++++ b/runner/src/desktop/mmx_config.c
+@@ -469,7 +469,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+        * read as the new one and rewritten once, the same treatment the volume
+        * keys got; a deliberate 30% survives as any other value near it, e.g.
+        * 9999 or 10001. */
+-      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE) {
++      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE ||
++          g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) {
+         g_config.gamepad_deadzone = SNES_CONFIG_DEFAULT_DEADZONE;
+         s_deadzone_migrated = true;
+       }
+diff --git a/runner/src/launcher_picker.c b/runner/src/launcher_picker.c
+index 720b16f..79e675c 100644
+--- a/runner/src/launcher_picker.c
++++ b/runner/src/launcher_picker.c
+@@ -40,7 +40,7 @@ int snesrecomp_pick_rom_file(char *out, size_t max_len) {
+     ofn.lStructSize = sizeof(ofn);
+     ofn.hwndOwner = NULL;
+     ofn.lpstrFilter =
+-        "SNES ROMs (*.sfc;*.smc)\0*.sfc;*.smc\0All Files (*.*)\0*.*\0";
++        "SNES ROMs (*.sfc;*.smc;*.zip)\0*.sfc;*.smc;*.zip\0All Files (*.*)\0*.*\0";
+     ofn.lpstrFile = out;
+     ofn.nMaxFile = (DWORD)max_len;
+     ofn.lpstrTitle = "Select SNES ROM";
+@@ -53,11 +53,11 @@ int snesrecomp_pick_rom_file(char *out, size_t max_len) {
+     static const char *const pickers[] = {
+         "command -v zenity >/dev/null 2>&1 && "
+         "zenity --file-selection --title='Select SNES ROM' "
+-        "--file-filter='SNES ROMs (.sfc .smc) | *.sfc *.smc *.SFC *.SMC' "
++        "--file-filter='SNES ROMs (.sfc .smc .zip) | *.sfc *.smc *.zip *.SFC *.SMC *.ZIP' "
+         "--file-filter='All files | *' 2>/dev/null",
+         "command -v kdialog >/dev/null 2>&1 && "
+         "kdialog --getopenfilename \"${HOME:-/}\" "
+-        "'*.sfc *.smc *.SFC *.SMC|SNES ROMs' 2>/dev/null",
++        "'*.sfc *.smc *.zip *.SFC *.SMC *.ZIP|SNES ROMs' 2>/dev/null",
+         "command -v qarma >/dev/null 2>&1 && "
+         "qarma --file-selection --title='Select SNES ROM' 2>/dev/null",
+         "command -v osascript >/dev/null 2>&1 && "
+diff --git a/runner/src/mod_runtime.cpp b/runner/src/mod_runtime.cpp
+index afbccfa..31198be 100644
+--- a/runner/src/mod_runtime.cpp
++++ b/runner/src/mod_runtime.cpp
+@@ -1,3 +1,4 @@
++#include "rom_zip.h"
+ #include "mod_runtime.h"
+ #include "content_variant.h"
+ #include "snes/tier2_capture.h"
+@@ -2553,6 +2554,11 @@ bool sha256_file(const fs::path& path, std::string& out,
+                  std::string* error) {
+     std::vector<uint8_t> bytes;
+     if (!read_file(path, bytes, error)) return false;
++    size_t rom_size = 0;                 /* a zipped ROM counts as the ROM */
++    if (uint8_t* rom = rom_zip_extract(bytes.data(), bytes.size(), &rom_size)) {
++        bytes.assign(rom, rom + rom_size);
++        free(rom);
++    }
+     const size_t offset =
+         bytes.size() >= 512 && (bytes.size() % 0x8000u) == 512u ? 512u : 0u;
+     uint8_t digest[32];
+diff --git a/runner/src/rom_identity.c b/runner/src/rom_identity.c
+index 76cf62e..15f7d9c 100644
+--- a/runner/src/rom_identity.c
++++ b/runner/src/rom_identity.c
+@@ -3,6 +3,7 @@
+  * See rom_identity.h.
+  */
+ #include "rom_identity.h"
++#include "rom_zip.h"
+ 
+ #include "crc32.h"
+ #include "sha1.h"
+@@ -315,8 +316,10 @@ SnesRomVerdict snes_rom_identity_check_file(
+                        : "Cannot read this file.");
+     return out->verdict;
+   }
++  size_t rom_size = data ? (size_t)size : 0;
++  rom_zip_unwrap(&data, &rom_size);
+   SnesRomVerdict v = snes_rom_identity_check_image(
+-      data, data ? (size_t)size : 0, catalog, n, required_sha256_hex, subject,
++      data, rom_size, catalog, n, required_sha256_hex, subject,
+       help, facts, explain, explain_cap);
+   free(data);
+   return v;
+diff --git a/runner/src/rom_zip.h b/runner/src/rom_zip.h
+new file mode 100755
+index 0000000..99fc2fb
+--- /dev/null
++++ b/runner/src/rom_zip.h
+@@ -0,0 +1,207 @@
++/* A zipped ROM read as if it were the ROM.
++ *
++ * rom_zip_unwrap() looks at a file already in memory. If it is a ZIP with exactly one
++ * SNES ROM inside (.sfc .smc .fig .swc, in any folder), the buffer is replaced by that
++ * ROM. Anything else stays untouched, so the caller's own check explains the problem.
++ * Nothing is written to disk. Sizes and the CRC-32 of the ZIP are checked. */
++#ifndef ROM_ZIP_H
++#define ROM_ZIP_H
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define ROM_ZIP_MAX (16u * 1024u * 1024u)
++
++typedef struct { const uint8_t *in; size_t n, at; uint32_t bits; int have, bad; } RomZipBits;
++typedef struct { uint16_t count[16], sym[288]; } RomZipCodes;
++
++static inline uint32_t rom_zip_le(const uint8_t *p, int n) {
++  uint32_t v = 0;
++  for (int i = 0; i < n; ++i) v |= (uint32_t)p[i] << (8 * i);
++  return v;
++}
++static inline uint32_t rom_zip_take(RomZipBits *b, int n) {
++  while (b->have < n) {
++    if (b->at >= b->n) { b->bad = 1; return 0; }
++    b->bits |= (uint32_t)b->in[b->at++] << b->have;
++    b->have += 8;
++  }
++  const uint32_t v = b->bits & ((1u << n) - 1u);
++  b->bits >>= n;
++  b->have -= n;
++  return v;
++}
++/* Returns 0 for a usable set of code lengths. */
++static inline int rom_zip_codes(RomZipCodes *c, const uint8_t *len, int n) {
++  uint16_t at[16];
++  int left = 1;
++  memset(c->count, 0, sizeof(c->count));
++  for (int i = 0; i < n; ++i) c->count[len[i]]++;
++  c->count[0] = 0;
++  for (int i = 1; i < 16; ++i) {
++    left = left * 2 - c->count[i];
++    if (left < 0) return 1;
++  }
++  at[1] = 0;
++  for (int i = 1; i < 15; ++i) at[i + 1] = (uint16_t)(at[i] + c->count[i]);
++  for (int i = 0; i < n; ++i)
++    if (len[i]) c->sym[at[len[i]]++] = (uint16_t)i;
++  return 0;
++}
++static inline int rom_zip_symbol(RomZipBits *b, const RomZipCodes *c) {
++  int code = 0, first = 0, index = 0;
++  for (int l = 1; l < 16; ++l) {
++    code |= (int)rom_zip_take(b, 1);
++    if (b->bad) return -1;
++    const int count = c->count[l];
++    if (code - count < first) return c->sym[index + (code - first)];
++    index += count;
++    first = (first + count) << 1;
++    code <<= 1;
++  }
++  return -1;
++}
++/* Raw DEFLATE; 1 when exactly `out_n` bytes came out. */
++static inline int rom_zip_inflate(const uint8_t *in, size_t n, uint8_t *out, size_t out_n) {
++  static const uint16_t lbase[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
++  static const uint8_t lext[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
++  static const uint16_t dbase[30] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
++  static const uint8_t dext[30] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
++  static const uint8_t order[19] = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
++  RomZipBits b = {in, n, 0, 0, 0, 0};
++  RomZipCodes lc, dc;
++  size_t o = 0;
++  int last;
++  do {
++    last = (int)rom_zip_take(&b, 1);
++    const uint32_t type = rom_zip_take(&b, 2);
++    if (b.bad || type == 3) return 0;
++    if (type == 0) {
++      b.bits = 0;
++      b.have = 0;
++      if (n - b.at < 4) return 0;
++      const uint32_t len = rom_zip_le(in + b.at, 2);
++      if ((len ^ rom_zip_le(in + b.at + 2, 2)) != 0xFFFFu) return 0;
++      b.at += 4;
++      if (len > n - b.at || len > out_n - o) return 0;
++      memcpy(out + o, in + b.at, len);
++      b.at += len;
++      o += len;
++      continue;
++    }
++    uint8_t len[320];
++    int nl = 288, nd = 30;
++    if (type == 1) {
++      for (int i = 0; i < 288; ++i) len[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
++      memset(len + 288, 5, 30);
++    } else {
++      nl = (int)rom_zip_take(&b, 5) + 257;
++      nd = (int)rom_zip_take(&b, 5) + 1;
++      const int nc = (int)rom_zip_take(&b, 4) + 4;
++      if (b.bad || nl > 286 || nd > 30) return 0;
++      memset(len, 0, sizeof(len));
++      for (int i = 0; i < nc; ++i) len[order[i]] = (uint8_t)rom_zip_take(&b, 3);
++      if (b.bad || rom_zip_codes(&lc, len, 19)) return 0;
++      for (int i = 0; i < nl + nd;) {
++        int s = rom_zip_symbol(&b, &lc), rep, v = 0;
++        if (s < 0) return 0;
++        if (s < 16) { len[i++] = (uint8_t)s; continue; }
++        if (s == 16) {
++          if (!i) return 0;
++          v = len[i - 1];
++          rep = 3 + (int)rom_zip_take(&b, 2);
++        } else {
++          rep = s == 17 ? 3 + (int)rom_zip_take(&b, 3) : 11 + (int)rom_zip_take(&b, 7);
++        }
++        if (b.bad || i + rep > nl + nd) return 0;
++        while (rep--) len[i++] = (uint8_t)v;
++      }
++    }
++    if (rom_zip_codes(&lc, len, nl) || rom_zip_codes(&dc, len + nl, nd)) return 0;
++    for (;;) {
++      int s = rom_zip_symbol(&b, &lc);
++      if (s < 0) return 0;
++      if (s < 256) {
++        if (o >= out_n) return 0;
++        out[o++] = (uint8_t)s;
++        continue;
++      }
++      if (s == 256) break;
++      if ((s -= 257) >= 29) return 0;
++      const size_t l = lbase[s] + rom_zip_take(&b, lext[s]);
++      s = rom_zip_symbol(&b, &dc);
++      if (s < 0 || s >= 30) return 0;
++      const size_t d = dbase[s] + rom_zip_take(&b, dext[s]);
++      if (b.bad || d > o || l > out_n - o) return 0;
++      for (size_t i = 0; i < l; ++i, ++o) out[o] = out[o - d];
++    }
++  } while (!last);
++  return o == out_n;
++}
++static inline int rom_zip_is_rom_name(const uint8_t *name, size_t n) {
++  char e[4];
++  if (n < 5 || name[n - 4] != '.') return 0;
++  if (n >= 9 && !memcmp(name, "__MACOSX/", 9)) return 0;
++  for (int i = 0; i < 3; ++i) {
++    e[i] = (char)name[n - 3 + i];
++    if (e[i] >= 'A' && e[i] <= 'Z') e[i] = (char)(e[i] + 32);
++  }
++  return !memcmp(e, "sfc", 3) || !memcmp(e, "smc", 3) || !memcmp(e, "fig", 3) || !memcmp(e, "swc", 3);
++}
++/* The one ROM inside, in a new malloc'ed buffer with a zero byte after it; else NULL. */
++static inline uint8_t *rom_zip_extract(const uint8_t *z, size_t n, size_t *out_n) {
++  size_t e, at, hit = 0;
++  int found = 0;
++  if (n < 22 || rom_zip_le(z, 4) != 0x04034B50u) return NULL;
++  for (e = n - 22;; --e) {
++    if (rom_zip_le(z + e, 4) == 0x06054B50u) break;
++    if (!e || n - e > 22u + 65535u) return NULL;
++  }
++  const uint32_t entries = rom_zip_le(z + e + 10, 2);
++  at = rom_zip_le(z + e + 16, 4);
++  for (uint32_t i = 0; i < entries; ++i) {
++    if (at > n || n - at < 46 || rom_zip_le(z + at, 4) != 0x02014B50u) return NULL;
++    const size_t name = rom_zip_le(z + at + 28, 2);
++    const size_t next = 46 + name + rom_zip_le(z + at + 30, 2) + rom_zip_le(z + at + 32, 2);
++    if (next > n - at) return NULL;
++    if (rom_zip_is_rom_name(z + at + 46, name)) { hit = at; ++found; }
++    at += next;
++  }
++  if (found != 1) return NULL;
++  const uint32_t flags = rom_zip_le(z + hit + 8, 2), method = rom_zip_le(z + hit + 10, 2);
++  const uint32_t crc = rom_zip_le(z + hit + 16, 4);
++  const size_t packed = rom_zip_le(z + hit + 20, 4), size = rom_zip_le(z + hit + 24, 4);
++  const size_t local = rom_zip_le(z + hit + 42, 4);
++  if ((flags & 1) || !size || size > ROM_ZIP_MAX) return NULL;
++  if (local > n || n - local < 30 || rom_zip_le(z + local, 4) != 0x04034B50u) return NULL;
++  const size_t data = local + 30 + rom_zip_le(z + local + 26, 2) + rom_zip_le(z + local + 28, 2);
++  if (data > n || packed > n - data) return NULL;
++  uint8_t *rom = (uint8_t *)malloc(size + 1);
++  if (!rom) return NULL;
++  int ok = 0;
++  if (method == 0 && packed == size) { memcpy(rom, z + data, size); ok = 1; }
++  else if (method == 8) ok = rom_zip_inflate(z + data, packed, rom, size);
++  if (ok) {
++    uint32_t c = 0xFFFFFFFFu;
++    for (size_t i = 0; i < size; ++i) {
++      c ^= rom[i];
++      for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
++    }
++    ok = (c ^ 0xFFFFFFFFu) == crc;
++  }
++  if (!ok) { free(rom); return NULL; }
++  rom[size] = 0;
++  *out_n = size;
++  return rom;
++}
++static inline int rom_zip_unwrap(uint8_t **data, size_t *size) {
++  size_t n = 0;
++  uint8_t *rom = data && *data ? rom_zip_extract(*data, *size, &n) : NULL;
++  if (!rom) return 0;
++  free(*data);
++  *data = rom;
++  *size = n;
++  return 1;
++}
++#endif /* ROM_ZIP_H */
+diff --git a/runner/src/setup_host_dispatch.c b/runner/src/setup_host_dispatch.c
+index 826327d..4bb0e23 100644
+--- a/runner/src/setup_host_dispatch.c
++++ b/runner/src/setup_host_dispatch.c
+@@ -20,7 +20,7 @@
+ 
+ #include "cpu_state.h"
+ 
+-#if !defined(SNESRECOMP_SETUP_HOST)
++#if !defined(SNESRECOMP_SETUP_HOST) && !defined(SNESRECOMP_INTERPRETER_ONLY)
+ #error "setup_host_dispatch.c is only compiled into SNESRECOMP_SETUP_HOST builds"
+ #endif
+ 
+diff --git a/runner/src/snes/interp_bridge.c b/runner/src/snes/interp_bridge.c
+index 1d87b3c..36beb63 100644
+--- a/runner/src/snes/interp_bridge.c
++++ b/runner/src/snes/interp_bridge.c
+@@ -42,7 +42,7 @@ extern int cosim_apu_shared_clock(void);  /* common_rtl.c — SNES_COSIM_APU_SHA
+ #endif
+ void RtlApuLock(void);                    /* real mutex in the windowed runner (audio thread also cycles the SPC); no-op in headless/cosim */
+ void RtlApuUnlock(void);
+-static const double kInterpApuPerMaster = (32040.0 * 32.0) / (1364.0 * 262.0 * 60.0);
++#define kInterpApuPerMaster g_snes_apu_per_master
+ 
+ /* Batched guest-time APU advance. v1 advanced the SPC per interpreted opcode:
+  * RtlApuLock + snes_catchupApu once per opcode. In the windowed build that
+@@ -2456,9 +2456,9 @@ static int _interp_run_core(CpuState *cpu, uint32_t entry_pc24,
+                                         target = cpu->master_cycles + step * k;
+                                 }
+                             }
+-                        } else if (is_bmi && v >= 225u && v <= 261u) {
++                        } else if (is_bmi && v >= 225u && v < g_snes_field_lines) {
+                             if (!(g_snes->vIrqEnabled && g_snes->vTimer >= v &&
+-                                  g_snes->vTimer <= 261u)) {
++                                  g_snes->vTimer < g_snes_field_lines)) {
+                                 const uint64_t d = 357368u -
+                                     (cpu->master_cycles % 357368u);
+                                 if (d >= step)
+@@ -3318,7 +3318,13 @@ static int _interp_run_core(CpuState *cpu, uint32_t entry_pc24,
+          * is for an ordinary subroutine. The interpreter has already popped
+          * P/PC/PB here; host control flow deliberately discards guest PC/PB.
+          * Do not continue interpreting at the placeholder return address. */
+-        if (stop_on_rti && op == 0x40) {
++        /* Only the handler's own RTI ends the run: it leaves SP above the entry
++         * watermark. A nested RTI ends a COP/BRK taken inside the handler. Quintet's
++         * engine runs whole game frames, system calls (COP) included, inside the NMI
++         * while a song uploads; stopping there resumed the interrupted code with the
++         * wrong stack and crashed. (Same rule as mrOt4/babel-recomp.) */
++        if (stop_on_rti && op == 0x40 &&
++            (uint16_t)(in.sp - s_enter) - 1u < 0x7FFFu) {
+             sync_interp_to_cpu(&in, cpu);
+             bridge_apu_flush(cpu);
+             return 1;
+diff --git a/runner/src/snes/msu1.c b/runner/src/snes/msu1.c
+index 7e8b8f7..bfc7aa1 100644
+--- a/runner/src/snes/msu1.c
++++ b/runner/src/snes/msu1.c
+@@ -206,6 +206,10 @@ static void msu_resolve_base_if_dir(void) {
+     fflush(stdout);
+ }
+ 
++/* A game may opt in without the environment variable: the pack files decide. */
++static bool s_default_auto;
++void msu1_set_default_auto(bool on) { s_default_auto = on; }
++
+ void msu1_init(void) {
+     /* Cold game/profile changes may initialize again in the same process. */
+     if (g.track) fclose(g.track);
+@@ -214,6 +218,7 @@ void msu1_init(void) {
+     s_mix_phase = 0; s_mix_consumed = 0; s_mix_carry_count = 0;
+     g.volume = 255;  /* full unless the game says otherwise */
+     const char *e = getenv("SNESRECOMP_MSU1");
++    if ((!e || !*e) && s_default_auto) e = "auto";   /* the game opted in */
+     if (!e || !*e) return;                 /* default-OFF, silent, byte-identical */
+     g.armed = true;
+     if (ci_eq(e, "1") || ci_eq(e, "on") || ci_eq(e, "auto") || ci_eq(e, "true")) {
+diff --git a/runner/src/snes/msu1.h b/runner/src/snes/msu1.h
+index 3cd9aaa..3cfd9f2 100644
+--- a/runner/src/snes/msu1.h
++++ b/runner/src/snes/msu1.h
+@@ -63,6 +63,7 @@ bool msu1_seek_playback(uint64_t source_frames);
+  *
+  * Safe to call once at startup, before any register access. Idempotent. */
+ void msu1_init(void);
++void msu1_set_default_auto(bool on);
+ 
+ /* True once msu1_init armed the chip AND a usable base path is known.
+  * When false, msu1_read returns 0 and msu1_write / msu1_mix are no-ops. */
+diff --git a/runner/src/snes/ppu.c b/runner/src/snes/ppu.c
+index 581aa83..8b6647f 100644
+--- a/runner/src/snes/ppu.c
++++ b/runner/src/snes/ppu.c
+@@ -223,6 +223,7 @@ void ppu_rb_residue_set(Ppu *ppu, const PpuRollbackResidue *in) {
+ // (bit0=BG1 .. bit3=BG4, bit4=OBJ). Host-only render filter — never serialized,
+ // never affects guest state. Unset/0xff = all layers (normal).
+ uint8_t g_snes_ppu_dbg_layer_mask = 0xff;
++uint8_t g_snes_ppu_report_pal = 0;
+ 
+ void PpuBeginDrawing(Ppu *ppu, uint8_t *pixels, size_t pitch, uint32_t render_flags) {
+   static bool mask_init;
+@@ -3685,6 +3686,7 @@ uint8_t ppu_read(Ppu* ppu, uint8_t adr) {
+     }
+     case 0x3f: {
+       uint8_t val = 0x3; // ppu2 version (4 bit), bit 4: ntsc/pal
++      if (g_snes_ppu_report_pal) val |= 0x10;
+       val |= ppu->countersLatched << 6;
+       val |= ppu->evenFrame << 7;
+       ppu->countersLatched = false; // TODO: only when ppulatch is set
+@@ -3693,7 +3695,8 @@ uint8_t ppu_read(Ppu* ppu, uint8_t adr) {
+       return val;
+     }
+     default: {
+-      assert(0);
++      /* Local patch: reads of write-only PPU registers are open bus on
++       * hardware (Terranigma does this); no assert in Debug builds. */
+       return 0;
+     }
+   }
+@@ -3784,7 +3787,7 @@ static Ppu *raster_machine_ppu(void) {
+ }
+ 
+ static uint16_t raster_key(uint16_t line) {
+-  return (uint16_t)(line >= 225 ? line - 225 : line + (262 - 225));
++  return (uint16_t)(line >= 225 ? line - 225 : line + (g_snes_field_lines - 225));
+ }
+ 
+ static int raster_reg_journaled(uint16_t reg, bool memory) {
+@@ -4033,7 +4036,7 @@ bool ppu_rasterStateValid(const void *data, size_t size) {
+     for (int i = 0; i < count; ++i) {
+       PpuRasterEntry entry;
+       memcpy(&entry, field + offsetof(PpuRasterField, e) + i * sizeof entry, sizeof entry);
+-      if (entry.key >= 262 || !raster_reg_journaled(entry.reg, header[5])) return false;
++      if (entry.key >= 312 || !raster_reg_journaled(entry.reg, header[5])) return false;
+     }
+   }
+   return true;
+@@ -4105,7 +4108,7 @@ static int raster_dump_field(char *out, int cap, const char *name,
+ #undef RJ_OFF
+   for (i = 0; i < f->count && pos < cap - 64; i++) {
+     const unsigned key = f->e[i].key;
+-    const unsigned line = key < (262 - 225) ? key + 225 : key - (262 - 225);
++    const unsigned line = key < (g_snes_field_lines - 225) ? key + 225 : key - (g_snes_field_lines - 225);
+     pos += snprintf(out + pos, cap - pos,
+                     "%s{\"l\":%u,\"r\":\"0x%04X\",\"v\":\"0x%02X\"}",
+                     i ? "," : "", line, f->e[i].reg, f->e[i].val);
+diff --git a/runner/src/snes/ppu.h b/runner/src/snes/ppu.h
+index 45b90e8..dc288ab 100644
+--- a/runner/src/snes/ppu.h
++++ b/runner/src/snes/ppu.h
+@@ -433,6 +433,8 @@ static inline const uint16_t *PpuRenderVram(const Ppu *ppu) {
+   return ppu->renderVram ? ppu->renderVram : ppu->vram;
+ }
+ extern uint8_t g_snes_ppu_dbg_layer_mask;
++/* Nonzero: $213F bit 4 reports PAL (for region-locked PAL ROMs). Default 0. */
++extern uint8_t g_snes_ppu_report_pal;
+ #define IS_SCREEN_ENABLED(ppu, sub, layer) \
+   (ppu->screenEnabled[sub] & g_snes_ppu_dbg_layer_mask & (1 << layer))
+ #define IS_SCREEN_WINDOWED(ppu, sub, layer) (ppu->screenWindowed[sub] & (1 << layer))
+diff --git a/runner/src/snes/snes.c b/runner/src/snes/snes.c
+index 99e9bbb..54ec6d5 100644
+--- a/runner/src/snes/snes.c
++++ b/runner/src/snes/snes.c
+@@ -27,7 +27,18 @@
+ uint64_t g_snes_dma_charged;
+ 
+ int snes_frame_counter;
+-static const double apuCyclesPerMaster = (32040 * 32) / (1364 * 262 * 60.0);
++/* Scanlines per field and SPC cycles per master clock. NTSC by default; a PAL
++ * title calls snes_set_pal_timing(true): 312 lines, 21.28137 MHz, 50.007 Hz. */
++uint32_t g_snes_field_lines = 262u;
++double g_snes_apu_per_master = (32040 * 32) / (1364 * 262 * 60.0);
++uint64_t g_rtl_apu_cycles_per_frame = 17088u;
++void snes_set_pal_timing(bool pal) {
++  g_snes_field_lines = pal ? 312u : 262u;
++  g_snes_apu_per_master = pal ? (32040 * 32) / (1364.0 * 312.0 * SNES_PAL_HZ)
++                              : (32040 * 32) / (1364 * 262 * 60.0);
++  g_rtl_apu_cycles_per_frame = pal ? (uint64_t)(32040.0 * 32.0 / SNES_PAL_HZ + 0.5) : 17088u;
++}
++#define apuCyclesPerMaster g_snes_apu_per_master
+ 
+ /* The short scanline (SNESRECOMP_SHORT_LINE; default: on with the master-
+  * clock APU timeline, RtlApuUseMasterClock). On NTSC without interlace, line
+@@ -54,7 +65,7 @@ uint32_t snes_line_clocks(const Snes *snes, uint32_t v, bool parity) {
+ static uint64_t snes_clocks_to_line_ahead(const Snes *snes, uint32_t lines) {
+   uint64_t d = (uint64_t)lines * 1364u - snes->hPos;
+   bool parity = snes->fieldParity != (snes->vPos > 240u);
+-  for (uint32_t a = (240u + 262u - snes->vPos) % 262u; a < lines; a += 262u, parity = !parity)
++  for (uint32_t a = (240u + g_snes_field_lines - snes->vPos) % g_snes_field_lines; a < lines; a += g_snes_field_lines, parity = !parity)
+     d -= 1364u - snes_line_clocks(snes, 240u, parity);
+   return d;
+ }
+@@ -95,10 +106,10 @@ static void snes_beam_at_clock(const Snes *snes, uint64_t at, int64_t *h_out, in
+   bool parity = snes->fieldParity;
+   for (int64_t len; h >= (len = snes_line_clocks(snes, (uint32_t)v, parity));) {
+     h -= len;
+-    if (++v >= 262) { v = 0; parity = !parity; }
++    if ((uint32_t)++v >= g_snes_field_lines) { v = 0; parity = !parity; }
+   }
+   while (h < 0) {
+-    if (v) v--; else { v = 261; parity = !parity; }
++    if (v) v--; else { v = (int)(g_snes_field_lines - 1u); parity = !parity; }
+     h += snes_line_clocks(snes, (uint32_t)v, parity);
+   }
+   *h_out = h;
+@@ -119,7 +130,7 @@ bool snes_next_irq_master(const Snes *snes, uint64_t now, uint64_t *out) {
+   uint32_t v = snes->vPos;
+   bool parity = snes->fieldParity;
+   uint64_t delta = 0;
+-  for (uint32_t scanned = 0; scanned <= 262u; scanned++) {
++  for (uint32_t scanned = 0; scanned <= g_snes_field_lines; scanned++) {
+     const uint32_t len = snes_line_clocks(snes, v, parity);
+     const bool line_matches = !snes->vIrqEnabled || v == snes->vTimer;
+     if (line_matches && target_h >= h && target_h < len) {
+@@ -128,7 +139,7 @@ bool snes_next_irq_master(const Snes *snes, uint64_t now, uint64_t *out) {
+     }
+     delta += len - h;
+     h = 0;
+-    v = (v + 1u) % 262u;
++    v = (v + 1u) % g_snes_field_lines;
+     if (v == 0u) parity = !parity;
+   }
+   return false;
+@@ -630,7 +641,7 @@ static uint32_t snes_advance_beam(Snes *snes, uint32_t clocks, bool check_irq,
+         h += upto;
+         consumed += upto;
+         if (h >= len) {
+-          h = 0; v++; if (v >= 262u) { v = 0; parity = !parity; }
++          h = 0; v++; if (v >= g_snes_field_lines) { v = 0; parity = !parity; }
+           len = snes_line_clocks(snes, v, parity);
+           if (v == 225u) {
+             if (!s_rdnmi_beam_off) snes->rdnmiPending = true;
+@@ -691,7 +702,7 @@ static uint32_t snes_advance_beam(Snes *snes, uint32_t clocks, bool check_irq,
+         if (!s_rdnmi_beam_off) snes->rdnmiPending = true;
+         snes_picture_field_boundary(snes);
+       }
+-      if (v >= 262u) {
++      if (v >= g_snes_field_lines) {
+         v = 0;
+         parity = !parity;
+         snes->rdnmiPending = false;
+@@ -750,11 +761,11 @@ void snes_advance_master_cycles(Snes *snes, uint32_t clocks) {
+  * lost its first link on every single frame. */
+ uint32_t snes_master_clocks_until_line(const Snes *snes, uint32_t line) {
+   uint32_t h, v, lines;
+-  if (!snes || line >= 262u) return 0;
++  if (!snes || line >= g_snes_field_lines) return 0;
+   h = snes->hPos;
+   v = snes->vPos;
+   if (v == line && h == 0u) return 0;
+-  lines = (line > v) ? (line - v) : (262u - v + line);
++  lines = (line > v) ? (line - v) : (g_snes_field_lines - v + line);
+   return (uint32_t)snes_clocks_to_line_ahead(snes, lines);
+ }
+ 
+@@ -779,10 +790,10 @@ uint32_t snes_master_clocks_until_irq(const Snes *snes) {
+     uint32_t target_v = snes->vTimer;
+     uint32_t lines;
+     uint64_t d;
+-    if (target_v >= 262u) return 0;
++    if (target_v >= g_snes_field_lines) return 0;
+     if (target_v > v)      lines = target_v - v;
+-    else if (target_v < v) lines = 262u - v + target_v;
+-    else                   lines = (target_h > h) ? 0u : 262u;
++    else if (target_v < v) lines = g_snes_field_lines - v + target_v;
++    else                   lines = (target_h > h) ? 0u : g_snes_field_lines;
+     /* lines==0 implies target_h>h, so this stays positive; every other branch
+        adds at least a whole line, so the subtraction cannot underflow. */
+     d = snes_clocks_to_line_ahead(snes, lines) + (uint64_t)target_h;
+@@ -1183,7 +1194,7 @@ void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val) {
+            * next opcode fetch 6, then the cycle the DMA would start in). */
+           {
+             const uint64_t line = snes->beamMasterLast - snes->hPos;
+-            const uint64_t line0 = snes->vPos == 0 ? line : snes->vPos == 261 ? line + 1364u : 0;
++            const uint64_t line0 = snes->vPos == 0 ? line : snes->vPos == (int)(g_snes_field_lines - 1u) ? line + 1364u : 0;
+             if (line0) {
+               const uint64_t ev = line0 + 12u + (line0 & 7u);
+               const uint64_t write_cycle = start - 12u, next_fetch = start - 6u;
+diff --git a/runner/src/snes/snes.h b/runner/src/snes/snes.h
+index 7715bf2..60c45cc 100644
+--- a/runner/src/snes/snes.h
++++ b/runner/src/snes/snes.h
+@@ -222,6 +222,11 @@ uint32_t snes_line_clocks(const Snes *snes, uint32_t v, bool parity);
+ /* DRAM refresh at the beam (SNESRECOMP_REFRESH_AT_BEAM): 40 master clocks at
+  * a fixed H of every line, charged per point the CPU crosses. */
+ bool snes_refresh_at_beam(void);
++/* PAL field timing (default: NTSC). Set before the first frame or between frames. */
++#define SNES_PAL_HZ 50.00697891
++extern uint32_t g_snes_field_lines;
++extern double g_snes_apu_per_master;
++void snes_set_pal_timing(bool pal);
+ /* The first refresh point after master clock `after`. */
+ uint64_t snes_next_refresh(const Snes *snes, uint64_t after);
+ 
+diff --git a/runner/src/util.c b/runner/src/util.c
+index d5d1dab..85141da 100644
+--- a/runner/src/util.c
++++ b/runner/src/util.c
+@@ -3,6 +3,7 @@
+ // See THIRD_PARTY_ATTRIBUTION.md; this project's own work here is PolyForm
+ // Noncommercial, the retained upstream material stays MIT.
+ #include "util.h"
++#include "rom_zip.h"
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdarg.h>
+@@ -56,6 +57,13 @@ uint8 *ReadWholeFile(const char *name, size_t *length) {
+   if (fread(buffer, 1, size, f) != size)
+     Die("fread failed");
+   fclose(f);
++  /* A zipped ROM reads as the ROM inside it. */
++  const char *ext = strrchr(name, '.');
++  /* By content as well: the launcher's checks look inside a zip whatever it is called, so a zip named
++   * .sfc passed them and was then loaded as it was. Anything that is not a zip stays untouched. */
++  if ((ext && (!strcmp(ext, ".zip") || !strcmp(ext, ".ZIP") || !strcmp(ext, ".Zip"))) ||
++      (size >= 4 && !memcmp(buffer, "PK\x03\x04", 4)))
++    rom_zip_unwrap(&buffer, &size);
+   if (length) *length = size;
+   return buffer;
+ }

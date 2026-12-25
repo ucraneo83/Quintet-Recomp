@@ -1,0 +1,41 @@
+# Soul Blazer 1.2.0-rc12: what to test
+
+## Please try
+
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
+1. Stick: push up and down without taking care to be exact. The hero must not turn to the side.
+1. Select + L3 opens the settings menu, Select + R the save states, Select + R3 rewinds.
+1. Underground Castle and other places with monsters: watch them at the left and right ends of the picture. They must be complete and must not vanish there (except the short blinking right after they leave a lair).
+1. Save at the shrine and answer No to "Do you wish to continue?". The music fades, a quiet tune starts, and any button leads to the title screen. Then load the save.
+1. Listen whenever the music changes, above all at boss rooms and story scenes: does the next song always start?
+1. Rescue someone: the black squares must cover the whole screen, also the sides and the top.
+1. Pause the game: the music must go quiet and come back.
+1. Listen to the title music from the start: the drums must keep a steady beat while the logo slides in.
+1. In the first cave of the valley walk close to the left wall and away again, and the same at the right wall. The picture must rest until the hero is well away from the wall, with no bar at the edge.
+1. On the mountain with the painted sky, do the same at the left wall: the sky must rest too, and slant smoothly once the picture scrolls.
+1. Play a new game to the first boss (Solid Arm) and beat it. Boss defeats and the scene after them could not be tested automatically.
+1. Walk through doors and scroll in all directions; look for wrong tiles at the sides.
+1. Release a few monster lairs and check that the villagers appear.
+1. Save with the Master, close the game, continue.
+1. Listen: is the music clean, at the right speed, without crackling?
+1. On the Steam Deck: does it start from Gaming Mode, and do all buttons work?
+
+If something is wrong, make a save state just before it and send the file from the `saves` folder with a screenshot.
+
+## Already tested automatically
+
+- All seven bosses beaten by script from a normal start: the next music starts every time and the story goes on, also after Deathtoll.
+- All 91 maps compared with an emulator, three moments each: same map and same game state every time.
+- All 69 scrolling maps in 1280x800 widescreen: no garbled map.
+- Title music: every note logged. Before, 19 of 100 gaps were off the beat, now 0 of 107; same notes in the same order.
+- The hero moved towards and away from both side walls on all 69 scrolling maps: no crash. The edge of the picture rests in 114 of 138 cases (74 before the fixes); in the others clouds, mist, water or enemies move there. The first caves of the valley and the mountain also at 16:9.
+- The seven boss rooms, 27 seconds of fighting each: no difference in behaviour.
+- Save states loaded at 11 moments of a map change: no freeze.
+- Windows and Linux builds given the same input: identical pictures.
+- Zipped and unzipped ROM: identical pictures and memory on both. A zip with the wrong game or with two games is explained in the launcher.
+
+## Known
+
+- Fixed-size rooms stay 4:3 with black sides.
+- Sound was never checked by ear.
+- Play tests on a real Steam Deck have begun; none is finished.
