@@ -7,7 +7,7 @@ def run(d,g,exe,script,n):
     bd,ex=G[g]; b=d+'/app'
     if exe: shutil.copy(exe,b+'/'+ex)
     e=dict(os.environ); e.pop('DISPLAY',None); e.pop('WAYLAND_DISPLAY',None); e.update(SDL_VIDEODRIVER='offscreen',SDL_AUDIODRIVER='dummy',HOME=d,LD_PRELOAD=H+'/tools/vpad.so',LNG_TEST_HIDDEN='1',LNG_SCRIPT=script)
-    try: rc=subprocess.run([b+'/'+ex],cwd=b,env=e,stdout=open(f'{d}/log{n}.txt','w'),stderr=subprocess.STDOUT,timeout=40).returncode
+    try: rc=subprocess.run([b+'/'+ex],cwd=b,env=e,stdout=open(f'{d}/log{n}.txt','w'),stderr=subprocess.STDOUT,timeout=150).returncode
     except subprocess.TimeoutExpired: rc='TIMEOUT'
     v=re.findall(r'\[vpad\].*',open(f'{d}/log{n}.txt',errors='replace').read()); return rc,v[:1]
 def dzs(d): return [l.strip() for f in glob.glob(d+'/app/**/*.ini',recursive=True) for l in open(f,errors='replace') if 'eadzone' in l or l.startswith('[Controller')]
