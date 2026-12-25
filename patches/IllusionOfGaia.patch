@@ -25,12 +25,12 @@ index 49b4e3d..11f7382 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 7dea76e..b18f5f2 100644
+index 7dea76e..522e16b 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc11
++1.1.0-rc12
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..867c639 100644
@@ -2718,7 +2718,7 @@ index 0000000..999a04c
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..40786bc 100644
+index 0fdbc4d..f5059b1 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -48,6 +48,7 @@
@@ -3174,7 +3174,7 @@ index 0fdbc4d..40786bc 100644
    int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
    if (j != 0)
      HandleCommand(j, pressed);
-@@ -4783,6 +4986,95 @@ static void ApplyVolume(void) {
+@@ -4783,6 +4986,96 @@ static void ApplyVolume(void) {
  #endif
    g_sdl_audio_mixer_volume = (v * SNESRECOMP_SDL_MIX_MAXVOLUME + 50) / 100;
  }
@@ -3219,6 +3219,7 @@ index 0fdbc4d..40786bc 100644
 +  g_config_dirty = true;
 +  g_cursor = want == 0;
 +  snesrecomp_sdl_show_cursor(g_cursor);
++  if (!want) ChangeWindowScale(0);      /* a window with the shape of the picture */
 +}
 +int snesrecomp_get_fullscreen(void) { return (g_win_flags & SNESRECOMP_SDL_WINDOW_FULLSCREEN_DESKTOP) != 0; }
 +
@@ -3270,7 +3271,7 @@ index 0fdbc4d..40786bc 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -4791,50 +5083,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -4791,50 +5084,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -3340,7 +3341,7 @@ index 0fdbc4d..40786bc 100644
    } else if ((axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
      if (value < 12000 || value >= 16000)  // hysteresis
        HandleGamepadInput(gi, axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2, value >= 12000);
-@@ -4895,6 +5168,13 @@ static const char kDefaultConfigIniContent[] =
+@@ -4895,6 +5169,13 @@ static const char kDefaultConfigIniContent[] =
    "# Window scale (1=100%, 2=200%, 3=300%, etc.)\n"
    "WindowScale = 3\n"
    "\n"
@@ -4069,7 +4070,7 @@ index a36c670..3cf1618 100644
  
  void GameSessionReset(void)
 diff --git a/src/iog_mods.c b/src/iog_mods.c
-index 322f7fe..645f7eb 100644
+index 322f7fe..a159c21 100644
 --- a/src/iog_mods.c
 +++ b/src/iog_mods.c
 @@ -51,7 +51,7 @@ enum {
@@ -4150,7 +4151,30 @@ index 322f7fe..645f7eb 100644
  }
  
  /* ---- cheats -------------------------------------------------------------- */
-@@ -257,6 +281,9 @@ static void ResetHd(void)
+@@ -187,12 +211,22 @@ static void ActivateDp(void)
+     g_cheat_dp = 1;
+ }
+ 
++/* The three values are chosen on the launcher's Mods page and are 0 there at first, and with three zeros the
++ * cheat did nothing at all. Then it takes these. */
++static void StatsDefaults(void)
++{
++    if (g_min_str || g_min_def || g_min_maxhp) return;
++    g_min_str = g_min_def = 20;
++    g_min_maxhp = 40;                 /* the most the game gives */
++}
++
+ static void ActivateStats(void)
+ {
+     SnesRa_SetBlocked(kRaCheats);
+     g_min_str = (uint16_t)OptionInt("iog.cheats", "stats", "strength", 0);
+     g_min_def = (uint16_t)OptionInt("iog.cheats", "stats", "defense", 0);
+     g_min_maxhp = (uint16_t)OptionInt("iog.cheats", "stats", "max_hp", 0);
++    StatsDefaults();
+     g_cheat_stats = 1;
+ }
+ 
+@@ -257,6 +291,9 @@ static void ResetHd(void)
      snes_mod_register_input_filter(HoldAdvanceFilter);
      g_cheat_hp = g_cheat_dp = g_cheat_stats = 0;
      g_min_dp = 99;
@@ -4160,11 +4184,27 @@ index 322f7fe..645f7eb 100644
      snes_mod_register_frame_callback(InfiniteHpFrame);
      snes_mod_register_frame_callback(DpFrame);
      snes_mod_register_frame_callback(StatsFrame);
+@@ -287,6 +324,7 @@ void IogCheatSet(int which, int on)
+     static const char *const kFeat[] = {"infinite_hp", "dp", "stats"};
+     if (which < 0 || which > 2) return;
+     if (which == 0) g_cheat_hp = on; else if (which == 1) g_cheat_dp = on; else g_cheat_stats = on;
++    if (which == 2 && on) StatsDefaults();
+     if (on) SnesRa_SetBlocked(kRaCheats);
+     snes_mod_runtime_persist_feature_c("iog.cheats", kFeat[which], on, NULL, NULL);
+ }
 diff --git a/src/iog_settings.c b/src/iog_settings.c
-index e7f2c48..a796e35 100644
+index e7f2c48..ad2902c 100644
 --- a/src/iog_settings.c
 +++ b/src/iog_settings.c
-@@ -14,6 +14,8 @@
+@@ -7,6 +7,7 @@
+ 
+ #include <stdint.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #include "mod_runtime.h"
+@@ -14,6 +15,8 @@
  #include "snes_overlay_draw.h"
  #include "snes_settings_menu.h"
  #include "snes/msu1.h"
@@ -4173,7 +4213,7 @@ index e7f2c48..a796e35 100644
  
  #include "iog_i18n.h"
  #include "iog_randomizer.h"
-@@ -101,23 +103,139 @@ void IogCheatSet(int which, int on);
+@@ -101,28 +104,148 @@ void IogCheatSet(int which, int on);
  static int CheatGet(void *ud) { return IogCheatGet((int)(intptr_t)ud); }
  static void CheatSet(void *ud, int v) { IogCheatSet((int)(intptr_t)ud, v != 0); }
  
@@ -4217,7 +4257,7 @@ index e7f2c48..a796e35 100644
 +    {"VOLUME", "VOLUMEN"},
 +    {"CONTROLS", "CONTROLES"},
 +    {"GAME OPTIONS", "OPCIONES DEL JUEGO"},
-+    {"SAVE STATES", "ESTADOS GUARDADOS"},
++    {"SAVE STATES", "GUARDAR/CARGAR"},
 +    {"RESET GAME", "REINICIAR JUEGO"},
 +    {"RESUME", "VOLVER AL JUEGO"},
 +    {"QUIT GAME", "SALIR DEL JUEGO"},
@@ -4307,10 +4347,12 @@ index e7f2c48..a796e35 100644
 +    {"HD MODE 7", "MODO 7 EN HD"},
 +    {"FINER FLYING AND MAP SCENES", "MAPA Y VUELO MÁS FINOS"},
 +    {"SECOND SCREEN", "2A PANTALLA"},
-+    {"INVENTORY BESIDE THE GAME", "INVENTARIO JUNTO AL JUEGO"},
++    {"DUAL: BESIDE IT, FLIP: TURNED", "DOBLE: AL LADO, FLIP: GIRADA"},
 +    {"MSU-1 SOUNDTRACK", "MÚSICA MSU-1"},
 +    {"PLAYS A MUSIC PACK", "TOCA UN PAQUETE DE MÚSICA"},
 +    {"CHEATS", "TRUCOS"},
++    {"HP IS ALWAYS FULL", "LA VIDA NUNCA BAJA"}, {"NEVER LESS THAN 99 DP", "NUNCA MENOS DE 99 DP"},
++    {"HIGH STRENGTH, DEFENCE AND HP", "MUCHA FUERZA, DEFENSA Y VIDA"}, {"PUTS THEM INTO YOUR BAG", "LAS PONE EN TU BOLSA"},
 +    {"INFINITE HP", "VIDA INFINITA"},
 +    {"STATS BOOST", "MÁS FUERZA"},
 +    {"ALL 50 RED JEWELS", "LAS 50 JOYAS ROJAS"},
@@ -4327,7 +4369,15 @@ index e7f2c48..a796e35 100644
  };
  
  static const char *Translate(const char *en)
-@@ -131,7 +249,7 @@ static const char *Translate(const char *en)
+ {
+-    if (strcmp(IogI18nLanguage(), "es"))
++    static int spanish = -1;              /* QM_SPANISH=1: for tests without the Spanish ROM */
++    if (spanish < 0) spanish = getenv("QM_SPANISH") != NULL;
++    if (!spanish && strcmp(IogI18nLanguage(), "es"))
+         return NULL;
+     for (size_t i = 0; i < sizeof(kEs) / sizeof(kEs[0]); i++)
+         if (!strcmp(kEs[i][0], en))
+@@ -131,7 +254,7 @@ static const char *Translate(const char *en)
  }
  
  #include "iog_inventory.h"
@@ -4336,7 +4386,7 @@ index e7f2c48..a796e35 100644
  static void ActJewels(void *ud)
  {
      (void)ud;
-@@ -148,6 +266,47 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
+@@ -148,6 +271,48 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
      else snprintf(out, cap, "%d%%", pct);
  }
  
@@ -4370,13 +4420,14 @@ index e7f2c48..a796e35 100644
 +    AddChoice("LANGUAGE", "NEEDS THE ROM OF THAT LANGUAGE", LangGet, LangSet, kLangNames, 4);
 +    AddChoice("HD SCALING", "SHARPER OR SMOOTHER EDGES", ScalingGet, ScalingSet, kScaling, 3);
 +    Add(kQm_Toggle, "HD MODE 7", "FINER FLYING AND MAP SCENES", Mode7Get, Mode7Set);
-+    AddChoice("SECOND SCREEN", "INVENTORY BESIDE THE GAME", LayoutGet, LayoutSet, kLayouts, 4);
++    AddChoice("SECOND SCREEN", "DUAL: BESIDE IT, FLIP: TURNED", LayoutGet, LayoutSet, kLayouts, 4);
 +    Add(kQm_Toggle, "MSU-1 SOUNDTRACK", "PLAYS A MUSIC PACK", MsuGet, MsuSet)->restart = 1;
 +    Add(kQm_Info, "GAME COMPLETED", "", NULL, NULL)->value_text = CompletionText;
 +    Add(kQm_Header, "CHEATS", "", NULL, NULL);
 +    static const char *const kCheat[] = {"INFINITE HP", "DP 99", "STATS BOOST"};
-+    for (int i = 0; i < 3; i++) Add(kQm_Toggle, kCheat[i], "", CheatGet, CheatSet)->ud = (void *)(intptr_t)i;
-+    QmItem *j = Add(kQm_Action, "ALL 50 RED JEWELS", "", NULL, NULL);
++    static const char *const kCheatHelp[] = {"HP IS ALWAYS FULL", "NEVER LESS THAN 99 DP", "HIGH STRENGTH, DEFENCE AND HP"};
++    for (int i = 0; i < 3; i++) Add(kQm_Toggle, kCheat[i], kCheatHelp[i], CheatGet, CheatSet)->ud = (void *)(intptr_t)i;
++    QmItem *j = Add(kQm_Action, "ALL 50 RED JEWELS", "PUTS THEM INTO YOUR BAG", NULL, NULL);
 +    j->action = ActJewels; j->confirm = 1;
 +    Qm_Install(&g_menu);
 +}

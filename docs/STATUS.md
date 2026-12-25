@@ -143,6 +143,13 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Without OpenGL a filter cannot run. The menu then asks for OpenGL and says AFTER RESTART.
 - Tests: `tests/qt.py` photographs every page, `tests/qt2.py` and `tests/qt3.py` press every option in the running games, look at the window's picture, and start again to see whether it stayed; `tests/lenchk.py` measures every text. Opening and closing the menu leaves the game's memory untouched, to the byte.
 
+## Full screen and the rest of Gaia's options: Soul Blazer build 14, Gaia build 12, Terranigma build 12 (2026-12-25)
+
+- Full screen, switched in the menu while playing and at the start, in all three games; on Windows with a real graphics card (Gaia, 1920x1080): the picture fills the screen. After a start in full screen Terranigma's window was 4:3 when it was left; fixed.
+- Gaia, in the running game (`tests/qt4.py`, `tests/qt5.py`, `tests/m7menu.py`): infinite HP, DP 99, the red jewels, holding A to turn pages, item swap, HD scaling, HD Mode 7 and the three layouts of the second screen do what they say.
+- STATS BOOST did nothing, also in the original port: its three values are 0 until somebody sets them on the Mods page. Without values it now takes 20 strength, 20 defence and 40 HP. What it raised stays raised after it is switched off.
+- Without the ROM of another language, LANGUAGE stays on English. The language switch itself needs such a ROM and was not tested; the Spanish menu was looked at page by page (`QM_SPANISH=1`).
+
 ## Not tested
 
 - A real Steam Deck by script (two people play on one)

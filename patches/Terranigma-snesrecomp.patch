@@ -137,7 +137,7 @@ index 9c93152..6b956f1 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
-index 4dd413c..c7fb328 100644
+index 4dd413c..2525d1f 100644
 --- a/runner/src/desktop/host_main.c
 +++ b/runner/src/desktop/host_main.c
 @@ -313,6 +313,9 @@ static double g_simulation_hz = SNES_HOST_NTSC_HZ;
@@ -159,7 +159,7 @@ index 4dd413c..c7fb328 100644
  static bool g_state_menu_pad_hotkey;
  static bool g_state_menu_pad_armed;
  static bool g_state_menu_pad_was_held;
-@@ -552,6 +557,9 @@ static uint32 g_seat_instance[kSnesHostPadSeats];
+@@ -552,11 +557,15 @@ static uint32 g_seat_instance[kSnesHostPadSeats];
  
  extern Snes *g_snes;
  
@@ -169,7 +169,21 @@ index 4dd413c..c7fb328 100644
  void snesrecomp_desktop_set_widescreen(int enabled) {
    g_config.widescreen = enabled != 0;
    WriteConfigFile(g_active_config_file);
-@@ -610,6 +618,18 @@ int snesrecomp_get_frame_blend(void)
+ }
+ 
++void ChangeWindowScale(int scale_step);
+ void snesrecomp_set_fullscreen(int mode)
+ {
+     if (mode < 0) mode = 0;
+@@ -569,6 +578,7 @@ void snesrecomp_set_fullscreen(int mode)
+     SDL_SetWindowFullscreen(g_window, want);
+     g_cursor = (want == 0);
+     snesrecomp_sdl_show_cursor(g_cursor);
++    if (!want) ChangeWindowScale(0);      /* a window with the shape of the picture */
+ }
+ 
+ int snesrecomp_get_fullscreen(void)
+@@ -610,6 +620,18 @@ int snesrecomp_get_frame_blend(void)
      return g_config.frame_blend;
  }
  
@@ -188,7 +202,7 @@ index 4dd413c..c7fb328 100644
  void snesrecomp_set_run_ahead(int frames)
  {
      if (frames < 0) frames = 0;
-@@ -693,6 +713,55 @@ static void ConsoleReset(void) {
+@@ -693,6 +715,55 @@ static void ConsoleReset(void) {
    GameReset();
  }
  
@@ -244,7 +258,7 @@ index 4dd413c..c7fb328 100644
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
   * behaviour of a build that never had this control. "opengl" is the
-@@ -1194,6 +1263,10 @@ static bool ScriptCondHolds(const ScriptEntry *e) {
+@@ -1194,6 +1265,10 @@ static bool ScriptCondHolds(const ScriptEntry *e) {
  static void ScriptDump(const char *tag, unsigned frame) {
    const char *dir = getenv("SNESRECOMP_DUMP_DIR");
    const int pitch = (g_game->native_widescreen ? g_snes_width : 256) * 4;
@@ -255,7 +269,7 @@ index 4dd413c..c7fb328 100644
    int rc = snes_state_dump(dir ? dir : "", tag, g_my_pixels, pitch, g_ws_extra,
                             g_snes_height, frame);
    fprintf(stderr, "script f=%u dump %s %s\n", frame, tag, rc ? "partial" : "ok");
-@@ -1910,6 +1983,9 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
+@@ -1910,6 +1985,9 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
      gi = GetGamepadInfo(SNESRECOMP_SDL_EVENT_BUTTON_DEVICE(*event));
      if (gi) {
        int b = RemapSdlButton(SNESRECOMP_SDL_EVENT_BUTTON(*event));
@@ -265,7 +279,7 @@ index 4dd413c..c7fb328 100644
        if (b >= 0)
          HandleGamepadInput(gi, b, event->type == SDL_CONTROLLERBUTTONDOWN);
      }
-@@ -2442,7 +2518,10 @@ static void PresentFrozenWithOverlay(void) {
+@@ -2442,7 +2520,10 @@ static void PresentFrozenWithOverlay(void) {
    const uint32_t *panel = NULL;
    int pw = 0, ph = 0;
    int is_menu = snes_savestate_menu_overlay_image(&panel, &pw, &ph) && panel;
@@ -277,7 +291,7 @@ index 4dd413c..c7fb328 100644
      panel = NULL;
    const char *inspector_dump = NULL;
  #if SNESRECOMP_TRACE
-@@ -2651,6 +2730,43 @@ static void RewindKeyDown(int key, int repeat) {
+@@ -2651,6 +2732,43 @@ static void RewindKeyDown(int key, int repeat) {
   * rather than the browser's handle_key/poll_nav. Controls match the other
   * ports: Left/Right scrub (hold to keep scrubbing), Enter or Space commits,
   * Escape cancels, and the pad mirrors them. */
@@ -321,7 +335,7 @@ index 4dd413c..c7fb328 100644
  static void RunRewindLoop(bool *running) {
    if (g_selftest_pad) ++g_selftest_rewind_opens;
    /* A or B held when the strip opens (a dash, a jump) is not a press: it
-@@ -3095,6 +3211,70 @@ static void dump_cpu_state(void) {
+@@ -3095,6 +3213,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -392,7 +406,7 @@ index 4dd413c..c7fb328 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3753,6 +3933,7 @@ static void LauncherCommit(const RecompLauncherCSettings *ls, const char *config
+@@ -3753,6 +3935,7 @@ static void LauncherCommit(const RecompLauncherCSettings *ls, const char *config
  #endif
    }
    g_config.gamepad_deadzone    = (ls->deadzone[0] * 32767 + 50) / 100;
@@ -400,7 +414,7 @@ index 4dd413c..c7fb328 100644
    g_config.skip_launcher       = ls->skip_launcher != 0;
    g_config.frame_blend         = ls->frame_blend != 0;
    g_config.run_ahead           = ls->run_ahead;
-@@ -4039,6 +4220,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4039,6 +4222,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -408,7 +422,7 @@ index 4dd413c..c7fb328 100644
  #ifdef __ANDROID__
    /* Match the Java launcher's private storage and host_paths.c. A consumer
     * can explicitly select a different private root before entering the host. */
-@@ -4180,6 +4362,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4180,6 +4364,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -420,7 +434,7 @@ index 4dd413c..c7fb328 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -4210,7 +4397,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4210,7 +4399,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -429,7 +443,7 @@ index 4dd413c..c7fb328 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -4501,6 +4688,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4501,6 +4690,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -437,7 +451,7 @@ index 4dd413c..c7fb328 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4946,8 +5134,14 @@ error_reading:;
+@@ -4946,8 +5136,14 @@ error_reading:;
          break;
        }
      }
@@ -452,7 +466,7 @@ index 4dd413c..c7fb328 100644
  #if SNESRECOMP_TRACE
      /* Match the existing frozen-overlay headless qualification route. */
      static long raster_selftest_frame = -2;
-@@ -4997,7 +5191,7 @@ error_reading:;
+@@ -4997,7 +5193,7 @@ error_reading:;
  
      StateMenuPadPoll();
      if (g_paused && !g_savestate_menu_hotkey && !g_state_menu_pad_hotkey && !g_rewind_hotkey &&
@@ -461,7 +475,7 @@ index 4dd413c..c7fb328 100644
        snes_host_clock_reset(&video_clock, MonotonicSeconds(), g_simulation_hz, presentation_hz);
        SDL_Delay(16);
        continue;
-@@ -5283,6 +5477,14 @@ error_reading:;
+@@ -5283,6 +5479,14 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -476,7 +490,7 @@ index 4dd413c..c7fb328 100644
      if (RunRewindRequest(&running))
        continue;   /* guest was frozen: no frame to run or present */
      /* Exactly ONE poll_open per frame: it latches the previous word to edge
-@@ -5437,6 +5639,7 @@ error_reading:;
+@@ -5437,6 +5641,7 @@ error_reading:;
    }
    lua_bridge_shutdown();
    HeadlessCapture_Finish();
@@ -484,7 +498,7 @@ index 4dd413c..c7fb328 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5675,6 +5878,11 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5675,6 +5880,11 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -496,7 +510,7 @@ index 4dd413c..c7fb328 100644
    int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
    if (j != 0)
      HandleCommand(j, pressed);
-@@ -5879,6 +6087,44 @@ static void ApplyVolume(void) {
+@@ -5879,6 +6089,44 @@ static void ApplyVolume(void) {
  #endif
    g_sdl_audio_mixer_volume = (v * SNESRECOMP_SDL_MIX_MAXVOLUME + 50) / 100;
  }
@@ -541,7 +555,7 @@ index 4dd413c..c7fb328 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5887,52 +6133,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5887,52 +6135,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  

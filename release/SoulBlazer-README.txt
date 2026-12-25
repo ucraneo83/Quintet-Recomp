@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 14, 1.2.0-rc14, 2026-12-25: Windows 20A94CDC, Linux/Steam Deck 33563D58
+    New: a window you get back from full screen has the shape of the picture.
   Build 13, 1.2.0-rc13, 2026-12-25: Windows 80309D42, Linux/Steam Deck 309A6E85
     New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. What only Soul Blazer has (text speed, A confirms in text) is under GAME OPTIONS. The sprite limit setting is kept after a restart.
   Build 12, 1.2.0-rc12, 2026-12-25: Windows 81B11DD2, Linux/Steam Deck BAAF1B5C

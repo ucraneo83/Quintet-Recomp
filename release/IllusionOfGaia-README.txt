@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 12, 1.1.0-rc12, 2026-12-25: Windows 88C77100, Linux/Steam Deck 8032AE18
+    New: the cheat STATS BOOST did nothing unless values had been set on the launcher's Mods page; now it gives at least 20 strength, 20 defence and 40 HP. The cheats and the second screen are explained in the menu; a window you get back from full screen has the shape of the picture.
   Build 11, 1.1.0-rc11, 2026-12-25: Windows 3EDB240A, Linux/Steam Deck 5D8B022A
     New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. It replaces the old menu. New in it: run button and item swap can be switched while playing. Full screen and the sprite limit are kept after a restart.
   Build 10, 1.1.0-rc10, 2026-12-25: Windows 0986F333, Linux/Steam Deck EDFF20EA

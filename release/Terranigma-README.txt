@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 12, 0.2.0-rc12, 2026-12-25: Windows FB59A859, Linux/Steam Deck 41A757AF
+    New: after a start in full screen the window was 4:3 when you left it; now a window you get back from full screen has the shape of the picture.
   Build 11, 0.2.0-rc11, 2026-12-25: Windows AA8B3526, Linux/Steam Deck FC89FA80
     New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. The game had no such menu. Widescreen and the original 50 Hz speed can be switched while playing, and it has the CRT filter now.
   Build 10, 0.2.0-rc10, 2026-12-25: Windows 10061D3D, Linux/Steam Deck CDD53B67

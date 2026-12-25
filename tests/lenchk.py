@@ -23,6 +23,9 @@ for l,h in re.findall(r'Add\(kQm_Toggle, "([^"]*)", "([^"]*)"',g): pair(l,['OFF'
 for l,h,a in re.findall(r'kQm_Choice, "([^"]*)", "([^"]*)", \w+, \w+, (\w+),',s): pair(l,arr(s,a),'s'); line(h,'s')
 for l,h in re.findall(r'kQm_Toggle, "([^"]*)", "([^"]*)"',s): pair(l,['OFF'],'s'); line(h,'s')
 for l,h,a in re.findall(r'kQm_Choice, "([^"]*)", "([^"]*)", \w+, \w+, (\w+),',t): pair(l,arr(t,a),'t'); line(h,'t')
+for a,b in re.findall(r'\{ "([A-Z ]+)", "(SELECT [^"]+)" \}',m):
+    for x in (a,es(a)):
+        if len(x)+len(b)>25: bad+=1; print('SHORTCUT',x,b)
 used=set(y for x in re.findall(r'static const char \*const (?:help|name|cut)\[.*?\};',m,re.S)+re.findall(r'(?:TextC|Footer|RowAt)\([^;]*;',m) for y in S(x))|{x for l,h,a in re.findall(r'AddChoice\("([^"]*)", "([^"]*)", \w+, \w+, (\w+),',g) for x in (l,h)}|{x for y in re.findall(r'Add\(kQm_\w+, "([^"]*)", "([^"]*)"',g) for x in y}
 print('not translated:',sorted(x for x in used if x and x not in ES and not re.search(r'SELECT|%|START|^[ABXYLR]$|HD|>>|kQm',x)))
 print('too long:',bad)

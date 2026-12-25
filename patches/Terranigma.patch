@@ -23,12 +23,12 @@ index 380b811..80e00a9 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 6e8bf73..0f3efcc 100644
+index 6e8bf73..108e2ad 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc11
++0.2.0-rc12
 \ No newline at end of file
 diff --git a/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml b/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml
 new file mode 100644
@@ -379,7 +379,7 @@ index 497518b..3324802 100644
  }
  
 diff --git a/src/main.c b/src/main.c
-index a39224d..52d8d32 100644
+index a39224d..ffd991b 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -25,9 +25,18 @@
@@ -401,7 +401,7 @@ index a39224d..52d8d32 100644
  #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
  
  #ifndef __ANDROID__
-@@ -43,17 +52,71 @@
+@@ -43,17 +52,74 @@
  #define SNES_GAME_VERSION "dev"
  #endif
  
@@ -472,11 +472,14 @@ index a39224d..52d8d32 100644
 +    static int fitted;
 +    (void)number;
 +    Qm_Frame();
-+    if (!fitted++ && TerraWsActive() && Qm_Shape() != kQmShape_4x3) snesrecomp_set_window_scale(snesrecomp_get_window_scale());
++    if (!fitted && !snesrecomp_get_fullscreen()) {     /* after a start in full screen: once it is left */
++        fitted = 1;
++        if (TerraWsActive() && Qm_Shape() != kQmShape_4x3) snesrecomp_set_window_scale(snesrecomp_get_window_scale());
++    }
  }
  
  static const SnesDesktopHostGame kGameHost = {
-@@ -71,6 +134,13 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -71,6 +137,13 @@ static const SnesDesktopHostGame kGameHost = {
      .native_widescreen   = 1,
      .prepare_frame       = &TerranigmaPrepareFrame,
      .window_base_width   = &TerranigmaWindowBaseWidth,
@@ -490,7 +493,7 @@ index a39224d..52d8d32 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -81,5 +151,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -81,5 +154,7 @@ static const SnesDesktopHostGame kGameHost = {
  #endif
  int main(int argc, char **argv)
  {
