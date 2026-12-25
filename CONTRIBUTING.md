@@ -30,7 +30,6 @@ Small steps are easiest to accept. For bigger ideas open an issue first.
 
 ## Open work
 
-- The same options, in the same place, in all three games
 - Full playthroughs; most bosses of Illusion of Gaia and Terranigma were never tried
 - Sound judged by ear
 - Trying real music packs

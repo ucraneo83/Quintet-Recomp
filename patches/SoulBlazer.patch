@@ -1,10 +1,22 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a3dc8ca..44c5a05 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -40,6 +40,7 @@ add_executable(SoulBlazerSNESRecomp
+     ${SNESRECOMP_RUNNER_SOURCES}
+     src/main.c
+     src/sb_menu.c
++    src/quintet_menu.c
+     src/host_contract.c
+     src/game_rtl.c
+     src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..3090cc7 100644
+index e25d8d9..ece50f2 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc12
++1.2.0-rc13
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -2338,8 +2350,34 @@ index 11695f5..a6c6879 100644
  #define SNES_CONFIG_LEGACY_DEADZONE  3277    /* the previous 10% default: migrated to the new one */
  // Persist the launcher-editable settings back into `filename` (or config.ini)
  // with a surgical, comment-preserving in-place update. Called after the GUI
+diff --git a/snesrecomp/runner/src/desktop/glsl_shader.c b/snesrecomp/runner/src/desktop/glsl_shader.c
+index 54f2464..f047bb0 100644
+--- a/snesrecomp/runner/src/desktop/glsl_shader.c
++++ b/snesrecomp/runner/src/desktop/glsl_shader.c
+@@ -565,6 +565,13 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+ 
+   GLint previous_framebuffer;
+   glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous_framebuffer);
++  /* A vertex array of its own: set in the presenter's, the attributes stayed changed there, and after the
++   * filter was switched off the plain picture was no longer drawn. */
++  static uint vertex_array;
++  GLint previous_vertex_array;
++  glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previous_vertex_array);
++  if (!vertex_array || !glIsVertexArray(vertex_array)) glGenVertexArrays(1, &vertex_array);
++  glBindVertexArray(vertex_array);
+   glBindBuffer(GL_ARRAY_BUFFER, gs->gl_vbo);
+ 
+   for (int pass = 1; pass <= gs->n_pass; pass++) {
+@@ -632,6 +639,7 @@ void GlslShader_Render(GlslShader *gs, GlTextureWithSize *tex, int viewport_x, i
+   glUseProgram(0);
+   glBindTexture(GL_TEXTURE_2D, 0);
+   glBindBuffer(GL_ARRAY_BUFFER, 0);
++  glBindVertexArray(previous_vertex_array);
+ 
+   // Store the input frame in the prev array, and extract the next one.
+   if (gs->max_prev_frame != 0) {
 diff --git a/snesrecomp/runner/src/desktop/host_api.h b/snesrecomp/runner/src/desktop/host_api.h
-index 10fe0b5..63b1a4d 100644
+index 10fe0b5..76bea08 100644
 --- a/snesrecomp/runner/src/desktop/host_api.h
 +++ b/snesrecomp/runner/src/desktop/host_api.h
 @@ -39,6 +39,8 @@ bool snesrecomp_host_frame_is_live(void);
@@ -2351,8 +2389,21 @@ index 10fe0b5..63b1a4d 100644
  
  /* Enables or disables fullscreen/borderless mode from dependent project code.
   * Clamps mode to {0,1}: 0 = windowed, 1 = borderless
+@@ -104,3 +106,12 @@ void snesrecomp_set_window_scale(int scale);
+ /* The window scale currently in effect: 1..kMaxWindowScale (10).  Ignored
+  * while the window is fullscreen, but it is what the windowed window uses. */
+ int snesrecomp_get_window_scale(void);
++
++/* For the games' settings menu (src/quintet_menu.c). */
++void snesrecomp_open_savestates(void);
++void snesrecomp_open_game_menu(void);
++void snesrecomp_reset_game(void);
++void snesrecomp_window_size(int *w, int *h);
++int  snesrecomp_vsync_modes(void);
++void snesrecomp_want_opengl(void);
++int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..ef89f01 100644
+index 280c1b5..8a5500a 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -2419,7 +2470,15 @@ index 280c1b5..ef89f01 100644
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
   * behaviour of a build that never had this control. "opengl" is the
-@@ -2638,6 +2688,70 @@ static void dump_cpu_state(void) {
+@@ -2324,6 +2374,7 @@ static void RunGameMenuLoop(bool *running) {
+   }
+   g_game_menu_active = false;
+   g_overlay_modal = false;
++  if (g_config_dirty) { WriteConfigFile(g_active_config_file); g_config_dirty = false; }
+   ResetAudioTimeline();
+   SetAudioPaused(g_paused);
+   OverlayNoteClosed();
+@@ -2638,6 +2689,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -2490,7 +2549,7 @@ index 280c1b5..ef89f01 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3484,6 +3598,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3484,6 +3599,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -2498,7 +2557,7 @@ index 280c1b5..ef89f01 100644
  #ifdef __ANDROID__
    /* All relative I/O (config.ini, rom.cfg, saves/, last_run_report.json)
     * lands in the app's external files dir, which is adb-pushable. */
-@@ -3612,6 +3727,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3612,6 +3728,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -2510,7 +2569,7 @@ index 280c1b5..ef89f01 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -3642,7 +3762,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3642,7 +3763,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -2519,7 +2578,7 @@ index 280c1b5..ef89f01 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -3922,6 +4042,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3922,6 +4043,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -2527,7 +2586,7 @@ index 280c1b5..ef89f01 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4278,15 +4399,23 @@ error_reading:;
+@@ -4278,15 +4400,23 @@ error_reading:;
        if (HandleDeviceEvent(&event))
          continue;
        switch (event.type) {
@@ -2553,7 +2612,7 @@ index 280c1b5..ef89f01 100644
            g_paused = 0; blur_paused = 0;
          }
          break;
-@@ -4329,8 +4458,14 @@ error_reading:;
+@@ -4329,8 +4459,14 @@ error_reading:;
          break;
        }
      }
@@ -2568,7 +2627,7 @@ index 280c1b5..ef89f01 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4647,6 +4782,7 @@ error_reading:;
+@@ -4647,6 +4783,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -2576,7 +2635,7 @@ index 280c1b5..ef89f01 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +4944,7 @@ error_reading:;
+@@ -4808,6 +4945,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -2584,7 +2643,44 @@ index 280c1b5..ef89f01 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5288,46 +5425,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5041,8 +5179,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+ }
+ 
+ static void HandleInput(int keyCode, int keyMod, bool pressed) {
+-  if (g_game && g_game->menu_open && g_game->menu_hotkey &&
+-      keyCode == g_game->menu_hotkey && (keyMod & 0x0FC3) == 0) {
++  if (g_game && g_game->menu_open && (keyMod & 0x0FC3) == 0 &&
++      ((g_game->menu_hotkey && keyCode == g_game->menu_hotkey) || keyCode == SDLK_ESCAPE)) {
+     if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
+     return;
+   }
+@@ -5280,6 +5418,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
+ }
+ int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
+ 
++
++/* ── For the games' settings menu (src/quintet_menu.c) ─────────────────────── */
++void snesrecomp_open_savestates(void) { g_savestate_menu_hotkey = 1; }
++void snesrecomp_open_game_menu(void) { g_game_menu_hotkey = 1; }
++void snesrecomp_reset_game(void) { HandleCommand(kKeys_Reset, true); }
++void snesrecomp_window_size(int *w, int *h) { SDL_GetWindowSize(g_window, w, h); }
++int snesrecomp_vsync_modes(void) { return 3; }
++/* Filters need the OpenGL presenter, which is chosen when the program starts. */
++void snesrecomp_want_opengl(void) {
++  snprintf(g_config.renderer, sizeof(g_config.renderer), "opengl");
++  g_config_dirty = true;
++}
++/* The first player's controller, as the launcher names it in [Controller.<guid>]. */
++int snesrecomp_pad_guid(char *out, size_t cap) {
++  SDL_Joystick *j = g_gamepad[0].joystick_id != -1 ? SDL_JoystickFromInstanceID(g_gamepad[0].joystick_id) : NULL;
++  out[0] = 0;
++  if (j) SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(j), out, (int)cap);
++  return out[0] != 0;
++}
+ static void HandleVolumeAdjustment(int volume_adjustment) {
+   g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
+   ApplyVolume();
+@@ -5288,46 +5445,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -2662,6 +2758,38 @@ index 1caf840..a09cd2a 100644
    int msu1_supported;            /* launcher: show the MSU-1 panel */
    double simulation_hz;          /* 0 = NTSC (60.0988 Hz) */
    /* Guest-side polling that decides the default frame width. Left at 0 the
+diff --git a/snesrecomp/runner/src/desktop/mmx_config.c b/snesrecomp/runner/src/desktop/mmx_config.c
+index d7ca56b..85bfa61 100644
+--- a/snesrecomp/runner/src/desktop/mmx_config.c
++++ b/snesrecomp/runner/src/desktop/mmx_config.c
+@@ -909,6 +909,7 @@ void WriteConfigFile(const char *filename) {
+     { "Graphics",   "FrameBlend" },
+     { "Graphics",   "VSync" },
+     { "Graphics",   "Renderer" },
++    { "Graphics",   "NoSpriteLimits" },
+     { "General",    "RunAhead" },
+     { "Sound",      "Volume" },
+     { "Controller", "SourceP1" },
+@@ -951,6 +952,7 @@ void WriteConfigFile(const char *filename) {
+   CfgSet(kvs, N, "General", "SkipLauncher", "%d", g_config.skip_launcher ? 1 : 0);
+   CfgSet(kvs, N, "GamepadMap", "GamepadDeadzone", "%d", g_config.gamepad_deadzone);
+   CfgSet(kvs, N, "Netplay", "PlayerName", "%s", g_config.netplay_player_name);
++  CfgSet(kvs, N, "Graphics", "NoSpriteLimits", "%d", g_config.no_sprite_limits ? 1 : 0);
+   CfgSet(kvs, N, "Graphics", "FrameBlend", "%d", g_config.frame_blend ? 1 : 0);
+   CfgSet(kvs, N, "Graphics", "VSync", "%s",
+          g_config.vsync == kSnesVSync_Adaptive ? "adaptive" :
+diff --git a/snesrecomp/runner/src/desktop/opengl.c b/snesrecomp/runner/src/desktop/opengl.c
+index 6b398b2..fff1b43 100644
+--- a/snesrecomp/runner/src/desktop/opengl.c
++++ b/snesrecomp/runner/src/desktop/opengl.c
+@@ -435,6 +435,7 @@ static void OpenGLRenderer_BeginDraw(int width, int height, uint8 **pixels, int
+ 
+ static void OpenGLRenderer_EndDraw(void) {
+   int drawable_width, drawable_height;
++  LoadShaderFromConfig();   /* the settings menu can change the filter while playing */
+ 
+   snesrecomp_sdl_get_drawable_size(g_window, &drawable_width, &drawable_height);
+ 
 diff --git a/snesrecomp/runner/src/launcher_picker.c b/snesrecomp/runner/src/launcher_picker.c
 index 720b16f..79e675c 100644
 --- a/snesrecomp/runner/src/launcher_picker.c
@@ -3203,10 +3331,10 @@ index ca887fc..d331092 100644
  
  void GameSessionReset(void)
 diff --git a/src/main.c b/src/main.c
-index 73073ae..df614a5 100644
+index 73073ae..598a2b3 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -47,10 +47,12 @@
+@@ -47,12 +47,15 @@
  #endif
  
  #include "snes/ppu.h"
@@ -3218,8 +3346,11 @@ index 73073ae..df614a5 100644
 +#include "desktop/host_api.h"
  #include "desktop/display_aspect.h"
  #include "sb_menu.h"
++#include "quintet_menu.h"
  #include "recomp_launcher.h"
-@@ -64,6 +66,12 @@ static int g_wsL, g_wsR;
+ static inline int PW(int a) { return g_ram[a] | (g_ram[a + 1] << 8); }
+ static inline int PB(int a) { return g_ram[a]; }
+@@ -64,6 +67,12 @@ static int g_wsL, g_wsR;
   * so the SPC music does not play underneath. Without PCM files nothing changes (SPC music plays). */
  static int g_msuState, g_msuVol, g_msuFlag, g_msuSilence;
  static int SbMsuOn(void) { return msu1_enabled() && msu1_read(0x2002) == 0x53; }
@@ -3232,7 +3363,7 @@ index 73073ae..df614a5 100644
  static void SbMsuSelect(CpuState *cpu, uint32_t pc)
  {
      (void)cpu; (void)pc;
-@@ -89,11 +97,14 @@ static void SbMsuNmi(CpuState *cpu, uint32_t pc)
+@@ -89,11 +98,14 @@ static void SbMsuNmi(CpuState *cpu, uint32_t pc)
      g_msuState = 0;
      if (msu1_read(0x2000) & 0x08) return;               /* track missing: SPC music keeps playing */
      if (g_msuSilence) { WriteReg(0x2140, 0); g_msuSilence = 0; }
@@ -3248,7 +3379,7 @@ index 73073ae..df614a5 100644
      g_msuState = 0x10; g_msuVol = 0xFF;
      interp_bridge_pre_opcode_redirect(0x00ACBB);   /* skip the original SPC fade command */
  }
-@@ -102,18 +113,21 @@ static void SbMsuBossBug(CpuState *cpu, uint32_t pc)
+@@ -102,18 +114,21 @@ static void SbMsuBossBug(CpuState *cpu, uint32_t pc)
      (void)pc;
      if (!SbMsuOn() || g_msuFlag != 1) return;
      g_msuFlag = 0; cpu->A &= 0xFF00;
@@ -3272,7 +3403,7 @@ index 73073ae..df614a5 100644
      if (g_msuState == 0) msu1_write(0x2007, 3);
      interp_bridge_pre_opcode_redirect(0x04F5CC);
  }
-@@ -122,7 +136,7 @@ void SbMsu_OnStateLoaded(void)
+@@ -122,7 +137,7 @@ void SbMsu_OnStateLoaded(void)
      /* a loaded state restores the SPC song but not the host-side MSU-1 stream: restart it for the restored song */
      if (!SbMsuOn()) return;
      msu1_write(0x2007, 0);
@@ -3281,7 +3412,7 @@ index 73073ae..df614a5 100644
      if (PB(0x2A) != 0 && PB(0x2A) != 0xED) SbMsuSelect(NULL, 0);
  }
  static bool SbMsuResolve(void *ctx, const char *base, uint16_t track, char *path, size_t cap)
-@@ -165,7 +179,7 @@ static uint32_t SoulBlazerExtraInputs(uint32_t human)
+@@ -165,7 +180,7 @@ static uint32_t SoulBlazerExtraInputs(uint32_t human)
      }
      return 0;
  }
@@ -3290,7 +3421,7 @@ index 73073ae..df614a5 100644
  static int SoulBlazerWantTurbo(void) { return g_textBusy; }
  /* Left/right margin split for a camera position: keep the hero centred, never show past the map edge. */
  static void SbMargins(int cam, int mapw, int span, int *pl, int *pr)
-@@ -180,22 +194,9 @@ static void SbMargins(int cam, int mapw, int span, int *pl, int *pr)
+@@ -180,22 +195,9 @@ static void SbMargins(int cam, int mapw, int span, int *pl, int *pr)
      if (r > 255) r = 255;
      *pl = l; *pr = r;
  }
@@ -3316,7 +3447,7 @@ index 73073ae..df614a5 100644
  /* Object draw loop (00:85C4): an object is skipped unless it overlaps the 256 px screen. Widen the
   * horizontal test to the live widescreen window. Fields: +0 x, +8 left extent, +C right extent. */
  static void SbCullHook(CpuState *cpu, uint32_t pc)
-@@ -205,7 +206,23 @@ static void SbCullHook(CpuState *cpu, uint32_t pc)
+@@ -205,7 +207,23 @@ static void SbCullHook(CpuState *cpu, uint32_t pc)
      int x = (int16_t)PW(ox), cam = (int16_t)PW(0x33a);
      int xl = x - (int16_t)PW(ox + 8) - cam, xr = x + (int16_t)PW(ox + 0xC) - cam;
      int l = g_wsL > 0 ? g_wsL : 0, r = g_wsR > 0 ? g_wsR : 0;
@@ -3341,7 +3472,7 @@ index 73073ae..df614a5 100644
  }
  /* Margin refill. The game streams only the screen edge into its 512 px tile ring, so after a map entry, a
   * screen transition or a loaded state a block of the widescreen margin can still hold other tiles. When
-@@ -220,15 +237,34 @@ static int SbScrollNear(int reg, int cam)
+@@ -220,15 +238,34 @@ static int SbScrollNear(int reg, int cam)
  }
  
  /* ---- native ring regeneration (test) ---- */
@@ -3382,7 +3513,7 @@ index 73073ae..df614a5 100644
      return 1;
  }
  static int SbVramIdx(int layer, int tx, int ty)
-@@ -236,37 +272,191 @@ static int SbVramIdx(int layer, int tx, int ty)
+@@ -236,37 +273,191 @@ static int SbVramIdx(int layer, int tx, int ty)
      int sc = g_ppu->bgXsc[layer], base = (sc & 0xFC) << 8;
      return (base + (ty & 31) * 32 + (tx & 31) + (((tx >> 5) & 1) ? 0x400 : 0) + (((ty >> 5) & 1) ? ((sc & 1) ? 0x800 : 0x400) : 0)) & 0x7FFF;
  }
@@ -3581,7 +3712,7 @@ index 73073ae..df614a5 100644
          msu1_set_track_resolver(SbMsuResolve, NULL);
          interp_bridge_add_pre_opcode_hook(0x008349, SbMsuNmi);
          interp_bridge_add_pre_opcode_hook(0x02B8F4, SbMsuSelect); interp_bridge_add_pre_opcode_hook(0x00AD33, SbMsuSelect);
-@@ -274,30 +464,16 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -274,30 +465,16 @@ static void SoulBlazerBeginFrame(unsigned n)
          interp_bridge_add_pre_opcode_hook(0x04F583, SbMsuPauseStart); interp_bridge_add_pre_opcode_hook(0x04F5C7, SbMsuPauseEnd); }
      if (!g_ppu) return;
      PpuSetWidescreenViewAnchor(g_ppu, true);
@@ -3621,7 +3752,7 @@ index 73073ae..df614a5 100644
          /* Scrolling world view: sprites + BG2 on the main screen (menus use BG2+BG3 only), a map wider
           * than one screen, and the displayed BG2 scroll agrees with the game's camera. Anything else
           * (menus, fixed rooms, cutscenes, title) stays the authentic centred 4:3 picture. */
-@@ -306,22 +482,39 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -306,22 +483,39 @@ static void SoulBlazerBeginFrame(unsigned n)
          if (gp && span > 0 && !SbMenu_BlackEdges()) {
              SbMargins(camx, mapw, span, &l, &r);
          }
@@ -3667,7 +3798,7 @@ index 73073ae..df614a5 100644
              PpuSetWidescreenHudBottomBand(g_ppu, 0, 0);
              PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
              PpuSetWidescreenCenterBand(g_ppu, 0, 0, 0, 0);
-@@ -338,9 +531,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
+@@ -338,9 +532,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
      if (a <= 0.0) a = (double)dw / (double)dh;
      int fw = ((int)(a * 224.0 + 0.5) / 2) * 2;
      if (fw < 256) fw = 256;
@@ -3681,7 +3812,7 @@ index 73073ae..df614a5 100644
      if (fw > kPpuMaxFrameWidth) fw = kPpuMaxFrameWidth;
      *w = fw;
  }
-@@ -446,6 +640,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -446,6 +641,7 @@ static const SnesDesktopHostGame kGameHost = {
      .want_turbo          = SoulBlazerWantTurbo,
      .begin_sim_frame     = SoulBlazerBeginFrame,
      .widescreen_supported = 1, .native_widescreen = 1,
@@ -3689,62 +3820,1929 @@ index 73073ae..df614a5 100644
      .prepare_frame = SoulBlazerPrepareFrame,
      .shader_supported = 1,
      .window_base_width = SoulBlazerWindowBaseWidth,
-diff --git a/src/sb_menu.c b/src/sb_menu.c
-index 8dd5c02..3e13b1a 100644
---- a/src/sb_menu.c
-+++ b/src/sb_menu.c
-@@ -56,6 +56,8 @@ static int g_aspect_loaded;
- static int g_edges = 0;        /* 0 extend, 2 black (1 = retired mirror mode) */
- static int g_actors = 1;       /* draw actors in the widescreen margins */
- static int g_deadzone = 0;    /* stick deadzone in percent; 0 = leave the config.ini value */
-+static int g_dzbase = 0;      /* the launcher's value when g_deadzone was chosen here */
-+static int g_dzlauncher = 0, g_dzset = -1;   /* the launcher's value now; the raw value last put into g_config */
- static int g_swapab = 1;      /* menus/dialogue: A confirms, B cancels (sword stays on B in play) */
- static int g_textspeed = 0;   /* dialogue typing: 0 normal (1 char / 3 frames), 1 fast (1 / 2), 2 fastest (1 / frame), 3 instant (fast-forwards while text types) */
- static int g_fades = 1;       /* room transitions: 0 normal, 1 fast, 2 faster */
-@@ -119,6 +121,7 @@ static void AspectLoad(void) {
-     else if (!strcmp(k, "skipintro")) g_skipintro = v != 0;
-     else if (!strcmp(k, "fades")) g_fades = v < 0 ? 0 : v > 3 ? 3 : v;
-     else if (!strcmp(k, "deadzone")) g_deadzone = v < 0 ? 0 : v > 60 ? 60 : v;
-+    else if (!strcmp(k, "dzbase")) g_dzbase = v < 0 ? 0 : v;
-     else if (!strcmp(k, "swapab")) g_swapab = v ? 1 : 0;
-     else if (!strcmp(k, "textspeed")) g_textspeed = v < 0 ? 0 : v > 3 ? 3 : v;
-     else if (!strcmp(k, "fps")) g_fps = v != 0;
-@@ -146,9 +149,9 @@ static void AspectSave(void) {
-   if (!path[0]) return;
-   FILE *f = fopen(path, "w");
-   if (!f) return;
--  fprintf(f, "aspect=%d\nedges=%d\nactors=%d\nslide=%d\nhud=%d\nskipintro=%d\nfps=%d\ntextspeed=%d\nswapab=%d\ndeadzone=%d\nfades=%d\n"
-+  fprintf(f, "aspect=%d\nedges=%d\nactors=%d\nslide=%d\nhud=%d\nskipintro=%d\nfps=%d\ntextspeed=%d\nswapab=%d\ndeadzone=%d\ndzbase=%d\nfades=%d\n"
-           "crtscan=%d\ncrtblur=%d\ncrtglow=%d\ncrtmask=%d\ncrtbright=%d\n",
--          g_aspect, g_edges, g_actors, g_slide, g_hud, g_skipintro, g_fps, g_textspeed, g_swapab, g_deadzone, g_fades,
-+          g_aspect, g_edges, g_actors, g_slide, g_hud, g_skipintro, g_fps, g_textspeed, g_swapab, g_deadzone, g_dzbase, g_fades,
-           g_crt_scan, g_crt_blur, g_crt_glow, g_crt_mask, g_crt_bright);
-   fclose(f);
+@@ -454,10 +650,10 @@ static const SnesDesktopHostGame kGameHost = {
+     .default_config_ini = kDefaultIni,
+     .configure_launcher = SoulBlazerConfigureLauncher,
+     .menu_hotkey = SDLK_INSERT,
+-    .menu_open = SbMenu_Open,
+-    .menu_is_open = SbMenu_IsOpen,
+-    .menu_event = SbMenu_Event,
+-    .menu_panel = SbMenu_Panel,
++    .menu_open = Qm_Open,
++    .menu_is_open = Qm_IsOpen,
++    .menu_event = Qm_Event,
++    .menu_panel = Qm_Panel,
+     /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
+      * title without one. The path is exe-relative. */
+     .sram_path           = "saves/save.srm",
+@@ -469,5 +665,6 @@ static const SnesDesktopHostGame kGameHost = {
+ int main(int argc, char **argv)
+ {
+     msu1_set_default_auto(true);   /* MSU-1 music: inert unless sb_msu1-<N>.pcm files are present */
++    SbMenu_Install();
+     return snesrecomp_desktop_main(&kGameHost, argc, argv);
  }
-@@ -189,7 +192,15 @@ static const char *const kEdgeName[3] = { "EXTEND", "EXTEND", "BLACK" };
-  * the native edge; Black clamps the backgrounds to the original 256 columns. */
- void SbMenu_ApplyEdges(void) {
-   if (!g_aspect_loaded) AspectLoad();
--  if (g_deadzone > 0) g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100;
-+  /* Two places set the stick: the launcher and this menu. The later choice counts. Before, a value once
-+   * chosen here hid every later change in the launcher. */
-+  if (g_config.gamepad_deadzone != g_dzset) {
+diff --git a/src/quintet_menu.c b/src/quintet_menu.c
+new file mode 100755
+index 0000000..cdbad8c
+--- /dev/null
++++ b/src/quintet_menu.c
+@@ -0,0 +1,847 @@
++/*
++ * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
++ *
++ * Opened with Select + L3 on a controller, Esc or Insert on the keyboard. The panel is drawn on a 256x224
++ * canvas with the shared 8x8 font and doubled to 512x448, so every pixel is a crisp 2x2 block.
++ */
++#include "quintet_menu.h"
++
++#include <ctype.h>
++#include <stdlib.h>
++#include <string.h>
++#ifdef _MSC_VER
++#define strcasecmp _stricmp
++#define strncasecmp _strnicmp
++#else
++#include <strings.h>
++#endif
++
++#include "desktop/config.h"
++#include "host_api.h"
++#include "host_main.h"
++#include "keybinds.h"
++#include "snes_overlay_draw.h"
++#include "snes_osd.h"
++
++#define LW 256
++#define LH 224
++
++/* Palette (Sweetie-16 inspired). */
++#define C_BG     0xFF1A1C2Cu
++#define C_BG2    0xFF333C57u
++#define C_STRIPE 0xFF1E2133u
++#define C_LIGHT  0xFFF4F4F4u
++#define C_MID    0xFF566C86u
++#define C_DIM    0xFF94B0C2u
++#define C_GOLD   0xFFFFCD75u
++#define C_BLUE   0xFF41A6F6u
++#define C_GREEN  0xFFA7F070u
++#define C_RED    0xFFEF7D57u
++#define C_SHADOW 0xFF0B0C16u
++
++static const QmGame *G;
++
++static int Clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
++static const char *Tr(const char *s) {
++  const char *t = G && G->translate && s ? G->translate(s) : NULL;
++  return t ? t : s;
++}
++/* Letters, not bytes: translations use UTF-8. */
++static int Len(const char *s) {
++  int n = 0;
++  for (; *s; s++) if (((unsigned char)*s & 0xC0) != 0x80) n++;
++  return n;
++}
++
++/* ── Settings kept by the menu ───────────────────────────────────────────── */
++
++static int g_loaded;
++static int g_shape = kQmShape_Auto;
++static int g_fps;
++static int g_deadzone;                       /* chosen here, percent; 0 = the launcher's value counts */
++static int g_dzbase;                         /* the launcher's value when it was chosen */
++static int g_dzlauncher, g_dzset = -1;       /* the launcher's value now; the raw value last put into g_config */
++
++/* CRT filter (GLSL preset assets/shaders/crt.glslp): percentages pushed to the shader as parameters. */
++static const char kCrtPath[] = "assets/shaders/crt.glslp";
++static int g_crt[5] = { 70, 10, 10, 25, 110 };
++static const int kCrtDefault[5] = { 70, 10, 10, 25, 110 };
++static const char *const kCrtKey[5] = { "crtscan", "crtblur", "crtglow", "crtmask", "crtbright" };
++
++static int CrtWanted(void) { const char *p = snesrecomp_get_shader(); return p && p[0]; }
++static void CrtApply(void) {
++  snesrecomp_set_shader_param("SCAN", g_crt[0] / 100.0f);
++  snesrecomp_set_shader_param("BEAM_H", 0.20f + 0.70f * g_crt[1] / 100.0f);
++  snesrecomp_set_shader_param("BLOOM", 0.30f * g_crt[2] / 100.0f);
++  snesrecomp_set_shader_param("MASK", g_crt[3] / 100.0f);
++  snesrecomp_set_shader_param("GAIN", g_crt[4] / 100.0f);
++}
++/* Only the OpenGL presenter runs filters. With another one the filter is stored together with the wish for
++ * OpenGL, and both count from the next start on. */
++static void CrtToggle(void) {
++  const int on = !CrtWanted();
++  snesrecomp_set_shader(on ? kCrtPath : "");
++  if (on && !snesrecomp_shader_supported()) snesrecomp_want_opengl();
++}
++
++static void IniPath(char *out, size_t n) {
++  const char *c = snesrecomp_desktop_config_path();
++  out[0] = 0;
++  if (!c || !G) return;
++  snprintf(out, n, "%s", c);
++  char *p = strrchr(out, '/'), *q = strrchr(out, '\\');
++  if (q > p) p = q;
++  if (p) p[1] = 0; else out[0] = 0;
++  strncat(out, G->ini, n - strlen(out) - 1);
++}
++
++void Qm_Save(void) {
++  char path[600];
++  IniPath(path, sizeof path);
++  FILE *f = path[0] ? fopen(path, "w") : NULL;
++  if (!f) return;
++  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\n", g_shape, g_fps, g_deadzone, g_dzbase);
++  for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
++  if (G->ini_write) G->ini_write(f);
++  fclose(f);
++}
++
++static int WideGet(void) { return G->wide_get ? G->wide_get() : g_config.widescreen != 0; }
++static void WideSet(int on) {
++  if (G->wide_set) G->wide_set(on);
++  else snesrecomp_desktop_set_widescreen(on);
++}
++
++static void Load(void) {
++  char path[600];
++  if (g_loaded || !G) return;
++  IniPath(path, sizeof path);
++  if (!path[0]) return;
++  g_loaded = 1;
++  FILE *f = fopen(path, "r");
++  char line[128];
++  while (f && fgets(line, sizeof line, f)) {
++    char k[32]; int v;
++    if (sscanf(line, "%31[a-z0-9]=%d", k, &v) != 2) continue;
++    if (!strcmp(k, "aspect")) { if (v >= 0 && v < G->shapes) g_shape = v; }
++    else if (!strcmp(k, "fps")) g_fps = v != 0;
++    else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
++    else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
++    else if (G->ini_key && G->ini_key(k, v)) { }
++    else for (int i = 0; i < 5; i++) if (!strcmp(k, kCrtKey[i])) g_crt[i] = Clampi(v, i == 4 ? 70 : 0, i == 4 ? 150 : 100);
++  }
++  if (f) fclose(f);
++  if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
++  if (g_fps) snes_osd_set_fps_visible(1);
++  /* Early Soul Blazer builds shipped crt-fast and crt-accurate; they are one preset now. */
++  const char *sh = snesrecomp_get_shader();
++  if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
++  CrtApply();
++}
++
++void Qm_Install(const QmGame *game) { G = game; }
++
++void Qm_Frame(void) {
++  static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
++  if (open_at == -2) { const char *e = getenv("QM_OPEN"); open_at = e ? atoi(e) : -1; }
++  if (open_at >= 0 && open_at-- == 0) snesrecomp_open_game_menu();
++  Load();
++  /* Two places set the stick: the launcher and this menu. The later choice counts. */
++  if (g_loaded && g_config.gamepad_deadzone != g_dzset) {
 +    g_dzlauncher = (g_config.gamepad_deadzone * 100 + 16383) / 32767;
-+    if (g_deadzone > 0 && !g_dzbase && g_deadzone != 10 && g_deadzone != 25) { g_dzbase = g_dzlauncher; AspectSave(); }   /* a file of an older build */
-+    if (g_deadzone > 0 && g_dzbase != g_dzlauncher) { g_deadzone = g_dzbase = 0; AspectSave(); }
++    if (g_deadzone > 0 && !g_dzbase && g_deadzone != 10 && g_deadzone != 25) { g_dzbase = g_dzlauncher; Qm_Save(); }   /* a file of an older build */
++    if (g_deadzone > 0 && g_dzbase != g_dzlauncher) { g_deadzone = g_dzbase = 0; Qm_Save(); }
 +    if (g_deadzone > 0) g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100;
 +    g_dzset = g_config.gamepad_deadzone;
 +  }
++}
++
++int Qm_Shape(void) {
++  Load();
++  if (!G || !WideGet()) return kQmShape_4x3;
++  return g_shape == kQmShape_4x3 ? kQmShape_Auto : g_shape;   /* the launcher made it wide again */
++}
++double Qm_ShapeAspect(void) {
++  static const double a[kQmShape_Count] = { 0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 21.0 / 9.0 };
++  return a[Qm_Shape()];
++}
++static const char *const kShapeName[kQmShape_Count] = { "AUTO (FIT)", "4:3 ORIGINAL", "16:9", "16:10", "21:9" };
++
++static void SetShape(int shape) {
++  g_shape = shape;
++  Qm_Save();
++  WideSet(shape != kQmShape_4x3);
++  snesrecomp_set_window_scale(snesrecomp_get_window_scale());   /* the window takes the new shape */
++}
++
++/* ── Controller bindings: config.ini [GamepadMap] Controls ───────────────── */
++
++enum { NB = 12 };
++/* Row order == the order of the Controls line. */
++static const char *const kRowName[NB] = { "UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START", "A", "B", "X", "Y", "L", "R" };
++static const char *const kDefTok[NB] = { "DpadUp", "DpadDown", "DpadLeft", "DpadRight", "Back", "Start", "B", "A", "Y", "X", "Lb", "Rb" };
++/* keybinds.ini order is a b x y l r start select up down left right. */
++static const int kKbIdx[NB] = { 8, 9, 10, 11, 7, 6, 0, 1, 2, 3, 4, 5 };
++static char g_tok[NB][16];
++
++static const struct { const char *tok, *label; int btn; } kPad[] = {
++  { "DpadUp", "D-PAD UP", kGamepadBtn_DpadUp }, { "DpadDown", "D-PAD DOWN", kGamepadBtn_DpadDown },
++  { "DpadLeft", "D-PAD LEFT", kGamepadBtn_DpadLeft }, { "DpadRight", "D-PAD RIGHT", kGamepadBtn_DpadRight },
++  { "Back", "SELECT/BACK", kGamepadBtn_Back }, { "Start", "START/OPTIONS", kGamepadBtn_Start },
++  { "L3", "L3", kGamepadBtn_L3 }, { "R3", "R3", kGamepadBtn_R3 },
++  { "Lb", "L1/LB", kGamepadBtn_L1 }, { "L1", "L1/LB", kGamepadBtn_L1 },
++  { "Rb", "R1/RB", kGamepadBtn_R1 }, { "R1", "R1/RB", kGamepadBtn_R1 },
++  { "L2", "L2/LT", -1 }, { "R2", "R2/RT", -1 }, { "Guide", "GUIDE", -1 },
++  { "A", "A/CROSS", kGamepadBtn_A }, { "B", "B/CIRCLE", kGamepadBtn_B },
++  { "X", "X/SQUARE", kGamepadBtn_X }, { "Y", "Y/TRIANGLE", kGamepadBtn_Y },
++};
++enum { NPAD = sizeof kPad / sizeof kPad[0] };
++
++static const char *PadLabel(const char *tok) {
++  for (int i = 0; i < NPAD; i++) if (!strcasecmp(tok, kPad[i].tok)) return kPad[i].label;
++  return tok;
++}
++static const char *TokForButton(int b) {
++  for (int i = 0; i < NPAD; i++) if (b >= 0 && kPad[i].btn == b) return kPad[i].tok;
++  return NULL;
++}
++
++static char *ReadAll(const char *path) {
++  FILE *f = path ? fopen(path, "rb") : NULL;
++  if (!f) return NULL;
++  fseek(f, 0, SEEK_END);
++  long sz = ftell(f);
++  fseek(f, 0, SEEK_SET);
++  char *b = sz >= 0 ? (char *)malloc((size_t)sz + 1) : NULL;
++  if (b) b[fread(b, 1, (size_t)sz, f)] = 0;
++  fclose(f);
++  return b;
++}
++
++/* The "Controls =" line inside a section: start and end offset (without the line break), and the end of
++ * the section's header line; -1 for what is not there. */
++static void FindControls(const char *s, const char *section, long *ls, long *le, long *hdr_end) {
++  *ls = *le = *hdr_end = -1;
++  int in = 0;
++  const size_t sn = strlen(section);
++  for (const char *p = s; *p;) {
++    const char *eol = strchr(p, '\n');
++    size_t len = eol ? (size_t)(eol - p) : strlen(p);
++    if (len && p[len - 1] == '\r') len--;
++    const char *t = p;
++    while (t < p + len && (*t == ' ' || *t == '\t')) t++;
++    if (*t == '[') {
++      in = !strncasecmp(t, section, sn);
++      if (in) *hdr_end = (long)(p + len - s);
++    } else if (in && !strncasecmp(t, "Controls", 8)) {
++      const char *u = t + 8;
++      while (u < p + len && (*u == ' ' || *u == '\t')) u++;
++      if (u < p + len && *u == '=') { *ls = (long)(p - s); *le = (long)(p + len - s); return; }
++    }
++    if (!eol) break;
++    p = eol + 1;
++  }
++}
++
++static void PadLoad(void) {
++  for (int i = 0; i < NB; i++) snprintf(g_tok[i], sizeof g_tok[i], "%s", kDefTok[i]);
++  char *s = ReadAll(snesrecomp_desktop_config_path());
++  if (!s) return;
++  long ls, le, he;
++  FindControls(s, "[GamepadMap]", &ls, &le, &he);
++  if (ls >= 0) {
++    char *v = strchr(s + ls, '=') + 1, *end = s + le;
++    for (int i = 0; i < NB && v < end; i++) {
++      while (v < end && (*v == ' ' || *v == '\t')) v++;
++      char *c = v;
++      while (c < end && *c != ',') c++;
++      char *e = c;
++      while (e > v && (e[-1] == ' ' || e[-1] == '\t')) e--;
++      size_t l = (size_t)(e - v);
++      if (l > 0 && l < sizeof g_tok[0]) { memcpy(g_tok[i], v, l); g_tok[i][l] = 0; }
++      v = c < end ? c + 1 : end;
++    }
++  }
++  free(s);
++}
++
++/* Writes the line into one section; `add`: also when the section has none yet. */
++static void PadWrite(const char *path, const char *section, const char *line, int add) {
++  char *s = ReadAll(path);
++  if (!s) return;
++  long ls, le, he;
++  FindControls(s, section, &ls, &le, &he);
++  if (ls < 0 && !add) { free(s); return; }
++  FILE *f = fopen(path, "wb");
++  if (!f) { free(s); return; }
++  if (ls >= 0) { fwrite(s, 1, (size_t)ls, f); fputs(line, f); fputs(s + le, f); }
++  else if (he >= 0) { fwrite(s, 1, (size_t)he, f); fprintf(f, "\n%s", line); fputs(s + he, f); }
++  else fprintf(f, "%s\n%s\n%s\n", s, section, line);
++  fclose(f);
++  free(s);
++}
++
++static void PadSave(void) {
++  const char *path = snesrecomp_desktop_config_path();
++  char line[400] = "Controls = ", sect[96], guid[40];
++  for (int i = 0; i < NB; i++) {
++    strncat(line, g_tok[i], sizeof line - strlen(line) - 1);
++    if (i + 1 < NB) strncat(line, ", ", sizeof line - strlen(line) - 1);
++  }
++  PadWrite(path, "[GamepadMap]", line, 1);
++  /* The launcher puts a controller's saved profile back at the next start, so the profile changes too. */
++  if (snesrecomp_pad_guid(guid, sizeof guid)) {
++    snprintf(sect, sizeof sect, "[Controller.%s]", guid);
++    PadWrite(path, sect, line, 0);
++  }
++  ConfigReloadGamepadMap(path);
++}
++
++/* ── Menu state ──────────────────────────────────────────────────────────── */
++
++enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_N };
++
++static struct {
++  int open, scr, sel[SCR_N], top;   /* top: first visible row of GAME OPTIONS */
++  int capture;                      /* row being rebound, or -1 */
++  uint32_t capture_t;
++  int armed;                        /* a row that asks for a second press */
++  int restart_note;
++  int hdx, hdy;                     /* held direction (d-pad / stick) */
++  uint32_t hs, hl;
++  int sx, sy;                       /* stick state */
++} M;
++
++enum { MAIN_PICTURE, MAIN_WIDE, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
++enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_BACK, PIC_N };
++enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_BACK, CTL_N };
++
++static const QmItem *ItemAt(int row) {   /* the game's row, or NULL */
++  if (M.scr == SCR_WIDE && row >= 1 && row <= G->n_wide_items) return &G->wide_items[row - 1];
++  if (M.scr == SCR_GAME && row >= 0 && row < G->n_items) return &G->items[row];
++  return NULL;
++}
++static int RowCount(void) {
++  switch (M.scr) {
++  case SCR_MAIN: return MAIN_N;
++  case SCR_PICTURE: return PIC_N;
++  case SCR_CRT: return 8;
++  case SCR_WIDE: return G->n_wide_items + 2;
++  case SCR_CONTROLS: return CTL_N;
++  case SCR_GAME: return G->n_items + 1;
++  default: return NB + 2;   /* buttons, reset, back */
++  }
++}
++static int Selectable(int row) {
++  const QmItem *it = ItemAt(row);
++  return !it || (it->kind != kQm_Header && it->kind != kQm_Info);
++}
++static void Enter(int scr) {
++  M.scr = scr;
++  M.armed = 0;
++  while (!Selectable(M.sel[scr])) M.sel[scr]++;
++}
++
++void Qm_Open(void) {
++  if (!G) return;
++  Load();
++  memset(&M, 0, sizeof M);
++  M.open = 1;
++  M.capture = -1;
++  PadLoad();
++}
++int Qm_IsOpen(void) { return M.open; }
++static void Close(void) { M.open = 0; M.armed = 0; M.capture = -1; }
++
++static void Back(void) {
++  M.armed = 0;
++  if (M.capture >= 0) { M.capture = -1; return; }
++  if (M.scr == SCR_MAIN) Close();
++  else if (M.scr == SCR_KEYS || M.scr == SCR_PADS) M.scr = SCR_CONTROLS;
++  else if (M.scr == SCR_CRT) M.scr = SCR_PICTURE;
++  else M.scr = SCR_MAIN;
++}
++
++static void ItemStep(const QmItem *it, int d) {
++  if (it->kind == kQm_Toggle) it->set(it->ud, !it->get(it->ud));
++  else if (it->kind == kQm_Choice && it->count > 0) it->set(it->ud, (it->get(it->ud) + d + it->count) % it->count);
++  else return;
++  if (it->restart) M.restart_note = 1;
++  Qm_Save();
++}
++
++static void Adjust(int d) {
++  const int r = M.sel[M.scr];
++  const QmItem *it = ItemAt(r);
++  M.armed = 0;
++  if (it) { ItemStep(it, d); return; }
++  switch (M.scr) {
++  case SCR_MAIN:
++    if (r == MAIN_VOLUME) snesrecomp_set_volume(Clampi(g_config.volume + d * 5, 0, 100));
++    break;
++  case SCR_CONTROLS:
++    if (r == CTL_DEAD) {
++      g_deadzone = Clampi((g_config.gamepad_deadzone * 100 + 16383) / 32767 + d * 5, 5, 60);
++      g_dzbase = g_dzlauncher;
++      g_dzset = g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100;
++      Qm_Save();
++    }
++    break;
++  case SCR_PICTURE:
++    switch (r) {
++    case PIC_DISPLAY: snesrecomp_set_fullscreen(!snesrecomp_get_fullscreen()); break;
++    case PIC_SIZE: snesrecomp_set_window_scale(Clampi(snesrecomp_get_window_scale() + d, 1, 6)); break;
++    case PIC_SMOOTH: snesrecomp_set_linear_filtering(!snesrecomp_get_linear_filtering()); break;
++    case PIC_VSYNC: { const int n = snesrecomp_vsync_modes(); snesrecomp_set_vsync((snesrecomp_get_vsync() + d + n) % n); break; }
++    case PIC_BLEND: snesrecomp_set_frame_blend(!snesrecomp_get_frame_blend()); break;
++    case PIC_SPRITES: snesrecomp_set_no_sprite_limits(!snesrecomp_get_no_sprite_limits()); break;
++    case PIC_FPS: g_fps = !snes_osd_fps_visible(); snes_osd_set_fps_visible(g_fps); Qm_Save(); break;
++    case PIC_CRT: CrtToggle(); break;
++    default: break;
++    }
++    break;
++  case SCR_CRT:
++    if (r == 0) CrtToggle();
++    else if (r <= 5) {
++      g_crt[r - 1] = Clampi(g_crt[r - 1] + (d < 0 ? -5 : 5), r == 5 ? 70 : 0, r == 5 ? 150 : 100);
++      CrtApply(); Qm_Save();
++    }
++    break;
++  case SCR_WIDE:
++    if (r == 0) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
++    break;
++  default: break;
++  }
++}
++
++static int Confirmed(void) { if (M.armed) return 1; M.armed = 1; return 0; }
++
++static void Activate(void) {
++  const int r = M.sel[M.scr];
++  const QmItem *it = ItemAt(r);
++  if (it) {
++    if (it->kind != kQm_Action) Adjust(1);
++    else if (!it->confirm || Confirmed()) { M.armed = 0; it->action(it->ud); }
++    return;
++  }
++  if (r == RowCount() - 1 && M.scr != SCR_MAIN) { Back(); return; }
++  switch (M.scr) {
++  case SCR_MAIN:
++    switch (r) {
++    case MAIN_PICTURE: Enter(SCR_PICTURE); break;
++    case MAIN_WIDE: Enter(SCR_WIDE); break;
++    case MAIN_CONTROLS: Enter(SCR_CONTROLS); break;
++    case MAIN_GAME: Enter(SCR_GAME); break;
++    case MAIN_STATES: Close(); snesrecomp_open_savestates(); break;
++    case MAIN_RESET: if (Confirmed()) { Close(); snesrecomp_reset_game(); } break;
++    case MAIN_RESUME: Close(); break;
++    case MAIN_QUIT: if (Confirmed()) { Close(); snesrecomp_request_exit(); } break;
++    default: break;
++    }
++    break;
++  case SCR_PICTURE: if (r == PIC_CRT) Enter(SCR_CRT); else Adjust(1); break;
++  case SCR_CRT:
++    if (r == 6) { memcpy(g_crt, kCrtDefault, sizeof g_crt); CrtApply(); Qm_Save(); }
++    else if (r == 0) CrtToggle();
++    break;
++  case SCR_WIDE: Adjust(1); break;
++  case SCR_CONTROLS:
++    if (r == CTL_KEYS) Enter(SCR_KEYS);
++    else if (r == CTL_PAD) { Enter(SCR_PADS); PadLoad(); }
++    else Adjust(1);
++    break;
++  case SCR_KEYS:
++  case SCR_PADS:
++    if (r < NB) { M.capture = r; M.capture_t = SDL_GetTicks(); }
++    else if (M.scr == SCR_KEYS) { keybinds_reset_player(1); keybinds_save(); }
++    else {
++      for (int i = 0; i < NB; i++) snprintf(g_tok[i], sizeof g_tok[i], "%s", kDefTok[i]);
++      PadSave();
++    }
++    break;
++  default: break;
++  }
++}
++
++static void Move(int dx, int dy) {
++  if (M.capture >= 0) return;
++  if (dy) {
++    const int n = RowCount();
++    do M.sel[M.scr] = (M.sel[M.scr] + dy + n) % n; while (!Selectable(M.sel[M.scr]));
++    M.armed = 0;
++  }
++  if (dx) Adjust(dx);
++}
++
++static void BindKey(SDL_Scancode sc) {
++  const int idx = kKbIdx[M.capture];
++  const SDL_Scancode old = keybinds_get_button(1, idx);
++  for (int r = 0; r < NB; r++)           /* swap on conflict */
++    if (r != M.capture && keybinds_get_button(1, kKbIdx[r]) == sc) keybinds_set_button(1, kKbIdx[r], old);
++  keybinds_set_button(1, idx, sc);
++  keybinds_save();
++  M.capture = -1;
++}
++static void BindPad(int btn) {
++  const char *tok = TokForButton(btn);
++  char old[16];
++  if (!tok) return;
++  snprintf(old, sizeof old, "%s", g_tok[M.capture]);
++  for (int r = 0; r < NB; r++)
++    if (r != M.capture && !strcasecmp(PadLabel(g_tok[r]), PadLabel(tok))) snprintf(g_tok[r], sizeof g_tok[r], "%s", old);
++  snprintf(g_tok[M.capture], sizeof g_tok[0], "%s", tok);
++  PadSave();
++  M.capture = -1;
++}
++
++static void SetHeld(int dx, int dy) { M.hdx = dx; M.hdy = dy; M.hs = M.hl = SDL_GetTicks(); }
++
++void Qm_Event(const SDL_Event *ev, int pad_button) {
++  if (!M.open) return;
++  switch (ev->type) {
++  case SDL_KEYDOWN: {
++    const int key = SNESRECOMP_SDL_EVENT_KEY(*ev), repeat = SNESRECOMP_SDL_EVENT_REPEAT(*ev);
++#if SNESRECOMP_SDL3
++    const SDL_Scancode sc = ev->key.scancode;
++#else
++    const SDL_Scancode sc = ev->key.keysym.scancode;
++#endif
++    if (M.capture >= 0 && M.scr == SCR_KEYS) {
++      if (key == SDLK_ESCAPE) M.capture = -1;
++      else if (key != SDLK_INSERT && !repeat) BindKey(sc);
++      return;
++    }
++    if (repeat && (key == SDLK_INSERT || key == SDLK_ESCAPE)) return;
++    if (key == SDLK_INSERT) { Close(); return; }
++    if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE) { Back(); return; }
++    if (key == SDLK_UP) Move(0, -1);
++    else if (key == SDLK_DOWN) Move(0, 1);
++    else if (key == SDLK_LEFT) Move(-1, 0);
++    else if (key == SDLK_RIGHT) Move(1, 0);
++    else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) && !repeat && M.capture < 0) Activate();
++    break;
++  }
++  case SDL_CONTROLLERBUTTONDOWN:
++    if (M.capture >= 0) {
++      if (M.scr == SCR_PADS && SDL_GetTicks() - M.capture_t > 150) BindPad(pad_button);
++      return;
++    }
++    switch (pad_button) {
++    case kGamepadBtn_DpadUp:    Move(0, -1); SetHeld(0, -1); break;
++    case kGamepadBtn_DpadDown:  Move(0, 1);  SetHeld(0, 1);  break;
++    case kGamepadBtn_DpadLeft:  Move(-1, 0); SetHeld(-1, 0); break;
++    case kGamepadBtn_DpadRight: Move(1, 0);  SetHeld(1, 0);  break;
++    case kGamepadBtn_A: Activate(); break;          /* the lower button */
++    case kGamepadBtn_B: Back(); break;              /* the right button */
++    case kGamepadBtn_Start:
++    case kGamepadBtn_Guide: Close(); break;
++    default: break;
++    }
++    break;
++  case SDL_CONTROLLERBUTTONUP: {
++    const int b = SNESRECOMP_SDL_EVENT_BUTTON(*ev);
++    if (b == SDL_CONTROLLER_BUTTON_DPAD_UP || b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
++        b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
++      M.hdx = M.hdy = 0;
++    break;
++  }
++  case SDL_CONTROLLERAXISMOTION: {
++    const int ax = SNESRECOMP_SDL_EVENT_AXIS(*ev), v = SNESRECOMP_SDL_EVENT_AXIS_VALUE(*ev);
++    const int d = v > 16000 ? 1 : v < -16000 ? -1 : 0;
++    if (ax == SDL_CONTROLLER_AXIS_LEFTX && d != M.sx) {
++      M.sx = d;
++      if (d) { Move(d, 0); SetHeld(d, 0); } else M.hdx = 0;
++    } else if (ax == SDL_CONTROLLER_AXIS_LEFTY && d != M.sy) {
++      M.sy = d;
++      if (d) { Move(0, d); SetHeld(0, d); } else M.hdy = 0;
++    }
++    break;
++  }
++  default: break;
++  }
++}
++
++/* ── Drawing ─────────────────────────────────────────────────────────────── */
++
++static uint32_t L[LW * LH];
++static uint32_t P[512 * 448];
++
++static void Fill(int x, int y, int w, int h, uint32_t c) { snes_ovl_fill_rect(L, LW, LH, x, y, w, h, c); }
++static void Box(int x, int y, int w, int h, uint32_t c) { snes_ovl_stroke_rect(L, LW, LH, x, y, w, h, c); }
++static void Text(int x, int y, const char *s, uint32_t c) {
++  snes_ovl_draw_text(L, LW, LH, x + 1, y + 1, s, C_SHADOW, 1);
++  snes_ovl_draw_text(L, LW, LH, x, y, s, c, 1);
++}
++static void TextC(int y, const char *s, uint32_t c) { s = Tr(s); Text((LW - Len(s) * 8) / 2, y, s, c); }
++static void TextR(int y, const char *s, uint32_t c) { Text(240 - Len(s) * 8, y, s, c); }
++
++static void Frame(void) {
++  Fill(4, 8, 248, 208, C_BG);
++  for (int y = 10; y < 214; y += 2) Fill(6, y, 244, 1, C_STRIPE);
++  Box(4, 8, 248, 208, C_LIGHT);
++  Box(6, 10, 244, 204, C_MID);
++  static const int cx[4] = { 4, 251, 4, 251 }, cy[4] = { 8, 8, 215, 215 };
++  for (int i = 0; i < 4; i++) L[cy[i] * LW + cx[i]] = 0;
++  Fill(7, 24, 242, 1, C_MID);
++}
++static void RowAt(int i, int y, const char *label, uint32_t c) {
++  const int sel = M.sel[M.scr] == i;
++  if (sel) {
++    Fill(8, y - 2, 240, 12, C_BG2);
++    for (int j = 0; j < 7; j++)
++      for (int k = 0; k <= (j < 4 ? j : 6 - j); k++) L[(y + 1 + j) * LW + 12 + k] = C_GOLD;
++  }
++  Text(24, y, Tr(label), sel ? C_GOLD : c);
++}
++static void Choice(int y, const char *v, int sel, uint32_t c) {
++  char b[64];
++  snprintf(b, sizeof b, sel ? "< %s >" : "%s", Tr(v));
++  TextR(y, b, sel && c == C_MID ? C_LIGHT : c);
++}
++static void Toggle(int y, int on, int sel) { Choice(y, on ? "ON" : "OFF", sel, on ? C_GREEN : C_MID); }
++static void Slider(int y, int pct, int sel) {
++  const int x = 128, steps = 20;
++  char b[8];
++  Box(x, y, steps * 3 + 3, 8, C_MID);
++  for (int i = 0; i < steps; i++) Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_GOLD : C_BLUE) : C_BG2);
++  snprintf(b, sizeof b, "%d%%", pct);
++  TextR(y, b, C_LIGHT);
++}
++static void Footer(const char *help) {
++  Fill(7, 174, 242, 1, C_MID);
++  if (M.armed) TextC(178, "PRESS AGAIN TO CONFIRM", C_RED);
++  else if (M.restart_note && (!help || !help[0])) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
++  else if (help) TextC(178, help, C_GOLD);
++  TextC(189, "UP/DOWN MOVE  LEFT/RIGHT SET", C_DIM);
++  TextC(199, "A/CROSS OK  B/CIRCLE BACK", C_DIM);
++}
++static void More(int y) { TextR(y, ">>", C_BLUE); }
++
++static const char *CrtText(uint32_t *c) {
++  const int on = CrtWanted();
++  *c = on ? C_GREEN : C_MID;
++  return on && !snesrecomp_shader_supported() ? "AFTER RESTART" : on ? "ON" : "OFF";
++}
++
++static void DrawItem(const QmItem *it, int row, int y) {
++  const int sel = M.sel[M.scr] == row;
++  char b[48];
++  switch (it->kind) {
++  case kQm_Header: Text(12, y, Tr(it->label), C_BLUE); break;
++  case kQm_Info:
++    Text(24, y, Tr(it->label), C_DIM);
++    it->value_text(it->ud, 0, b, sizeof b);
++    TextR(y, b, C_DIM);
++    break;
++  case kQm_Toggle: RowAt(row, y, it->label, C_LIGHT); Toggle(y, it->get(it->ud), sel); break;
++  case kQm_Choice:
++    RowAt(row, y, it->label, C_LIGHT);
++    Choice(y, it->choices[Clampi(it->get(it->ud), 0, it->count - 1)], sel, it->get(it->ud) ? C_GREEN : C_MID);
++    break;
++  case kQm_Action: RowAt(row, y, it->label, sel && M.armed ? C_RED : C_LIGHT); break;
++  }
++}
++
++static void DrawMain(void) {
++  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
++  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "MUSIC AND SOUND EFFECTS",
++    "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
++  const int s = M.sel[SCR_MAIN];
++  TextC(14, "SETTINGS", C_GOLD);
++  for (int i = 0; i < MAIN_N; i++) {
++    const int y = 33 + 15 * i;
++    RowAt(i, y, name[i], C_LIGHT);
++    if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
++    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_CONTROLS || i == MAIN_GAME) More(y);
++  }
++  Footer(help[s]);
++}
++
++static void DrawPicture(void) {
++  static const char *const kVsync[3] = { "OFF", "ON", "ADAPTIVE" };
++  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "CRT FILTER", "BACK" };
++  static const char *const help[PIC_N] = { "WINDOW OR FULL SCREEN", "ONLY COUNTS IN A WINDOW", "SOFT PIXELS INSTEAD OF SHARP",
++    "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND", "OK OPENS ITS OPTIONS", "" };
++  const int s = M.sel[SCR_PICTURE], full = snesrecomp_get_fullscreen();
++  int ww = 0, wh = 0;
++  char b[48];
++  uint32_t c;
++  TextC(14, "PICTURE", C_GOLD);
++  for (int i = 0; i < PIC_N; i++) {
++    const int y = 33 + 15 * i;
++    RowAt(i, y, name[i], C_LIGHT);
++    switch (i) {
++    case PIC_DISPLAY: Choice(y, full ? "FULL SCREEN" : "WINDOW", s == i, C_BLUE); break;
++    case PIC_SIZE:
++      snesrecomp_window_size(&ww, &wh);
++      snprintf(b, sizeof b, "%dx%d", ww, wh);
++      Choice(y, b, s == i, full ? C_MID : C_BLUE); break;
++    case PIC_SMOOTH: Toggle(y, snesrecomp_get_linear_filtering(), s == i); break;
++    case PIC_VSYNC: Choice(y, kVsync[Clampi(snesrecomp_get_vsync(), 0, 2)], s == i, C_BLUE); break;
++    case PIC_BLEND: Toggle(y, snesrecomp_get_frame_blend(), s == i); break;
++    case PIC_SPRITES: Choice(y, snesrecomp_get_no_sprite_limits() ? "REMOVED" : "ORIGINAL", s == i, C_BLUE); break;
++    case PIC_FPS: Toggle(y, snes_osd_fps_visible(), s == i); break;
++    case PIC_CRT: { const char *t = CrtText(&c); Choice(y, t, s == i, c); break; }
++    default: break;
++    }
++  }
++  Footer(help[s]);
++}
++
++static void DrawCrt(void) {
++  static const char *const name[8] = { "CRT FILTER", "SCANLINES", "BLUR", "GLOW", "PHOSPHOR MASK", "BRIGHTNESS", "STANDARD LOOK", "BACK" };
++  static const char *const help[8] = { "LOOKS LIKE AN OLD TELEVISION", "DARK GAPS BETWEEN LINES", "SOFTER FROM SIDE TO SIDE",
++    "SHINE AROUND BRIGHT PLACES", "FINE COLOUR STRIPES", "HOW BRIGHT IT ALL IS", "BACK TO THE FIRST VALUES", "" };
++  const int s = M.sel[SCR_CRT], on = CrtWanted();
++  char b[24];
++  uint32_t c;
++  TextC(14, "CRT FILTER", C_GOLD);
++  for (int i = 0; i < 8; i++) {
++    const int y = 34 + 16 * i;
++    RowAt(i, y, name[i], C_LIGHT);
++    if (i == 0) { const char *t = CrtText(&c); Choice(y, t, s == 0, c); }
++    else if (i <= 5) {
++      snprintf(b, sizeof b, "%d%%", g_crt[i - 1]);
++      Choice(y, b, s == i, on ? C_BLUE : C_MID);
++    }
++  }
++  Footer(help[s]);
++}
++
++static void DrawWide(void) {
++  const int n = RowCount(), s = M.sel[SCR_WIDE], sh = Qm_Shape();
++  const QmItem *it = ItemAt(s);
++  TextC(14, "WIDESCREEN", C_GOLD);
++  for (int i = 0; i < n; i++) {
++    const int y = 36 + 17 * i;
++    if (i == 0) { RowAt(0, y, "SHAPE", C_LIGHT); Choice(y, kShapeName[sh], s == 0, C_GREEN); }
++    else if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT);
++    else DrawItem(ItemAt(i), i, y);
++  }
++  Footer(s == 0 ? (sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
++}
++
++static void DrawGame(void) {
++  enum { VISIBLE = 10 };
++  const int n = RowCount(), s = M.sel[SCR_GAME];
++  const QmItem *it = ItemAt(s);
++  TextC(14, "GAME OPTIONS", C_GOLD);
++  if (s < M.top + 1) M.top = s - 1;            /* the row above stays in sight: it may be a heading */
++  if (s >= M.top + VISIBLE) M.top = s - VISIBLE + 1;
++  M.top = Clampi(M.top, 0, n > VISIBLE ? n - VISIBLE : 0);
++  for (int i = M.top; i < n && i < M.top + VISIBLE; i++) {
++    const int y = 32 + 14 * (i - M.top);
++    if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT); else DrawItem(ItemAt(i), i, y);
++  }
++  for (int k = 0; k < 4; k++) {                /* more rows above, more below */
++    if (M.top > 0) Fill(128 - k, 26 + k, 2 * k + 1, 1, C_GOLD);
++    if (M.top + VISIBLE < n) Fill(128 - k, 173 - k, 2 * k + 1, 1, C_GOLD);
++  }
++  Footer(it && it->restart && M.restart_note ? NULL : it ? it->help : "");
++  if (it && it->restart && M.restart_note) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
++}
++
++static void DrawControls(void) {
++  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "" };
++  const int s = M.sel[SCR_CONTROLS];
++  char b[16];
++  TextC(14, "CONTROLS", C_GOLD);
++  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34);
++  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50);
++  RowAt(CTL_DEAD, 66, "STICK DEAD ZONE", C_LIGHT);
++  snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
++  Choice(66, b, s == CTL_DEAD, C_BLUE);
++  RowAt(CTL_BACK, 82, "BACK", C_LIGHT);
++  Text(24, 108, Tr("SHORTCUTS"), C_BLUE);
++  static const char *const cut[3][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" } };
++  for (int i = 0; i < 3; i++) { Text(24, 122 + 14 * i, Tr(cut[i][0]), C_DIM); TextR(122 + 14 * i, cut[i][1], C_DIM); }
++  Footer(help[s]);
++}
++
++static void DrawBinds(int keys) {
++  int y = 30;
++  char v[64];
++  TextC(14, keys ? "KEYBOARD" : "CONTROLLER", C_GOLD);
++  for (int i = 0; i < NB; i++, y += 12) {
++    RowAt(i, y, kRowName[i], C_LIGHT);
++    snprintf(v, sizeof v, "%.60s", keys ? SDL_GetScancodeName(keybinds_get_button(1, kKbIdx[i])) : PadLabel(g_tok[i]));
++    if (!v[0]) snprintf(v, sizeof v, "%s", Tr("NONE"));
++    for (char *p = v; *p; p++) *p = (char)toupper((unsigned char)*p);
++    v[16] = 0;
++    TextR(y, v, M.capture == i ? C_RED : C_BLUE);
++  }
++  RowAt(NB, y, "STANDARD BUTTONS", C_LIGHT);
++  RowAt(NB + 1, y + 12, "BACK", C_LIGHT);
++  TextC(201, "A/CROSS CHANGE  B/CIRCLE BACK", C_DIM);
++  if (M.capture >= 0) {
++    Fill(16, 78, 224, 60, C_BG);
++    Box(16, 78, 224, 60, C_GOLD);
++    Box(18, 80, 220, 56, C_MID);
++    TextC(88, keys ? "PRESS A KEY FOR" : "PRESS A BUTTON FOR", C_LIGHT);
++    TextC(102, kRowName[M.capture], C_GOLD);
++    TextC(118, keys ? "ESC CANCELS" : "WAIT TO CANCEL", C_DIM);
++  }
++}
++
++/* For tests: QM_SCRIPT="DDA.sB" presses one button every few pictures (U D L R, A ok, B back, . wait) and
++ * s writes the panel to $SNESRECOMP_DUMP_DIR/menu_<n>.ppm; the menu closes when the script ends. */
++static void ScriptStep(void) {
++  static const char *p = (const char *)1;
++  static unsigned pump, shots;
++  if (p == (const char *)1) p = getenv("QM_SCRIPT");
++  if (!p || ++pump % 4) return;
++  switch (*p) {
++  case 'U': Move(0, -1); break;
++  case 'D': Move(0, 1); break;
++  case 'L': Move(-1, 0); break;
++  case 'R': Move(1, 0); break;
++  case 'A': Activate(); break;
++  case 'B': Back(); break;
++  case 's': {
++    const char *dir = getenv("SNESRECOMP_DUMP_DIR");
++    char path[600];
++    snprintf(path, sizeof path, "%s/menu_%02u.ppm", dir ? dir : ".", shots++);
++    FILE *f = fopen(path, "wb");
++    if (f) {
++      fprintf(f, "P6\n%d %d\n255\n", LW, LH);
++      for (int i = 0; i < LW * LH; i++) { fputc(L[i] >> 16 & 255, f); fputc(L[i] >> 8 & 255, f); fputc(L[i] & 255, f); }
++      fclose(f);
++    }
++    break;
++  }
++  case 0: p = NULL; Close(); return;
++  default: break;
++  }
++  if (p) p++;
++}
++
++const uint32_t *Qm_Panel(int *w, int *h) {
++  const uint32_t now = SDL_GetTicks();
++  if ((M.hdx || M.hdy) && now - M.hs >= SNES_OVL_REPEAT_DELAY && now - M.hl >= SNES_OVL_REPEAT_RATE) {
++    M.hl = now;
++    Move(M.hdx, M.hdy);
++  }
++  if (M.capture >= 0 && M.scr == SCR_PADS && now - M.capture_t > 5000) M.capture = -1;
++
++  memset(L, 0, sizeof L);
++  Frame();
++  switch (M.scr) {
++  case SCR_MAIN: DrawMain(); break;
++  case SCR_PICTURE: DrawPicture(); break;
++  case SCR_CRT: DrawCrt(); break;
++  case SCR_WIDE: DrawWide(); break;
++  case SCR_CONTROLS: DrawControls(); break;
++  case SCR_GAME: DrawGame(); break;
++  case SCR_KEYS: DrawBinds(1); break;
++  case SCR_PADS: DrawBinds(0); break;
++  }
++  for (int y = 0; y < LH; y++) {               /* twice the size */
++    uint32_t *d = &P[y * 2 * 512];
++    for (int x = 0; x < LW; x++) d[x * 2] = d[x * 2 + 1] = L[y * LW + x];
++    memcpy(d + 512, d, 512 * sizeof(uint32_t));
++  }
++  *w = 512;
++  *h = 448;
++  ScriptStep();
++  return P;
++}
+diff --git a/src/quintet_menu.h b/src/quintet_menu.h
+new file mode 100755
+index 0000000..5e8e37f
+--- /dev/null
++++ b/src/quintet_menu.h
+@@ -0,0 +1,61 @@
++/*
++ * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
++ *
++ * This file and quintet_menu.c are the same in all three ports; what differs is the QmGame each game
++ * hands over. The desktop host shows the menu over the frozen game (SnesDesktopHostGame.menu_*).
++ *
++ * Grown out of Soul Blazer's sb_menu.c by NineKain. PolyForm Noncommercial 1.0.0.
++ */
++#pragma once
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++#include "desktop/sdl_compat.h"
++
++/* Picture shapes. A game offers the first `shapes` of them. */
++enum { kQmShape_Auto, kQmShape_4x3, kQmShape_16x9, kQmShape_16x10, kQmShape_21x9, kQmShape_Count };
++
++typedef enum { kQm_Header, kQm_Info, kQm_Toggle, kQm_Choice, kQm_Action } QmKind;
++
++/* A row of a page the game fills: WIDESCREEN (after the picture shape) and GAME OPTIONS. */
++typedef struct QmItem {
++  QmKind kind;
++  const char *label, *help;
++  int (*get)(void *ud);
++  void (*set)(void *ud, int value);
++  const char *const *choices;
++  int count;
++  void (*value_text)(void *ud, int value, char *out, size_t cap);   /* Info */
++  void (*action)(void *ud);
++  void *ud;
++  int confirm;                       /* Action: press twice */
++  int restart;                       /* the change counts from the next start on */
++} QmItem;
++
++typedef struct QmGame {
++  const char *ini;                   /* the menu's own settings, a file beside config.ini */
++  int shapes;
++  /* Is the picture wide / make it wide. NULL: the host's own Widescreen setting. */
++  int (*wide_get)(void);
++  void (*wide_set)(int on);
++  int shape_rules;                   /* the shape stored here decides at every start, not the launcher */
++  const QmItem *wide_items; int n_wide_items;
++  const QmItem *items; int n_items;  /* GAME OPTIONS */
++  /* The game's own lines in the ini: ini_key returns 1 for a key it knows. */
++  int (*ini_key)(const char *key, int value);
++  void (*ini_write)(FILE *f);
++  const char *(*translate)(const char *english);   /* NULL result: keep the English text */
++} QmGame;
++
++void Qm_Install(const QmGame *game);
++void Qm_Frame(void);                 /* once per simulated frame */
++void Qm_Save(void);                  /* after the game changed one of its own settings */
++
++int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
++double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
++
++/* SnesDesktopHostGame.menu_* */
++void Qm_Open(void);
++int  Qm_IsOpen(void);
++void Qm_Event(const SDL_Event *ev, int pad_button);
++const uint32_t *Qm_Panel(int *w, int *h);
+diff --git a/src/sb_menu.c b/src/sb_menu.c
+index 8dd5c02..c747bbd 100644
+--- a/src/sb_menu.c
++++ b/src/sb_menu.c
+@@ -1,886 +1,73 @@
+-/*
+- * Soul Blazer -- settings menu (Insert).
+- *
+- * A small pixel-art panel the desktop host presents over the frozen game
+- * (SnesDesktopHostGame.menu_*). Opened with Insert or the pad's Guide/PS button.
+- *
+- *   Display (windowed / fullscreen), window size, aspect ratio, master volume,
+- *   and remapping for the keyboard (keybinds.ini) and the controller
+- *   ([GamepadMap] Controls in config.ini).
+- *
+- * The panel is drawn on a 256x224 logical canvas with the shared 8x8 overlay
+- * font and doubled to 512x448, so every logical pixel is a crisp 2x2 block.
+- */
++/* Soul Blazer's part of the settings menu: what only this game has. The menu itself is quintet_menu.c. */
+ #include "sb_menu.h"
++#include "quintet_menu.h"
+ 
+-#include <ctype.h>
+-#include <stdio.h>
+-#include <stdlib.h>
+ #include <string.h>
+-#ifdef _MSC_VER
+-#define strcasecmp _stricmp
+-#define strncasecmp _strnicmp
+-#else
+-#include <strings.h>
+-#endif
+ 
+-#include "desktop/config.h"
+-#include "host_api.h"
+-#include "host_main.h"
+-#include "keybinds.h"
+ #include "common_rtl.h"      /* g_ppu */
+ #include "snes/ppu.h"
+-#include "snes_overlay_draw.h"
+-#include "snes_osd.h"
+ 
+-#define LW 256
+-#define LH 224
+-
+-/* Palette (Sweetie-16 inspired). */
+-#define C_BG     0xFF1A1C2Cu
+-#define C_BG2    0xFF333C57u
+-#define C_STRIPE 0xFF1E2133u
+-#define C_LIGHT  0xFFF4F4F4u
+-#define C_MID    0xFF566C86u
+-#define C_DIM    0xFF94B0C2u
+-#define C_GOLD   0xFFFFCD75u
+-#define C_BLUE   0xFF41A6F6u
+-#define C_GREEN  0xFFA7F070u
+-#define C_RED    0xFFEF7D57u
+-#define C_SHADOW 0xFF0B0C16u
+-
+-/* ── Settings kept by this file ──────────────────────────────────────────── */
+-
+-static int g_aspect = kSbAspect_Auto;
+-static int g_aspect_loaded;
+ static int g_edges = 0;        /* 0 extend, 2 black (1 = retired mirror mode) */
+ static int g_actors = 1;       /* draw actors in the widescreen margins */
+-static int g_deadzone = 0;    /* stick deadzone in percent; 0 = leave the config.ini value */
+-static int g_swapab = 1;      /* menus/dialogue: A confirms, B cancels (sword stays on B in play) */
+-static int g_textspeed = 0;   /* dialogue typing: 0 normal (1 char / 3 frames), 1 fast (1 / 2), 2 fastest (1 / frame), 3 instant (fast-forwards while text types) */
+-static int g_fades = 1;       /* room transitions: 0 normal, 1 fast, 2 faster */
+-static int g_skipintro = 1;    /* Start skips the opening cutscene */
+ static int g_hud = 1;          /* pin the HUD to the frame corner */
+-static int g_slide = 1;        /* slide the view at room edges (else fixed centre) */
+-static int g_fps = 0;          /* FPS counter */
+-
+-/* CRT filter (GLSL preset assets/shaders/crt.glslp). The look is a handful of
+- * percentages the submenu edits; they are pushed to the shader as parameters. */
+-static const char kCrtPath[] = "assets/shaders/crt.glslp";
+-static int g_crt_scan = 70;    /* scanline strength, % */
+-static int g_crt_blur = 10;    /* horizontal beam softness, % */
+-static int g_crt_glow = 10;    /* glow around bright areas, % */
+-static int g_crt_mask = 25;    /* phosphor mask, % */
+-static int g_crt_bright = 110; /* brightness, % */
+-
+-static int CrtOn(void) {
+-  const char *p = snesrecomp_get_shader();
+-  return p && p[0];
+-}
+-static void CrtApply(void) {
+-  snesrecomp_set_shader_param("SCAN", g_crt_scan / 100.0f);
+-  snesrecomp_set_shader_param("BEAM_H", 0.20f + 0.70f * g_crt_blur / 100.0f);
+-  snesrecomp_set_shader_param("BLOOM", 0.30f * g_crt_glow / 100.0f);
+-  snesrecomp_set_shader_param("MASK", g_crt_mask / 100.0f);
+-  snesrecomp_set_shader_param("GAIN", g_crt_bright / 100.0f);
+-}
+-static void CrtDefaults(void) {
+-  g_crt_scan = 70; g_crt_blur = 10; g_crt_glow = 10; g_crt_mask = 25; g_crt_bright = 110;
+-}
+-
+-static void IniPath(char *out, size_t n) {
+-  const char *c = snesrecomp_desktop_config_path();
+-  out[0] = 0;
+-  if (!c) return;
+-  snprintf(out, n, "%s", c);
+-  char *p = strrchr(out, '/');
+-  char *q = strrchr(out, '\\');
+-  if (q > p) p = q;
+-  if (p) p[1] = 0; else out[0] = 0;
+-  strncat(out, "sb_menu.ini", n - strlen(out) - 1);
+-}
+-
+-static void AspectLoad(void) {
+-  char path[600];
+-  IniPath(path, sizeof path);
+-  if (!path[0]) return;               /* config path not known yet */
+-  g_aspect_loaded = 1;
+-  FILE *f = fopen(path, "r");
+-  if (!f) return;
+-  char line[128];
+-  while (fgets(line, sizeof line, f)) {
+-    char k[32]; int v;
+-    if (sscanf(line, "%31[a-z]=%d", k, &v) != 2) continue;
+-    if (!strcmp(k, "aspect") && v >= 0 && v < kSbAspect_Count) g_aspect = v;
+-    else if (!strcmp(k, "edges") && v >= 0 && v < 3) g_edges = (v == 1) ? 0 : v;   /* MIRROR was removed: it mirrored the HUD text too */
+-    else if (!strcmp(k, "actors")) g_actors = v != 0;
+-    else if (!strcmp(k, "slide")) g_slide = v != 0;
+-    else if (!strcmp(k, "hud")) g_hud = v != 0;
+-    else if (!strcmp(k, "skipintro")) g_skipintro = v != 0;
+-    else if (!strcmp(k, "fades")) g_fades = v < 0 ? 0 : v > 3 ? 3 : v;
+-    else if (!strcmp(k, "deadzone")) g_deadzone = v < 0 ? 0 : v > 60 ? 60 : v;
+-    else if (!strcmp(k, "swapab")) g_swapab = v ? 1 : 0;
+-    else if (!strcmp(k, "textspeed")) g_textspeed = v < 0 ? 0 : v > 3 ? 3 : v;
+-    else if (!strcmp(k, "fps")) g_fps = v != 0;
+-    else if (!strcmp(k, "crtscan")) g_crt_scan = v < 0 ? 0 : v > 100 ? 100 : v;
+-    else if (!strcmp(k, "crtblur")) g_crt_blur = v < 0 ? 0 : v > 100 ? 100 : v;
+-    else if (!strcmp(k, "crtglow")) g_crt_glow = v < 0 ? 0 : v > 100 ? 100 : v;
+-    else if (!strcmp(k, "crtmask")) g_crt_mask = v < 0 ? 0 : v > 100 ? 100 : v;
+-    else if (!strcmp(k, "crtbright")) g_crt_bright = v < 70 ? 70 : v > 150 ? 150 : v;
+-  }
+-  fclose(f);
+-  /* A saved "4:3 ORIGINAL" choice must survive a restart: the host's own
+-   * widescreen flag comes from config.ini and would otherwise override it. */
+-  snesrecomp_desktop_set_widescreen(g_aspect != kSbAspect_4x3);
+-  snes_osd_set_fps_visible(g_fps);
+-  /* Early builds shipped separate crt-fast / crt-accurate presets; they are
+-   * now one tweakable preset. */
+-  const char *sh = snesrecomp_get_shader();
+-  if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
+-  CrtApply();
+-}
+-
+-static void AspectSave(void) {
+-  char path[600];
+-  IniPath(path, sizeof path);
+-  if (!path[0]) return;
+-  FILE *f = fopen(path, "w");
+-  if (!f) return;
+-  fprintf(f, "aspect=%d\nedges=%d\nactors=%d\nslide=%d\nhud=%d\nskipintro=%d\nfps=%d\ntextspeed=%d\nswapab=%d\ndeadzone=%d\nfades=%d\n"
+-          "crtscan=%d\ncrtblur=%d\ncrtglow=%d\ncrtmask=%d\ncrtbright=%d\n",
+-          g_aspect, g_edges, g_actors, g_slide, g_hud, g_skipintro, g_fps, g_textspeed, g_swapab, g_deadzone, g_fades,
+-          g_crt_scan, g_crt_blur, g_crt_glow, g_crt_mask, g_crt_bright);
+-  fclose(f);
+-}
+-
+-int SbMenu_WideActors(void) { if (!g_aspect_loaded) AspectLoad(); return g_actors; }
+-int SbMenu_HudCorners(void) { if (!g_aspect_loaded) AspectLoad(); return g_hud; }
+-int SbMenu_BlackEdges(void) { if (!g_aspect_loaded) AspectLoad(); return g_edges == 2; }
+-int SbMenu_SwapAB(void) { if (!g_aspect_loaded) AspectLoad(); return g_swapab; }
+-int SbMenu_TextSpeed(void) { if (!g_aspect_loaded) AspectLoad(); return g_textspeed; }
+-int SbMenu_ViewSlide(void)  { return 0; } /* off: the 4:3 picture stays centred, character stays where the game puts him */
++static int g_textspeed = 0;    /* dialogue: 0 normal (1 letter / 3 pictures), 1 fast (1 / 2), 2 fastest (1 / 1), 3 instant */
++static int g_swapab = 1;       /* menus/dialogue: A confirms, B cancels (sword stays on B in play) */
++
++static int  Get(void *ud) { return *(int *)ud; }
++static void Set(void *ud, int v) { *(int *)ud = v; }
++static int  EdgeGet(void *ud) { (void)ud; return g_edges == 2; }
++static void EdgeSet(void *ud, int v) { (void)ud; g_edges = v ? 2 : 0; }
++
++static const char *const kEdges[] = { "ROOM", "BLACK" };
++static const char *const kSpeed[] = { "NORMAL", "FAST", "FASTEST", "INSTANT" };
++static const QmItem kWide[] = {
++  { kQm_Choice, "SIDES SHOW", "MORE OF THE ROOM, OR BLACK", EdgeGet, EdgeSet, kEdges, 2 },
++  { kQm_Toggle, "FIGURES AT THE SIDES", "SHOW PEOPLE AND MONSTERS THERE", Get, Set, .ud = &g_actors },
++  { kQm_Toggle, "STATUS IN CORNERS", "BARS AT THE SCREEN CORNERS", Get, Set, .ud = &g_hud },
++};
++static const QmItem kGame[] = {
++  { kQm_Choice, "TEXT SPEED", "HOW FAST LETTERS APPEAR", Get, Set, kSpeed, 4, .ud = &g_textspeed },
++  { kQm_Toggle, "A CONFIRMS IN TEXT", "OFF: B, AS ON THE CONSOLE", Get, Set, .ud = &g_swapab },
++};
+ 
+-int SbMenu_AspectMode(void) {
+-  if (!g_aspect_loaded) AspectLoad();
+-  if (g_aspect == kSbAspect_4x3 || !g_config.widescreen) return kSbAspect_4x3;
+-  return g_aspect;
++static int IniKey(const char *k, int v) {
++  if (!strcmp(k, "edges")) g_edges = v == 2 ? 2 : 0;
++  else if (!strcmp(k, "actors")) g_actors = v != 0;
++  else if (!strcmp(k, "hud")) g_hud = v != 0;
++  else if (!strcmp(k, "swapab")) g_swapab = v != 0;
++  else if (!strcmp(k, "textspeed")) g_textspeed = v < 0 ? 0 : v > 3 ? 3 : v;
++  else return 0;
++  return 1;
+ }
+-
+-double SbMenu_FixedAspect(void) {
+-  switch (SbMenu_AspectMode()) {
+-  case kSbAspect_4x3:  return 4.0 / 3.0;
+-  case kSbAspect_16x9: return 16.0 / 9.0;
+-  case kSbAspect_16x10: return 16.0 / 10.0;
+-  case kSbAspect_21x9: return 21.0 / 9.0;
+-  default: return 0.0;
+-  }
++static void IniWrite(FILE *f) {
++  fprintf(f, "edges=%d\nactors=%d\nhud=%d\ntextspeed=%d\nswapab=%d\n", g_edges, g_actors, g_hud, g_textspeed, g_swapab);
+ }
+ 
++static const QmGame kMenu = {
++  .ini = "sb_menu.ini", .shapes = kQmShape_Count, .shape_rules = 1,
++  .wide_items = kWide, .n_wide_items = sizeof kWide / sizeof *kWide,
++  .items = kGame, .n_items = sizeof kGame / sizeof *kGame,
++  .ini_key = IniKey, .ini_write = IniWrite,
++};
++void SbMenu_Install(void) { Qm_Install(&kMenu); }
++
++int SbMenu_WideActors(void) { return g_actors; }
++int SbMenu_HudCorners(void) { return g_hud; }
++int SbMenu_BlackEdges(void) { return g_edges == 2; }
++int SbMenu_SwapAB(void) { return g_swapab; }
++int SbMenu_TextSpeed(void) { return g_textspeed; }
++int SbMenu_AspectMode(void) { return Qm_Shape(); }
++double SbMenu_FixedAspect(void) { return Qm_ShapeAspect(); }
+ int SbMenu_WindowBaseWidth(void) {
+-  double a = SbMenu_FixedAspect();
++  const double a = Qm_ShapeAspect();
+   return a > 0.0 ? (int)(224.0 * a + 0.5) : 398;   /* Auto opens as 16:9 */
+ }
+ 
+-static const char *const kEdgeName[3] = { "EXTEND", "EXTEND", "BLACK" };
+-
+-/* Called by the host every simulated frame (begin_sim_frame): how the extra
+- * widescreen columns are filled. Extend shows what the PPU renders there
+- * (real picture, but the original tilemap wraps at 256 px); Mirror reflects
+- * the native edge; Black clamps the backgrounds to the original 256 columns. */
++/* Called by the host every simulated frame (begin_sim_frame): how the extra widescreen columns are filled.
++ * Black clamps the backgrounds to the original 256 columns. */
+ void SbMenu_ApplyEdges(void) {
+-  if (!g_aspect_loaded) AspectLoad();
+-  if (g_deadzone > 0) g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100;
++  Qm_Frame();
    if (!g_ppu) return;
    PpuSetWidescreenLayerClamp(g_ppu, g_edges == 2 ? 0x0F : 0x00);
-   PpuSetWidescreenLayerMirror(g_ppu, g_edges == 1 ? 0x0F : 0x00);
-@@ -421,7 +432,7 @@ static void Adjust(int d) {
-     if (r == 2) {
-       int cur = g_deadzone > 0 ? g_deadzone : (g_config.gamepad_deadzone * 100 + 16383) / 32767;
-       g_deadzone = Clampi(cur + d * 5, 5, 60);
+-  PpuSetWidescreenLayerMirror(g_ppu, g_edges == 1 ? 0x0F : 0x00);
+-}
+-
+-static const char *const kAspectName[kSbAspect_Count] = {
+-  "AUTO (FIT)", "4:3 ORIGINAL", "16:9", "16:10", "21:9"
+-};
+-
+-static void SetAspect(int mode) {
+-  g_aspect = mode;
+-  AspectSave();
+-  snesrecomp_desktop_set_widescreen(mode != kSbAspect_4x3);
+-  /* Re-apply the scale so the window takes the new shape. */
+-  snesrecomp_set_window_scale(snesrecomp_get_window_scale());
+-}
+-
+-/* ── Controller bindings: config.ini [GamepadMap] Controls ───────────────── */
+-
+-enum { NB = 12 };
+-/* Row order == the order of the Controls line. */
+-static const char *const kRowName[NB] = {
+-  "UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START", "A", "B", "X", "Y", "L", "R"
+-};
+-static const char *const kDefTok[NB] = {
+-  "DpadUp", "DpadDown", "DpadLeft", "DpadRight", "Back", "Start",
+-  "B", "A", "Y", "X", "Lb", "Rb"
+-};
+-/* keybinds.ini order is a b x y l r start select up down left right. */
+-static const int kKbIdx[NB] = { 8, 9, 10, 11, 7, 6, 0, 1, 2, 3, 4, 5 };
+-
+-static char g_tok[NB][16];
+-
+-static const struct { const char *tok, *label; } kPadLabel[] = {
+-  { "DpadUp", "D-PAD UP" }, { "DpadDown", "D-PAD DOWN" },
+-  { "DpadLeft", "D-PAD LEFT" }, { "DpadRight", "D-PAD RIGHT" },
+-  { "Back", "CREATE/BACK" }, { "Guide", "PS/GUIDE" },
+-  { "Start", "OPTIONS/START" }, { "L3", "L3" }, { "R3", "R3" },
+-  { "Lb", "L1/LB" }, { "L1", "L1/LB" }, { "Rb", "R1/RB" }, { "R1", "R1/RB" },
+-  { "L2", "L2/LT" }, { "R2", "R2/RT" },
+-  { "A", "CROSS/A" }, { "B", "CIRCLE/B" }, { "X", "SQUARE/X" }, { "Y", "TRIANGLE/Y" },
+-};
+-
+-static const char *PadLabel(const char *tok) {
+-  for (size_t i = 0; i < sizeof kPadLabel / sizeof kPadLabel[0]; i++)
+-    if (!strcasecmp(tok, kPadLabel[i].tok)) return kPadLabel[i].label;
+-  return tok;
+-}
+-
+-static const char *TokForButton(int b) {
+-  switch (b) {
+-  case kGamepadBtn_A: return "A";
+-  case kGamepadBtn_B: return "B";
+-  case kGamepadBtn_X: return "X";
+-  case kGamepadBtn_Y: return "Y";
+-  case kGamepadBtn_Back: return "Back";
+-  case kGamepadBtn_Start: return "Start";
+-  case kGamepadBtn_L1: return "Lb";
+-  case kGamepadBtn_R1: return "Rb";
+-  case kGamepadBtn_L3: return "L3";
+-  case kGamepadBtn_R3: return "R3";
+-  case kGamepadBtn_DpadUp: return "DpadUp";
+-  case kGamepadBtn_DpadDown: return "DpadDown";
+-  case kGamepadBtn_DpadLeft: return "DpadLeft";
+-  case kGamepadBtn_DpadRight: return "DpadRight";
+-  default: return NULL;
+-  }
+-}
+-
+-static char *ReadAll(const char *path, size_t *n) {
+-  FILE *f = fopen(path, "rb");
+-  if (!f) { *n = 0; return NULL; }
+-  fseek(f, 0, SEEK_END);
+-  long sz = ftell(f);
+-  fseek(f, 0, SEEK_SET);
+-  char *b = (char *)malloc((size_t)sz + 1);
+-  if (!b) { fclose(f); *n = 0; return NULL; }
+-  *n = fread(b, 1, (size_t)sz, f);
+-  b[*n] = 0;
+-  fclose(f);
+-  return b;
+-}
+-
+-/* Finds the "Controls =" line inside [GamepadMap]. Returns its start/end
+- * offsets (end excludes the newline) and the offset of the section header
+- * line's end, or -1s. */
+-static void FindControls(const char *s, long *ls, long *le, long *hdr_end) {
+-  *ls = *le = *hdr_end = -1;
+-  int in = 0;
+-  for (const char *p = s; *p;) {
+-    const char *eol = strchr(p, '\n');
+-    size_t len = eol ? (size_t)(eol - p) : strlen(p);
+-    const char *t = p;
+-    while (t < p + len && (*t == ' ' || *t == '\t')) t++;
+-    if (*t == '[') {
+-      in = !strncasecmp(t, "[GamepadMap]", 12);
+-      if (in) *hdr_end = (long)(p + len - s);
+-    } else if (in && !strncasecmp(t, "Controls", 8)) {
+-      const char *u = t + 8;
+-      while (u < p + len && (*u == ' ' || *u == '\t')) u++;
+-      if (u < p + len && *u == '=') { *ls = (long)(p - s); *le = (long)(p + len - s); return; }
+-    }
+-    if (!eol) break;
+-    p = eol + 1;
+-  }
+-}
+-
+-static void PadLoad(void) {
+-  for (int i = 0; i < NB; i++) snprintf(g_tok[i], sizeof g_tok[i], "%s", kDefTok[i]);
+-  const char *path = snesrecomp_desktop_config_path();
+-  size_t n;
+-  char *s = path ? ReadAll(path, &n) : NULL;
+-  if (!s) return;
+-  long ls, le, he;
+-  FindControls(s, &ls, &le, &he);
+-  if (ls >= 0) {
+-    char *v = strchr(s + ls, '=') + 1;
+-    char *end = s + le;
+-    int i = 0;
+-    while (i < NB && v < end) {
+-      while (v < end && (*v == ' ' || *v == '\t')) v++;
+-      char *c = v;
+-      while (c < end && *c != ',') c++;
+-      char *e = c;
+-      while (e > v && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+-      size_t l = (size_t)(e - v);
+-      if (l > 0 && l < sizeof g_tok[0]) { memcpy(g_tok[i], v, l); g_tok[i][l] = 0; }
+-      i++;
+-      v = c < end ? c + 1 : end;
+-    }
+-  }
+-  free(s);
+-}
+-
+-static void PadSave(void) {
+-  const char *path = snesrecomp_desktop_config_path();
+-  if (!path) return;
+-  char line[400] = "Controls = ";
+-  for (int i = 0; i < NB; i++) {
+-    strncat(line, g_tok[i], sizeof line - strlen(line) - 1);
+-    if (i + 1 < NB) strncat(line, ", ", sizeof line - strlen(line) - 1);
+-  }
+-  size_t n;
+-  char *s = ReadAll(path, &n);
+-  if (!s) return;
+-  long ls, le, he;
+-  FindControls(s, &ls, &le, &he);
+-  FILE *f = fopen(path, "wb");
+-  if (!f) { free(s); return; }
+-  if (ls >= 0) {
+-    fwrite(s, 1, (size_t)ls, f);
+-    fputs(line, f);
+-    fputs(s + le, f);
+-  } else if (he >= 0) {
+-    fwrite(s, 1, (size_t)he, f);
+-    fputc('\n', f);
+-    fputs(line, f);
+-    fputs(s + he, f);
+-  } else {
+-    fputs(s, f);
+-    fprintf(f, "\n[GamepadMap]\n%s\n", line);
+-  }
+-  fclose(f);
+-  free(s);
+-  ConfigReloadGamepadMap(path);
+-}
+-
+-/* ── Menu state ──────────────────────────────────────────────────────────── */
+-
+-enum { SCR_MAIN, SCR_VIDEO, SCR_WIDE, SCR_CONTROLS, SCR_KEYS, SCR_PADS, SCR_CRT, SCR_N };
+-
+-static struct {
+-  int open, scr, sel[SCR_N];
+-  int capture;            /* row being rebound, or -1 */
+-  uint32_t capture_t;
+-  int quit_armed;
+-  int hdx, hdy;           /* held direction (d-pad / stick) */
+-  uint32_t hs, hl;
+-  int sx, sy;             /* stick state */
+-} M;
+-
+-static int RowCount(void) {
+-  switch (M.scr) {
+-  case SCR_MAIN: return 8;
+-  case SCR_VIDEO: return 9;
+-  case SCR_WIDE: return 5;
+-  case SCR_CONTROLS: return 4;
+-  case SCR_CRT: return 8;
+-  default: return NB + 2;   /* buttons, reset, back */
+-  }
+-}
+-
+-void SbMenu_Open(void) {
+-  M.open = 1;
+-  M.scr = SCR_MAIN;
+-  memset(M.sel, 0, sizeof M.sel);
+-  M.capture = -1;
+-  M.quit_armed = 0;
+-  M.hdx = M.hdy = M.sx = M.sy = 0;
+-  PadLoad();
+-}
+-int SbMenu_IsOpen(void) { return M.open; }
+-
+-static void Close(void) { M.open = 0; M.quit_armed = 0; M.capture = -1; }
+-
+-static void Back(void) {
+-  M.quit_armed = 0;
+-  if (M.capture >= 0) { M.capture = -1; return; }
+-  if (M.scr == SCR_MAIN) Close();
+-  else if (M.scr == SCR_KEYS || M.scr == SCR_PADS) M.scr = SCR_CONTROLS;
+-  else if (M.scr == SCR_CRT) M.scr = SCR_VIDEO;
+-  else M.scr = SCR_MAIN;
+-}
+-
+-static int Clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+-
+-static const char *const kVsyncName[3] = { "OFF", "ON", "ADAPTIVE" };
+-
+-static void Adjust(int d) {
+-  int r = M.sel[M.scr];
+-  M.quit_armed = 0;
+-  switch (M.scr) {
+-  case SCR_MAIN:
+-    if (r == 2) snesrecomp_set_volume(Clampi(g_config.volume + d * 5, 0, 100));
+-    else if (r == 3) { g_textspeed = Clampi(g_textspeed + d, 0, 3); AspectSave(); }
+-    else if (r == 4) { g_swapab = !g_swapab; AspectSave(); }
+-    break;
+-  case SCR_CONTROLS:
+-    if (r == 2) {
+-      int cur = g_deadzone > 0 ? g_deadzone : (g_config.gamepad_deadzone * 100 + 16383) / 32767;
+-      g_deadzone = Clampi(cur + d * 5, 5, 60);
 -      g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100; AspectSave();
-+      g_dzbase = g_dzlauncher; g_dzset = g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100; AspectSave();
-     }
-     break;
-   case SCR_VIDEO:
+-    }
+-    break;
+-  case SCR_VIDEO:
+-    switch (r) {
+-    case 0: snesrecomp_set_fullscreen(!snesrecomp_get_fullscreen()); break;
+-    case 1: snesrecomp_set_window_scale(Clampi(snesrecomp_get_window_scale() + d, 1, 6)); break;
+-    case 2: snesrecomp_set_linear_filtering(!snesrecomp_get_linear_filtering()); break;
+-    case 3: snesrecomp_set_vsync((snesrecomp_get_vsync() + d + 3) % 3); break;
+-    case 4: snesrecomp_set_frame_blend(!snesrecomp_get_frame_blend()); break;
+-    case 5: snesrecomp_set_no_sprite_limits(!snesrecomp_get_no_sprite_limits()); break;
+-    case 6: g_fps = !g_fps; snes_osd_set_fps_visible(g_fps); AspectSave(); break;
+-    case 7: if (snesrecomp_shader_supported()) snesrecomp_set_shader(CrtOn() ? "" : kCrtPath); break;
+-    default: break;
+-    }
+-    break;
+-  case SCR_CRT: {
+-    int *v[5] = { &g_crt_scan, &g_crt_blur, &g_crt_glow, &g_crt_mask, &g_crt_bright };
+-    if (r == 0) { if (snesrecomp_shader_supported()) snesrecomp_set_shader(CrtOn() ? "" : kCrtPath); }
+-    else if (r >= 1 && r <= 5) {
+-      int *p = v[r - 1];
+-      *p = Clampi(*p + (d < 0 ? -5 : 5), r == 5 ? 70 : 0, r == 5 ? 150 : 100);
+-      CrtApply(); AspectSave();
+-    }
+-    break;
+-  }
+-  case SCR_WIDE:
+-    switch (r) {
+-    case 0: {
+-      int m = SbMenu_AspectMode();
+-      SetAspect((m + d + kSbAspect_Count) % kSbAspect_Count);
+-      break;
+-    }
+-    case 1: g_edges = (g_edges == 2) ? 0 : 2; AspectSave(); break;   /* EXTEND <-> BLACK */
+-    case 2: g_actors = !g_actors; AspectSave(); break;
+-    case 3: g_hud = !g_hud; AspectSave(); break;
+-    default: break;
+-    }
+-    break;
+-  default: break;
+-  }
+-}
+-
+-static void KeysReset(void) {
+-  keybinds_reset_player(1);
+-  keybinds_save();
+-}
+-
+-static void Activate(void) {
+-  int r = M.sel[M.scr];
+-  switch (M.scr) {
+-  case SCR_MAIN:
+-    if (r == 0) M.scr = SCR_VIDEO;
+-    else if (r == 1) M.scr = SCR_WIDE;
+-    else if (r == 2) { /* slider: left/right */ }
+-    else if (r == 3) { g_textspeed = (g_textspeed + 1) % 4; AspectSave(); }
+-    else if (r == 4) { g_swapab = !g_swapab; AspectSave(); }
+-    else if (r == 5) { M.scr = SCR_CONTROLS; }
+-    else if (r == 6) { Close(); }
+-    else if (r == 7) {
+-      if (M.quit_armed) snesrecomp_request_exit();
+-      M.quit_armed = !M.quit_armed;
+-    }
+-    break;
+-  case SCR_VIDEO:
+-    if (r == 8) Back();
+-    else if (r == 7) M.scr = SCR_CRT;
+-    else Adjust(1);
+-    break;
+-  case SCR_CRT:
+-    if (r == 6) { CrtDefaults(); CrtApply(); AspectSave(); }
+-    else if (r == 7) Back();
+-    else if (r == 0) Adjust(1);
+-    break;
+-  case SCR_WIDE:
+-    if (r == 4) Back(); else Adjust(1);
+-    break;
+-  case SCR_CONTROLS:
+-    if (r == 0) M.scr = SCR_KEYS;
+-    else if (r == 1) { M.scr = SCR_PADS; PadLoad(); }
+-    else if (r == 2) Adjust(1);
+-    else Back();
+-    break;
+-  case SCR_KEYS:
+-  case SCR_PADS:
+-    if (r < NB) { M.capture = r; M.capture_t = SDL_GetTicks(); }
+-    else if (r == NB) {
+-      if (M.scr == SCR_KEYS) KeysReset();
+-      else {
+-        for (int i = 0; i < NB; i++) snprintf(g_tok[i], sizeof g_tok[i], "%s", kDefTok[i]);
+-        PadSave();
+-      }
+-    } else Back();
+-    break;
+-  }
+-}
+-
+-static void Move(int dx, int dy) {
+-  if (M.capture >= 0) return;
+-  if (dy) {
+-    int n = RowCount();
+-    M.sel[M.scr] = (M.sel[M.scr] + dy + n) % n;
+-    M.quit_armed = 0;
+-  }
+-  if (dx) Adjust(dx);
+-}
+-
+-static void BindKey(SDL_Scancode sc) {
+-  int row = M.capture;
+-  int idx = kKbIdx[row];
+-  SDL_Scancode old = keybinds_get_button(1, idx);
+-  for (int r = 0; r < NB; r++)           /* swap on conflict */
+-    if (r != row && keybinds_get_button(1, kKbIdx[r]) == sc)
+-      keybinds_set_button(1, kKbIdx[r], old);
+-  keybinds_set_button(1, idx, sc);
+-  keybinds_save();
+-  M.capture = -1;
+-}
+-
+-static void BindPad(int btn) {
+-  const char *tok = TokForButton(btn);
+-  if (!tok) return;
+-  int row = M.capture;
+-  char old[16];
+-  snprintf(old, sizeof old, "%s", g_tok[row]);
+-  for (int r = 0; r < NB; r++)
+-    if (r != row && !strcasecmp(g_tok[r], tok))
+-      snprintf(g_tok[r], sizeof g_tok[r], "%s", old);
+-  snprintf(g_tok[row], sizeof g_tok[row], "%s", tok);
+-  PadSave();
+-  M.capture = -1;
+-}
+-
+-static void SetHeld(int dx, int dy) {
+-  M.hdx = dx; M.hdy = dy;
+-  M.hs = M.hl = SDL_GetTicks();
+-}
+-
+-void SbMenu_Event(const SDL_Event *ev, int pad_button) {
+-  if (!M.open) return;
+-  switch (ev->type) {
+-  case SDL_KEYDOWN: {
+-    int key = SNESRECOMP_SDL_EVENT_KEY(*ev);
+-#if SNESRECOMP_SDL3
+-    SDL_Scancode sc = ev->key.scancode;
+-#else
+-    SDL_Scancode sc = ev->key.keysym.scancode;
+-#endif
+-    if (M.capture >= 0 && M.scr == SCR_KEYS) {
+-      if (key == SDLK_ESCAPE) M.capture = -1;
+-      else if (key != SDLK_INSERT) BindKey(sc);
+-      return;
+-    }
+-    if (key == SDLK_INSERT && !SNESRECOMP_SDL_EVENT_REPEAT(*ev)) { Close(); return; }
+-    if (key == SDLK_ESCAPE) { Back(); return; }
+-    if (M.capture >= 0) return;
+-    if (key == SDLK_UP) Move(0, -1);
+-    else if (key == SDLK_DOWN) Move(0, 1);
+-    else if (key == SDLK_LEFT) Move(-1, 0);
+-    else if (key == SDLK_RIGHT) Move(1, 0);
+-    else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) &&
+-             !SNESRECOMP_SDL_EVENT_REPEAT(*ev)) Activate();
+-    break;
+-  }
+-  case SDL_CONTROLLERBUTTONDOWN:
+-    if (M.capture >= 0 && M.scr == SCR_PADS) {
+-      if (pad_button == kGamepadBtn_Guide) M.capture = -1; else BindPad(pad_button);
+-      return;
+-    }
+-    if (M.capture >= 0) return;
+-    switch (pad_button) {
+-    case kGamepadBtn_DpadUp:    Move(0, -1); SetHeld(0, -1); break;
+-    case kGamepadBtn_DpadDown:  Move(0, 1);  SetHeld(0, 1);  break;
+-    case kGamepadBtn_DpadLeft:  Move(-1, 0); SetHeld(-1, 0); break;
+-    case kGamepadBtn_DpadRight: Move(1, 0);  SetHeld(1, 0);  break;
+-    case kGamepadBtn_A: Activate(); break;          /* Cross */
+-    case kGamepadBtn_B: Back(); break;              /* Circle */
+-    case kGamepadBtn_Start:
+-    case kGamepadBtn_Guide: Close(); break;
+-    default: break;
+-    }
+-    break;
+-  case SDL_CONTROLLERBUTTONUP: {
+-    int b = SNESRECOMP_SDL_EVENT_BUTTON(*ev);
+-    if (b == SDL_CONTROLLER_BUTTON_DPAD_UP || b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
+-        b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
+-      M.hdx = M.hdy = 0;
+-    break;
+-  }
+-  case SDL_CONTROLLERAXISMOTION: {
+-    int ax = SNESRECOMP_SDL_EVENT_AXIS(*ev), v = SNESRECOMP_SDL_EVENT_AXIS_VALUE(*ev);
+-    int d = v > 16000 ? 1 : v < -16000 ? -1 : 0;
+-    if (ax == SDL_CONTROLLER_AXIS_LEFTX && d != M.sx) {
+-      M.sx = d;
+-      if (d) { Move(d, 0); SetHeld(d, 0); } else M.hdx = 0;
+-    } else if (ax == SDL_CONTROLLER_AXIS_LEFTY && d != M.sy) {
+-      M.sy = d;
+-      if (d) { Move(0, d); SetHeld(0, d); } else M.hdy = 0;
+-    }
+-    break;
+-  }
+-  default: break;
+-  }
+-}
+-
+-/* ── Drawing ─────────────────────────────────────────────────────────────── */
+-
+-static uint32_t L[LW * LH];
+-static uint32_t P[512 * 448];
+-
+-static void Fill(int x, int y, int w, int h, uint32_t c) {
+-  snes_ovl_fill_rect(L, LW, LH, x, y, w, h, c);
+-}
+-static void Box(int x, int y, int w, int h, uint32_t c) {
+-  snes_ovl_stroke_rect(L, LW, LH, x, y, w, h, c);
+-}
+-static void Text(int x, int y, const char *s, uint32_t c) {
+-  snes_ovl_draw_text(L, LW, LH, x + 1, y + 1, s, C_SHADOW, 1);
+-  snes_ovl_draw_text(L, LW, LH, x, y, s, c, 1);
+-}
+-static void TextC(int y, const char *s, uint32_t c) {
+-  Text((LW - (int)strlen(s) * 8) / 2, y, s, c);
+-}
+-static void TextR(int xr, int y, const char *s, uint32_t c) {
+-  Text(xr - (int)strlen(s) * 8, y, s, c);
+-}
+-static void Upper(char *s) { for (; *s; s++) *s = (char)toupper((unsigned char)*s); }
+-
+-static void Cursor(int x, int y) {
+-  static const char *const spr[7] = {
+-    "X......", "XX.....", "XXX....", "XXXX...", "XXX....", "XX.....", "X......"
+-  };
+-  for (int j = 0; j < 7; j++)
+-    for (int i = 0; i < 7; i++)
+-      if (spr[j][i] == 'X') {
+-        L[(y + j) * LW + x + i] = C_GOLD;
+-      }
+-}
+-
+-static void Frame(void) {
+-  Fill(4, 8, 248, 208, C_BG);
+-  for (int y = 10; y < 214; y += 2) Fill(6, y, 244, 1, C_STRIPE);   /* scanline texture */
+-  Box(4, 8, 248, 208, C_LIGHT);
+-  Box(6, 10, 244, 204, C_MID);
+-  /* notched corners */
+-  uint32_t k = 0;
+-  L[8 * LW + 4] = k; L[8 * LW + 251] = k; L[215 * LW + 4] = k; L[215 * LW + 251] = k;
+-  Fill(7, 11, 242, 14, C_BG2);
+-  Fill(7, 25, 242, 1, C_MID);
+-}
+-
+-static void Row(int i, int y, const char *label, uint32_t lc) {
+-  int sel = M.sel[M.scr] == i;
+-  if (sel) {
+-    Fill(9, y - 2, 238, 12, C_BG2);
+-    Cursor(12, y + 1);
+-  }
+-  Text(24, y, label, sel ? C_GOLD : lc);
+-}
+-
+-static void Choice(int y, const char *v, int sel, uint32_t c) {
+-  char b[64];
+-  snprintf(b, sizeof b, sel ? "< %s >" : "%s", v);
+-  TextR(240, y, b, c);
+-}
+-
+-static void Slider(int y, int pct, int sel) {
+-  int x = 128, steps = 20;
+-  Box(x, y, steps * 3 + 3, 8, C_MID);
+-  for (int i = 0; i < steps; i++)
+-    Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_GOLD : C_BLUE) : C_BG2);
+-  char b[8];
+-  snprintf(b, sizeof b, "%d%%", pct);
+-  TextR(240, y, b, C_LIGHT);
+-}
+-
+-static void Footer(const char *help) {
+-  Fill(7, 174, 242, 1, C_MID);
+-  TextC(178, help, C_GOLD);
+-  TextC(189, "UP/DOWN MOVE  LEFT/RIGHT SET", C_DIM);
+-  TextC(199, "A/CROSS OK  B/CIRCLE BACK", C_DIM);
+-}
+-
+-static void Toggle(int y, int on, int sel) {
+-  Choice(y, on ? "ON" : "OFF", sel, on ? C_GREEN : C_MID);
+-}
+-
+-static const char *const kTextName[4] = { "NORMAL", "FAST", "FASTEST", "INSTANT" };
+-static void DrawMain(void) {
+-  TextC(14, "SETTINGS", C_GOLD);
+-  int y = 33, st = 13, s = M.sel[SCR_MAIN];
+-  Row(0, y, "VIDEO", C_LIGHT);  TextR(240, y, ">>", C_BLUE); y += st;
+-  Row(1, y, "WIDESCREEN", C_LIGHT); TextR(240, y, ">>", C_BLUE); y += st;
+-  Row(2, y, "VOLUME", C_LIGHT);
+-  Slider(y, g_config.volume, s == 2); y += st;
+-  Row(3, y, "TEXT SPEED", C_LIGHT);
+-  Choice(y, kTextName[g_textspeed], s == 3, g_textspeed ? C_GREEN : C_MID); y += st;
+-  Row(4, y, "A=OK  B=CANCEL", C_LIGHT); Toggle(y, g_swapab, s == 4); y += st;
+-  Row(5, y, "CONTROLS", C_LIGHT); TextR(240, y, ">>", C_BLUE); y += st;
+-  Row(6, y, "RESUME", C_LIGHT); y += st;
+-  Row(7, y, M.quit_armed ? "SURE? PRESS AGAIN" : "QUIT GAME", M.quit_armed ? C_RED : C_LIGHT);
+-  Footer("INSERT OR PS BUTTON CLOSES");
+-}
+-
+-static void DrawVideo(void) {
+-  TextC(14, "VIDEO", C_GOLD);
+-  char b[48];
+-  int y = 34, st = 14, s = M.sel[SCR_VIDEO];
+-  Row(0, y, "DISPLAY", C_LIGHT);
+-  Choice(y, snesrecomp_get_fullscreen() ? "FULLSCREEN" : "WINDOWED", s == 0, C_BLUE); y += st;
+-  int sc = snesrecomp_get_window_scale();
+-  Row(1, y, "WINDOW SIZE", C_LIGHT);
+-  snprintf(b, sizeof b, "%dx%d", SbMenu_WindowBaseWidth() * sc, 224 * sc);
+-  Choice(y, b, s == 1, snesrecomp_get_fullscreen() ? C_MID : C_BLUE); y += st;
+-  Row(2, y, "SMOOTHING", C_LIGHT);
+-  Toggle(y, snesrecomp_get_linear_filtering(), s == 2); y += st;
+-  Row(3, y, "VSYNC", C_LIGHT);
+-  Choice(y, kVsyncName[Clampi(snesrecomp_get_vsync(), 0, 2)], s == 3, C_BLUE); y += st;
+-  Row(4, y, "FRAME BLEND", C_LIGHT);
+-  Toggle(y, snesrecomp_get_frame_blend(), s == 4); y += st;
+-  Row(5, y, "SPRITE LIMIT", C_LIGHT);
+-  Choice(y, snesrecomp_get_no_sprite_limits() ? "REMOVED" : "ORIGINAL", s == 5, C_BLUE); y += st;
+-  Row(6, y, "FPS COUNTER", C_LIGHT);
+-  Toggle(y, g_fps, s == 6); y += st;
+-  Row(7, y, "CRT FILTER", C_LIGHT);
+-  if (!snesrecomp_shader_supported()) Choice(y, "NEEDS OPENGL", s == 7, C_MID);
+-  else { Choice(y, CrtOn() ? "ON" : "OFF", s == 7, CrtOn() ? C_GREEN : C_MID); }
+-  y += st;
+-  Row(8, y, "BACK", C_LIGHT);
+-  static const char *const help[9] = {
+-    "WINDOWED OR FULLSCREEN", "WINDOW SIZE (WINDOWED ONLY)", "BILINEAR SCALING (SOFTER)",
+-    "SYNC TO THE DISPLAY", "BLEND FRAMES (FLICKER)", "REMOVES SPRITE FLICKER", "SHOW FRAMES PER SECOND", "ENTER FOR CRT OPTIONS", ""
+-  };
+-  Footer(help[s]);
+-}
+-
+-static void DrawCrt(void) {
+-  TextC(14, "CRT FILTER", C_GOLD);
+-  char b[24];
+-  int y = 34, st = 15, s = M.sel[SCR_CRT];
+-  int ok = snesrecomp_shader_supported(), on = CrtOn();
+-  Row(0, y, "CRT FILTER", C_LIGHT);
+-  if (!ok) Choice(y, "NEEDS OPENGL", s == 0, C_MID);
+-  else Choice(y, on ? "ON" : "OFF", s == 0, on ? C_GREEN : C_MID);
+-  y += st;
+-  static const char *const lab[5] = { "SCANLINES", "BLUR", "GLOW", "PHOSPHOR MASK", "BRIGHTNESS" };
+-  const int val[5] = { g_crt_scan, g_crt_blur, g_crt_glow, g_crt_mask, g_crt_bright };
+-  for (int i = 0; i < 5; i++) {
+-    Row(i + 1, y, lab[i], C_LIGHT);
+-    snprintf(b, sizeof b, val[i] == 0 ? "OFF" : "%d%%", val[i]);
+-    Choice(y, b, s == i + 1, on ? C_BLUE : C_MID);
+-    y += st;
+-  }
+-  Row(6, y, "RESET TO DEFAULTS", C_LIGHT); y += st;
+-  Row(7, y, "BACK", C_LIGHT);
+-  static const char *const help[8] = {
+-    "TURN THE FILTER ON OR OFF", "DARK GAPS BETWEEN LINES", "HORIZONTAL SOFTNESS",
+-    "HALO AROUND BRIGHT AREAS", "RGB STRIPE PATTERN",
+-    "OVERALL BRIGHTNESS", "BACK TO THE SOFT DEFAULT LOOK", ""
+-  };
+-  Footer(help[s]);
+-}
+-
+-static void DrawWide(void) {
+-  TextC(14, "WIDESCREEN", C_GOLD);
+-  int y = 38, st = 18, s = M.sel[SCR_WIDE];
+-  Row(0, y, "ASPECT RATIO", C_LIGHT);
+-  Choice(y, kAspectName[SbMenu_AspectMode()], s == 0, C_GREEN); y += st;
+-  Row(1, y, "SIDE EDGES", C_LIGHT);
+-  Choice(y, kEdgeName[g_edges], s == 1, C_GREEN); y += st;
+-  Row(2, y, "WIDE ACTORS", C_LIGHT);
+-  Toggle(y, g_actors, s == 2); y += st;
+-  Row(3, y, "HUD AT CORNERS", C_LIGHT);
+-  Toggle(y, g_hud, s == 3); y += st;
+-  Row(4, y, "BACK", C_LIGHT);
+-  static const char *const help[5] = {
+-    "4:3 IS THE ORIGINAL PICTURE", "EXTEND: ROOM  BLACK: PLAIN 4:3",
+-    "SHOW ACTORS IN THE MARGINS",
+-    "HUD AT THE SCREEN CORNERS", ""
+-  };
+-  Footer(help[s]);
+-}
+-
+-static void DrawControls(void) {
+-  TextC(14, "CONTROLS", C_GOLD);
+-  Row(0, 40, "KEYBOARD", C_LIGHT);
+-  TextR(240, 40, ">>", C_BLUE);
+-  Row(1, 58, "CONTROLLER", C_LIGHT);
+-  TextR(240, 58, ">>", C_BLUE);
+-  Row(2, 76, "STICK DEADZONE", C_LIGHT);
+-  { char b[16]; snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
+-    Choice(76, b, M.sel[SCR_CONTROLS] == 2, C_BLUE); }
+-  Row(3, 94, "BACK", C_LIGHT);
+-  Fill(7, 174, 242, 1, C_MID);
+-  TextC(182, "PLAYER 1 BUTTON MAPPING", C_DIM);
+-  TextC(194, "INSERT OR PS BUTTON CLOSES", C_DIM);
+-}
+-
+-static void DrawBinds(int keys) {
+-  TextC(14, keys ? "KEYBOARD" : "CONTROLLER", C_GOLD);
+-  int y = 32;
+-  for (int i = 0; i < NB; i++, y += 12) {
+-    Row(i, y, kRowName[i], C_LIGHT);
+-    char v[40];
+-    if (keys) {
+-      snprintf(v, sizeof v, "%s", SDL_GetScancodeName(keybinds_get_button(1, kKbIdx[i])));
+-      if (!v[0]) snprintf(v, sizeof v, "NONE");
+-      Upper(v);
+-      v[16] = 0;
+-    } else {
+-      snprintf(v, sizeof v, "%s", PadLabel(g_tok[i]));
+-    }
+-    TextR(240, y, v, M.capture == i ? C_RED : C_BLUE);
+-  }
+-  Row(NB, y, "RESET TO DEFAULTS", C_LIGHT);
+-  y += 12;
+-  Row(NB + 1, y, "BACK", C_LIGHT);
+-  if (M.capture >= 0) {
+-    Fill(24, 78, 208, 60, C_BG);
+-    Box(24, 78, 208, 60, C_GOLD);
+-    Box(26, 80, 204, 56, C_MID);
+-    TextC(88, keys ? "PRESS A KEY FOR" : "PRESS A BUTTON FOR", C_LIGHT);
+-    TextC(102, kRowName[M.capture], C_GOLD);
+-    TextC(118, keys ? "ESC TO CANCEL" : "ESC/PS CANCELS", C_DIM);
+-  }
+-}
+-
+-const uint32_t *SbMenu_Panel(int *w, int *h) {
+-  uint32_t now = SDL_GetTicks();
+-  /* Auto-repeat of a held d-pad / stick direction. */
+-  if ((M.hdx || M.hdy) && now - M.hs >= SNES_OVL_REPEAT_DELAY &&
+-      now - M.hl >= SNES_OVL_REPEAT_RATE) {
+-    M.hl = now;
+-    Move(M.hdx, M.hdy);
+-  }
+-  if (M.capture >= 0 && M.scr == SCR_PADS && now - M.capture_t > 6000) M.capture = -1;
+-
+-  memset(L, 0, sizeof L);
+-  Frame();
+-  switch (M.scr) {
+-  case SCR_MAIN: DrawMain(); break;
+-  case SCR_VIDEO: DrawVideo(); break;
+-  case SCR_WIDE: DrawWide(); break;
+-  case SCR_CRT: DrawCrt(); break;
+-  case SCR_CONTROLS: DrawControls(); break;
+-  case SCR_KEYS: DrawBinds(1); break;
+-  case SCR_PADS: DrawBinds(0); break;
+-  }
+-  if (M.scr >= SCR_KEYS && M.capture < 0)
+-    TextC(201, "ENTER/CROSS REBIND  ESC BACK", C_DIM);
+-  /* 2x nearest */
+-  for (int y = 0; y < LH; y++) {
+-    uint32_t *d0 = &P[(y * 2) * 512];
+-    for (int x = 0; x < LW; x++) {
+-      uint32_t c = L[y * LW + x];
+-      d0[x * 2] = d0[x * 2 + 1] = c;
+-    }
+-    memcpy(&P[(y * 2 + 1) * 512], d0, 512 * sizeof(uint32_t));
+-  }
+-  *w = 512;
+-  *h = 448;
+-  return P;
++  PpuSetWidescreenLayerMirror(g_ppu, 0x00);
+ }
+diff --git a/src/sb_menu.h b/src/sb_menu.h
+index 21f03d0..3391e55 100644
+--- a/src/sb_menu.h
++++ b/src/sb_menu.h
+@@ -1,31 +1,24 @@
+-/* Soul Blazer -- F1 settings menu (pixel-art, game-owned).
+- * Hooks into SnesDesktopHostGame.menu_*; see src/gun_menu.c. */
++/* Soul Blazer's part of the settings menu (quintet_menu.h): its own settings and its rows. */
+ #pragma once
+ #include <stdint.h>
+-#include "desktop/sdl_compat.h"
+ 
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
+-void SbMenu_Open(void);
+-int  SbMenu_IsOpen(void);
+-void SbMenu_Event(const SDL_Event *ev, int pad_button);
+-const uint32_t *SbMenu_Panel(int *w, int *h);
++void SbMenu_Install(void);           /* before the host starts */
+ 
+-/* Aspect ratio setting, shared with the presenter in main.c. */
+-enum { kSbAspect_Auto, kSbAspect_4x3, kSbAspect_16x9, kSbAspect_16x10,
+-       kSbAspect_21x9, kSbAspect_Count };
++/* Picture shapes: the values of quintet_menu.h. */
++enum { kSbAspect_Auto, kSbAspect_4x3, kSbAspect_16x9, kSbAspect_16x10, kSbAspect_21x9 };
+ int    SbMenu_BlackEdges(void);      /* SIDE EDGES = BLACK: original 4:3 picture only */
+ void   SbMenu_ApplyEdges(void);      /* per-frame widescreen margin policy */
+ int    SbMenu_AspectMode(void);      /* effective mode (4x3 when widescreen is off) */
+ double SbMenu_FixedAspect(void);     /* displayed w/h of a fixed mode; 0 for Auto */
+-int    SbMenu_WindowBaseWidth(void);
++int    SbMenu_WindowBaseWidth(void); /* window width at scale 1 (height is 224) */
+ int    SbMenu_WideActors(void);      /* draw actors in the margins */
+ int    SbMenu_HudCorners(void);      /* pin the BG3 HUD to the frame corner */
+ int    SbMenu_SwapAB(void);          /* 1: A confirms / B cancels in menus and dialogue */
+-int    SbMenu_TextSpeed(void);       /* 0 normal, 1 fast, 2 fastest dialogue typing */
+-int    SbMenu_ViewSlide(void);       /* slide the view at room edges */ /* window width at scale 1 (height is 224) */
++int    SbMenu_TextSpeed(void);       /* 0 normal, 1 fast, 2 fastest, 3 instant dialogue typing */
+ 
+ #ifdef __cplusplus
+ }

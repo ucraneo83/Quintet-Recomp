@@ -1,7 +1,9 @@
-# Illusion of Gaia 1.1.0-rc10: what to test
+# Illusion of Gaia 1.1.0-rc11: what to test
 
 ## Please try
 
+1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
+1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
 1. Stick: walk straight and then diagonally: are diagonals still easy to hit when you want them?
 1. Quit the game in every way you use: QUIT GAME in the menu, and Exit game in the Steam menu. It must end within a few seconds.

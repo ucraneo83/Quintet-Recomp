@@ -24,7 +24,8 @@ Notices these projects ask to pass on:
 | [Dear ImGui](https://github.com/ocornut/imgui) | the launcher's windows and buttons | MIT |
 | [SDL 2](https://www.libsdl.org) | picture, sound, controllers | zlib |
 | Lato, Noto Sans Symbols 2, OpenMoji | fonts of the launcher | SIL OFL 1.1 (Lato, Noto), CC BY-SA 4.0 (OpenMoji) |
-| CRT filter and pixel font of Soul Blazer | came with soulblazerecomp; the filter's files name "Gunman's Proof Recomp" as their origin, GPL-3.0 | see the files |
+| CRT filter (all three games) and the pixel font of Soul Blazer's launcher | came with soulblazerecomp by NineKain | the filter: GPL-3.0, from "Gunman's Proof Recomp", its files are readable text in `assets/shaders` |
+| Settings menu | grown out of soulblazerecomp's by NineKain | PolyForm Noncommercial 1.0.0 |
 
 ## What we used to build and test
 

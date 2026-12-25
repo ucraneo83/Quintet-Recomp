@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 11, 1.1.0-rc11, 2026-12-25: Windows 3EDB240A, Linux/Steam Deck 5D8B022A
+    New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. It replaces the old menu. New in it: run button and item swap can be switched while playing. Full screen and the sprite limit are kept after a restart.
   Build 10, 1.1.0-rc10, 2026-12-25: Windows 0986F333, Linux/Steam Deck EDFF20EA
     New: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Straight directions are wider and diagonals narrower, as on a D-pad.
   Build 9, 1.1.0-rc9, 2026-12-25: Windows B046A1BE, Linux/Steam Deck 95BB36CC
@@ -36,10 +38,11 @@ Steam Deck
 
 Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
-  Controller: Select + R save states, Select + R3 rewind.
-  Esc opens the settings menu. F11 opens the save-state menu.
+  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
+  The settings menu also opens with Esc or Insert. F11 opens the save-state menu.
 
 New in this build, compared with the original port
+  - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
   - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
   - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
   - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.

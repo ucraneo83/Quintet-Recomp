@@ -6,9 +6,9 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and 
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc12 | USA |
-| Illusion of Gaia | 1.1.0-rc10 | USA |
-| Terranigma | 0.2.0-rc10, 60 pictures a second (50 as an option) | Europe, English |
+| Soul Blazer | 1.2.0-rc13 | USA |
+| Illusion of Gaia | 1.1.0-rc11 | USA |
+| Terranigma | 0.2.0-rc11, 60 pictures a second (50 as an option) | Europe, English |
 
 These are release candidates: every map was visited by script and compared with an emulator, but nobody has finished a full playthrough yet.
 
@@ -18,7 +18,7 @@ These are release candidates: every map was visited by script and compared with 
 2. Unpack it, start the game, choose your ROM once, press PLAY.
 3. Steam Deck: do that in Desktop Mode, then add the program to Steam as a non-Steam game.
 
-Controller, in all three games: **Select + R** opens the save states, **Select + R3** rewinds.
+Controller, in all three games: **Select + L3** opens the settings, **Select + R** the save states, **Select + R3** rewinds.
 
 Each game's `README.txt` in [`release/`](release) lists its builds and changes; `TESTING.md` says what is worth trying.
 
@@ -28,6 +28,7 @@ Each game's `README.txt` in [`release/`](release) lists its builds and changes; 
 - Unmodified US and European cartridge ROMs, also inside a zip file
 - Freezes, crashes and hanging music fixed
 - A stick that behaves like a D-pad
+- One settings menu for all three games, over the paused game
 - Music packs (MSU-1) in all three games
 
 The full list is in [`docs/STATUS.md`](docs/STATUS.md).
@@ -37,6 +38,7 @@ The full list is in [`docs/STATUS.md`](docs/STATUS.md).
 Reports, tests and changes are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - `patches/`: our changes to the original projects
+- `shared/`: the settings menu, the same in all three games (the patches contain it too)
 - `docs/BUILD.md`: how to build the packages
 - `docs/MUSIC-PACKS.md`: how to use other music
 - `docs/STATUS.md`, `docs/AUDIT.md`: what was tested, what was not
@@ -48,5 +50,5 @@ The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul B
 
 ## Licence
 
-- `patches/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports. Free to use, change and share, not to be sold.
+- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports. Free to use, change and share, not to be sold.
 - Our own scripts and notes (`tests/`, `docs/`): [MIT](LICENSE-MIT). Free for everything.

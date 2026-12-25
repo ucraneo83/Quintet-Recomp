@@ -132,6 +132,17 @@ A player found the stick jumpy on a Steam Deck after two attempts to calm it, wh
 
 Also: a simulated controller can now be attached to the real launchers and games (`tests/vpad.c`), and Select + L3 opens Soul Blazer's settings menu, which a Steam Deck could not reach.
 
+## One settings menu for all three: Soul Blazer build 13, Gaia build 11, Terranigma build 11 (2026-12-25)
+
+- `shared/quintet_menu.c` is the same file in all three ports, grown out of Soul Blazer's own menu by NineKain. Each game hands over a small table with its own rows. Opened with Select + L3, Esc or Insert (Gaia: also L2 + R3, as before).
+- Same pages everywhere: PICTURE (with the CRT filter), WIDESCREEN, VOLUME, CONTROLS, GAME OPTIONS, SAVE STATES, RESET, QUIT. Under GAME OPTIONS stands what only one game has.
+- Terranigma had no such menu. Its widescreen and 50 Hz mods can now be switched while playing; the menu's choice counts until the mod in the launcher is switched to something else.
+- Gaia's old menu is no longer shown; its rows are in the new one, in Spanish too when the game runs in Spanish.
+- The hosts of Gaia and Terranigma got the functions Soul Blazer's host already had (`host_api.h`).
+- Faults found on the way: Soul Blazer's and Terranigma's host loaded a CRT filter only at the start, so the switch did nothing while playing; the sprite limit was never stored in any of the three, nor full screen in Gaia; after a button change in the menu the launcher's saved profile brought the old buttons back.
+- Without OpenGL a filter cannot run. The menu then asks for OpenGL and says AFTER RESTART.
+- Tests: `tests/qt.py` photographs every page, `tests/qt2.py` and `tests/qt3.py` press every option in the running games, look at the window's picture, and start again to see whether it stayed; `tests/lenchk.py` measures every text. Opening and closing the menu leaves the game's memory untouched, to the byte.
+
 ## Not tested
 
 - A real Steam Deck by script (two people play on one)

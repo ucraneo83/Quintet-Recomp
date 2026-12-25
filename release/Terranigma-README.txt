@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 11, 0.2.0-rc11, 2026-12-25: Windows AA8B3526, Linux/Steam Deck FC89FA80
+    New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. The game had no such menu. Widescreen and the original 50 Hz speed can be switched while playing, and it has the CRT filter now.
   Build 10, 0.2.0-rc10, 2026-12-25: Windows 10061D3D, Linux/Steam Deck CDD53B67
     New: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Straight directions are wider and diagonals narrower, as on a D-pad.
   Build 9, 0.2.0-rc9, 2026-12-25: Windows 46CC5A2A, Linux/Steam Deck 1E122EBD
@@ -36,10 +38,12 @@ Steam Deck
 
 Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
-  Controller: Select + R save states, Select + R3 rewind.
+  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
+  The settings menu also opens with Esc or Insert.
   F1 to F10 load a save state, Shift+F1 to F10 save one. Tab: fast forward. F12: rewind.
 
 New in this build, compared with the original port
+  - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
   - Music packs (MSU-1), optional. Make a folder "msu1" beside the game and put the pack's .pcm files in it; any file name that ends in -<number>.pcm works, the number is the track. Track N replaces the game's song N (1 to 58), as in the existing Terranigma packs; a song without a file keeps the game's own music. Sound effects stay the game's. No pack is included.
   - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
   - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".

@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 13, 1.2.0-rc13, 2026-12-25: Windows 80309D42, Linux/Steam Deck 309A6E85
+    New: one settings menu for Soul Blazer, Illusion of Gaia and Terranigma, over the paused game: Select + L3, Esc or Insert. Picture, CRT filter, picture shape, volume, buttons, stick, save states and quitting are in the same place in all three games. What only Soul Blazer has (text speed, A confirms in text) is under GAME OPTIONS. The sprite limit setting is kept after a restart.
   Build 12, 1.2.0-rc12, 2026-12-25: Windows 81B11DD2, Linux/Steam Deck BAAF1B5C
     New: the hero walks in four directions, but the stick gave him eight, and the game always takes the sideways half of a diagonal: a push up that leaned a little to the side sent him sideways. The stick now gives four clean directions. Also: the stick's old 10% could survive every update, because the game had stored it for your controller; old standard values now give way to the new one, 40%. A value you set yourself stays, and the slider in the launcher is stored as soon as you let it go. Select + L3 opens the settings menu.
   Build 11, 1.2.0-rc11, 2026-12-25: Windows FDB53310, Linux/Steam Deck 9F9DEADF
@@ -41,11 +43,12 @@ Steam Deck
 Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
-  The settings menu (Insert on the keyboard) has aspect, text speed, A/B swap, CRT filter and controls.
+  The settings menu also opens with Esc or Insert.
   A talks and examines, B is the sword, as on the console. In text and menus the port lets A confirm; the console uses B there.
-  For that, turn off "A=OK B=CANCEL" in the settings menu.
+  For that, turn off "A CONFIRMS IN TEXT" under GAME OPTIONS.
 
 New in this build, compared with the original port
+  - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
   - Music packs (MSU-1, optional files the original port can play instead of the game's music) work again. With a pack present the game was silent.
   - Ultra-wide screens (21:9): no strip of wrong tiles at the left edge. The picture is 496 columns wide at most, so a 21:9 screen has narrow black bars left and right.
   - Stick: four clean directions, no diagonals. The hero walks in four directions only and the game turned every diagonal into a step to the side.
