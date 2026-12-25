@@ -150,6 +150,12 @@ Also: a simulated controller can now be attached to the real launchers and games
 - STATS BOOST did nothing, also in the original port: its three values are 0 until somebody sets them on the Mods page. Without values it now takes 20 strength, 20 defence and 40 HP. What it raised stays raised after it is switched off.
 - Without the ROM of another language, LANGUAGE stays on English. The language switch itself needs such a ROM and was not tested; the Spanish menu was looked at page by page (`QM_SPANISH=1`).
 
+## One button for a conversation: Soul Blazer build 15 (2026-12-25)
+
+- The original starts a talk with A, but turns pages and answers questions only with B. The port's option for that swapped A and B while a text box is open; with the option off a player had to change buttons in every talk.
+- Now A counts as B at the places where the game waits: 02:B03A and 02:B14A (pages), 02:A14F, A212 and A298 (questions). A press that was used is taken away, so that it does not start the same talk again. The option is only about other menus now.
+- `tests/shr.py`: the save at the shrine from the first page to the last with one button, old build against new, option on and off, both buttons. `tests/onebtn.py`: a button held for two seconds at the end does not start the talk again; Illusion of Gaia turns pages with both buttons, Terranigma with the one that talks (`tests/tntalk.py`), so nothing changed there.
+
 ## Not tested
 
 - A real Steam Deck by script (two people play on one)

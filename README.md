@@ -6,7 +6,7 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and 
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc14 | USA |
+| Soul Blazer | 1.2.0-rc15 | USA |
 | Illusion of Gaia | 1.1.0-rc12 | USA |
 | Terranigma | 0.2.0-rc12, 60 pictures a second (50 as an option) | Europe, English |
 

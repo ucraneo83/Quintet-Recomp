@@ -1,7 +1,8 @@
-# Soul Blazer 1.2.0-rc14: what to test
+# Soul Blazer 1.2.0-rc15: what to test
 
 ## Please try
 
+1. Conversations: talk to people, turn the pages and answer questions with one button only. It must never start the same talk again by itself.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.

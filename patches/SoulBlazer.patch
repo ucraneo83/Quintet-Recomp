@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..ef52a20 100644
+index e25d8d9..16921ce 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc14
++1.2.0-rc15
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -3347,7 +3347,7 @@ index ca887fc..d331092 100644
  
  void GameSessionReset(void)
 diff --git a/src/main.c b/src/main.c
-index 73073ae..598a2b3 100644
+index 73073ae..8dcb38a 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -47,12 +47,15 @@
@@ -3529,7 +3529,7 @@ index 73073ae..598a2b3 100644
      return 1;
  }
  static int SbVramIdx(int layer, int tx, int ty)
-@@ -236,37 +273,191 @@ static int SbVramIdx(int layer, int tx, int ty)
+@@ -236,37 +273,215 @@ static int SbVramIdx(int layer, int tx, int ty)
      int sc = g_ppu->bgXsc[layer], base = (sc & 0xFC) << 8;
      return (base + (ty & 31) * 32 + (tx & 31) + (((tx >> 5) & 1) ? 0x400 : 0) + (((ty >> 5) & 1) ? ((sc & 1) ? 0x800 : 0x400) : 0)) & 0x7FFF;
  }
@@ -3712,6 +3712,28 @@ index 73073ae..598a2b3 100644
 +    if (wait > cap) cpu->A = (uint16_t)((cpu->A & 0xFF00) | cap);
 +    if (ts == 3) g_textTick = 3;
 +}
++/* One button for a whole conversation. The game starts one with A, but at the end of a page and in a question it
++ * looks only at B (confirm), Y (cancel) and the directions, never at A. A counts as B at those places now,
++ * whatever the settings menu says about A and B: 02:B03A (page with the blinking arrow), 02:B14A (last page) and
++ * the three question boxes 02:A14F, A212, A298. Each first waits until everything is let go, then for a press;
++ * where a press is accepted A is used up, so that it does not start the same conversation again.
++ * $0322 bit 7: A is held and counts; $032A: buttons that count (again). */
++static const uint16_t kTalkHeld[] = { 0xB048, 0xB065, 0xB14D, 0xB154, 0xA152, 0xA15C, 0xA215, 0xA21F, 0xA29B, 0xA2A5 };
++static const uint16_t kTalkDone[] = { 0xB074, 0xB160, 0xA171, 0xA234, 0xA2BA };
++static void SbTalkHeld(CpuState *cpu, uint32_t pc)
++{
++    if ((pc & 0x7F0000) != 0x020000 || !(g_snes->ram[0x322] & 0x80)) return;
++    cpu->A |= 0x80;
++    cpu->_flag_Z = 0;                         /* the question boxes test the loaded value itself */
++    cpu->P = (uint8_t)(cpu->P & ~CPU_P_Z);
++}
++static void SbTalkDone(CpuState *cpu, uint32_t pc)
++{
++    (void)cpu;
++    if ((pc & 0x7F0000) != 0x020000) return;
++    g_snes->ram[0x322] &= 0x7F;
++    g_snes->ram[0x32A] &= 0x7F;
++}
  static void SoulBlazerBeginFrame(unsigned n)
  {
      (void)n;
@@ -3725,10 +3747,12 @@ index 73073ae..598a2b3 100644
 +        interp_bridge_add_pre_opcode_hook(0x0084C7, SbShownHook);
 +        interp_bridge_add_pre_opcode_hook(0x00F74E, SbRestHook);
 +        interp_bridge_add_pre_opcode_hook(0x02B133, SbTextHook);
++        for (unsigned i = 0; i < sizeof kTalkHeld / sizeof *kTalkHeld; i++) interp_bridge_add_pre_opcode_hook(0x020000u | kTalkHeld[i], SbTalkHeld);
++        for (unsigned i = 0; i < sizeof kTalkDone / sizeof *kTalkDone; i++) interp_bridge_add_pre_opcode_hook(0x020000u | kTalkDone[i], SbTalkDone);
          msu1_set_track_resolver(SbMsuResolve, NULL);
          interp_bridge_add_pre_opcode_hook(0x008349, SbMsuNmi);
          interp_bridge_add_pre_opcode_hook(0x02B8F4, SbMsuSelect); interp_bridge_add_pre_opcode_hook(0x00AD33, SbMsuSelect);
-@@ -274,30 +465,16 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -274,30 +489,16 @@ static void SoulBlazerBeginFrame(unsigned n)
          interp_bridge_add_pre_opcode_hook(0x04F583, SbMsuPauseStart); interp_bridge_add_pre_opcode_hook(0x04F5C7, SbMsuPauseEnd); }
      if (!g_ppu) return;
      PpuSetWidescreenViewAnchor(g_ppu, true);
@@ -3768,7 +3792,7 @@ index 73073ae..598a2b3 100644
          /* Scrolling world view: sprites + BG2 on the main screen (menus use BG2+BG3 only), a map wider
           * than one screen, and the displayed BG2 scroll agrees with the game's camera. Anything else
           * (menus, fixed rooms, cutscenes, title) stays the authentic centred 4:3 picture. */
-@@ -306,22 +483,39 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -306,22 +507,39 @@ static void SoulBlazerBeginFrame(unsigned n)
          if (gp && span > 0 && !SbMenu_BlackEdges()) {
              SbMargins(camx, mapw, span, &l, &r);
          }
@@ -3814,7 +3838,7 @@ index 73073ae..598a2b3 100644
              PpuSetWidescreenHudBottomBand(g_ppu, 0, 0);
              PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
              PpuSetWidescreenCenterBand(g_ppu, 0, 0, 0, 0);
-@@ -338,9 +532,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
+@@ -338,9 +556,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
      if (a <= 0.0) a = (double)dw / (double)dh;
      int fw = ((int)(a * 224.0 + 0.5) / 2) * 2;
      if (fw < 256) fw = 256;
@@ -3828,7 +3852,7 @@ index 73073ae..598a2b3 100644
      if (fw > kPpuMaxFrameWidth) fw = kPpuMaxFrameWidth;
      *w = fw;
  }
-@@ -446,6 +641,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -446,6 +665,7 @@ static const SnesDesktopHostGame kGameHost = {
      .want_turbo          = SoulBlazerWantTurbo,
      .begin_sim_frame     = SoulBlazerBeginFrame,
      .widescreen_supported = 1, .native_widescreen = 1,
@@ -3836,7 +3860,7 @@ index 73073ae..598a2b3 100644
      .prepare_frame = SoulBlazerPrepareFrame,
      .shader_supported = 1,
      .window_base_width = SoulBlazerWindowBaseWidth,
-@@ -454,10 +650,10 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -454,10 +674,10 @@ static const SnesDesktopHostGame kGameHost = {
      .default_config_ini = kDefaultIni,
      .configure_launcher = SoulBlazerConfigureLauncher,
      .menu_hotkey = SDLK_INSERT,
@@ -3851,7 +3875,7 @@ index 73073ae..598a2b3 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -469,5 +665,6 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -469,5 +689,6 @@ static const SnesDesktopHostGame kGameHost = {
  int main(int argc, char **argv)
  {
      msu1_set_default_auto(true);   /* MSU-1 music: inert unless sb_msu1-<N>.pcm files are present */
@@ -4779,7 +4803,7 @@ index 0000000..5e8e37f
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
 diff --git a/src/sb_menu.c b/src/sb_menu.c
-index 8dd5c02..c747bbd 100644
+index 8dd5c02..d672f36 100644
 --- a/src/sb_menu.c
 +++ b/src/sb_menu.c
 @@ -1,886 +1,73 @@
@@ -4963,7 +4987,7 @@ index 8dd5c02..c747bbd 100644
 +};
 +static const QmItem kGame[] = {
 +  { kQm_Choice, "TEXT SPEED", "HOW FAST LETTERS APPEAR", Get, Set, kSpeed, 4, .ud = &g_textspeed },
-+  { kQm_Toggle, "A CONFIRMS IN TEXT", "OFF: B, AS ON THE CONSOLE", Get, Set, .ud = &g_swapab },
++  { kQm_Toggle, "A CONFIRMS IN MENUS", "OFF: B, AS ON THE CONSOLE", Get, Set, .ud = &g_swapab },
 +};
  
 -int SbMenu_AspectMode(void) {
