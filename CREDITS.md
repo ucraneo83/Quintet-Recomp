@@ -36,7 +36,7 @@ Notices these projects ask to pass on:
 | [snes9x](https://github.com/snes9xgit/snes9x) (libretro core) | the reference: every map and scene was compared with it |
 | Python 3, NumPy, Pillow | the test scripts |
 | [terranigma-disasm](https://github.com/verdite-project/terranigma-disasm) by verdite-project | reading how Terranigma works |
-| [Claude Code](https://claude.com/claude-code) | wrote most of our changes, tests and notes, directed and play-tested by the maintainer |
+| [Claude Code](https://claude.com/claude-code) | wrote our changes, tests and notes, directed and play-tested by the maintainer |
 
 ## The games
 

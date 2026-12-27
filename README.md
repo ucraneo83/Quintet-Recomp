@@ -48,6 +48,12 @@ Reports, tests and changes are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul Blazer), [mrOt4](https://github.com/mrOt4/babel-recomp) (Illusion of Gaia) and [Benexdrake](https://github.com/Benexdrake/Terranigma-Recomp) (Terranigma), built with [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) and [recomp-ui](https://github.com/mstan/recomp-ui). Every tool and part we use is listed in [`CREDITS.md`](CREDITS.md).
 
+## How our code was made
+
+> All code in this project was built with Claude, from Anthropic, under the maintainer's supervision. It may be used by asking for permission and quoting the source.
+
+This is about our own code only. The original ports, the tools and the games belong to their authors and keep their own licences. What the licences below already allow stays allowed.
+
 ## Licence
 
 - `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports. Free to use, change and share, not to be sold.
