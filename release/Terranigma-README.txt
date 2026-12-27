@@ -71,8 +71,5 @@ Credits and licence
   Based on Terranigma-Recomp 0.1.0 by Benexdrake (github.com/Benexdrake/Terranigma-Recomp)
   and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
   free to use and share, not to be sold. See the LICENSE files.
-  All code in this project was built with Claude, from Anthropic, under the maintainer's supervision.
-  It may be used by asking for permission and quoting the source.
-  This is about our own code only; the original port, the tools and the game keep
-  their own licences and owners.
+  What this project adds was built with Claude, from Anthropic, under the maintainer's supervision.
   Terranigma belongs to its rights holders. This is an unofficial fan project.

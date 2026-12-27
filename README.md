@@ -50,9 +50,7 @@ The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul B
 
 ## How our code was made
 
-> All code in this project was built with Claude, from Anthropic, under the maintainer's supervision. It may be used by asking for permission and quoting the source.
-
-This is about our own code only. The original ports, the tools and the games belong to their authors and keep their own licences. What the licences below already allow stays allowed.
+What this project adds was built with Claude, from Anthropic, under the maintainer's supervision. The original ports, the tools and the games belong to their authors.
 
 ## Licence
 
