@@ -1,0 +1,3 @@
+#!/bin/bash
+# from Windows (Git Bash): T=seconds run.sh script.py args...
+MSYS_NO_PATHCONV=1 wsl.exe -e bash -c 'cd "$(wslpath "$1")"; export T=$2; shift 2; timeout $T nice -n 19 python3 -u "$@" 2>&1 | grep --line-buffered -v LoROMMap' x "$(cd "$(dirname "$0")"; pwd -W)" "${T:-110}" "$@"

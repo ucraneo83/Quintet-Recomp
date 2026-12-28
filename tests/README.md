@@ -19,4 +19,6 @@ Good places to start:
 | `stick4.py` | the stick with a thumb that is not exact, old code against new |
 | `dz3.py`, `dz4.py`, `vpad*.c` | the real launcher and game with a simulated controller |
 | `full15.sh` | every map of the three games against an older build |
+| `play/sbplay.py` | plays Soul Blazer by itself, in the emulator (`emu`) or in our program (`port`); `play/mkplay.py` makes the test copy it needs. Being written: the emulator run has reached the ending, ours is at the third region. The hero's health is refilled, everything else is played |
+| `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
 | `pack.py` | makes the packages |

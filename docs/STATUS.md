@@ -152,7 +152,7 @@ Also: a simulated controller can now be attached to the real launchers and games
 
 ## One button for a conversation: Soul Blazer build 15 (2026-12-25)
 
-- The original starts a talk with A, but turns pages and answers questions only with B. The port's option for that swapped A and B while a text box is open; with the option off a player had to change buttons in every talk.
+- The original talks, turns pages and answers questions with B; A opens the status window. (Checked in the emulator and the port on 2026-12-27; this entry and the notes of build 15 first said that A talks, which was wrong.) The port's option "A confirms" swapped A and B while a text box is open, so with the option on a player had to change buttons in every talk.
 - Now A counts as B at the places where the game waits: 02:B03A and 02:B14A (pages), 02:A14F, A212 and A298 (questions). A press that was used is taken away, so that it does not start the same talk again. The option is only about other menus now.
 - `tests/shr.py`: the save at the shrine from the first page to the last with one button, old build against new, option on and off, both buttons. `tests/onebtn.py`: a button held for two seconds at the end does not start the talk again; Illusion of Gaia turns pages with both buttons, Terranigma with the one that talks (`tests/tntalk.py`), so nothing changed there.
 
@@ -165,3 +165,12 @@ Also: a simulated controller can now be attached to the real launchers and games
 ## Known
 
 - Gaia and Terranigma: at the end of a map or room the side is black.
+
+## B dead in a conversation with the dog of GreenWood (2026-12-28, for build 16)
+
+- Reported by the user: on the walk with the dog, B stopped turning the pages at "Oh, one more thing..."; only A worked. Same in build 15 here (`tests/play/dogwalk.py`).
+- While the game leads the hero it locks buttons ($0326 = $2F80: A and the directions, not B). With "A CONFIRMS IN MENUS" on, the port made an A of the player's B in text boxes, and the game threw it away. Every conversation held during such a scene was affected (`tests/play/doglock.py`).
+- Now A and B both reach the game as B while a text box is open, whatever the option says; the hooks of build 15 in the text routines are gone. The option is only about menus.
+- Compared with build 15 (`tests/play/btnmenu.py`, `status.py`): a button held past the end of a talk, status window, item menu, equipping: no difference.
+- The earlier tests missed it because the scripted player's buttons went in after the port's own button options. They go in where the pad's do now (`tests/play/mkplay.py`).
+- The small letters of the stumps are the original's: a second set of letters that eight texts of the game switch on. Compared with the emulator on 13 pages in both sets: same tiles, same places (`tests/play/stump.py`).

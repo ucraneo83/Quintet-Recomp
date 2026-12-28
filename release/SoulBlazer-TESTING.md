@@ -1,8 +1,9 @@
-# Soul Blazer 1.2.0-rc15: what to test
+# Soul Blazer 1.2.0-rc16: what to test
 
 ## Please try
 
-1. Conversations: talk to people, turn the pages and answer questions with one button only. It must never start the same talk again by itself.
+1. Conversations: talk to people, turn the pages and answer questions with one button only, B or A. It must never start the same talk again by itself.
+1. GreenWood: say Yes to the dog who wants to take a walk with you, follow him and talk to him where he waits. B must turn every page to the end.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
@@ -27,6 +28,7 @@ If something is wrong, make a save state just before it and send the file from t
 
 ## Already tested automatically
 
+- The walk with the dog of GreenWood from the question to his last word, with B alone and with A alone, with "A CONFIRMS IN MENUS" on and off.
 - All seven bosses beaten by script from a normal start: the next music starts every time and the story goes on, also after Deathtoll.
 - All 91 maps compared with an emulator, three moments each: same map and same game state every time.
 - All 69 scrolling maps in 1280x800 widescreen: no garbled map.

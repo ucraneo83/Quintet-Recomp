@@ -2,8 +2,10 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 16, 1.2.0-rc16, 2026-12-28: Windows 9EC79BF8, Linux/Steam Deck 4DDC4AD5
+    New: B turns the pages in every conversation again. In scenes in which the game leads the hero, such as the walk with the dog of GreenWood, B did nothing and only A worked. A and B do the same in every text box now, whatever the setting for A and B says.
   Build 15, 1.2.0-rc15, 2026-12-25: Windows 77B87082, Linux/Steam Deck 3F779614
-    New: one button for a whole conversation: the button that talks (A, the right one) also turns the pages and answers questions, whatever the setting for A and B says. In the original the pages listen only to B.
+    New: one button for a whole conversation: the button that talks (B) also turns the pages and answers questions, as on the console, whatever the setting for A and B says. A turns pages too.
   Build 14, 1.2.0-rc14, 2026-12-25: Windows 20A94CDC, Linux/Steam Deck 33563D58
     New: a window you get back from full screen has the shape of the picture.
   Build 13, 1.2.0-rc13, 2026-12-25: Windows 80309D42, Linux/Steam Deck 309A6E85
@@ -48,7 +50,7 @@ Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
   The settings menu also opens with Esc or Insert.
-  A talks and examines, B is the sword, as on the console. In conversations both turn the pages and answer questions.
+  B is the sword and also talks, opens and examines, as on the console; A opens the status window. In conversations both turn the pages and answer questions.
   In other menus A confirms; for B, as on the console, turn off "A CONFIRMS IN MENUS" under GAME OPTIONS.
 
 New in this build, compared with the original port
