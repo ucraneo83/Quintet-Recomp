@@ -475,6 +475,310 @@ def ishtar():          # caves, the wind tunnel, four riddles, Kara in the pictu
         p.run('',10); p.tap(s.ok,4,40); reading(); out(2*k+1)
     through(16); s.loot(); need(20 in s.items(),'Magic Dust'); s.chat(rounds=1); need(door(to=0x73),'hall'); s.story(); through(3); s.go((8,9)); s.use(20,'up'); p.run('',900); s.story(); s.bump((8,8),'up'); s.story(); p.run('',600); s.story(until=lambda:s.scene==0x6a); s.story(); need(s.scene==0x6a,'Kara is back')
     s.chat(rounds=2,until=lambda:s.scene==0xfe); p.run('',600); s.story(until=lambda:s.scene==0xfe); need(s.scene==0xfe,'on the road')
+@leg
+def watermia1():          # the lotus town: Luke's house, Lance's father, the letter
+    s.story(until=lambda:s.scene!=0xfe); s.story(); need(s.scene==0x79,"Luke's house"); s.chat(); through(0); through(1); need(s.scene==0x7a,"Lance's house"); s.chat(rounds=2); s.leave(k=0); s.story()
+    through(0); s.story(); s.chat(rounds=1); need(22 in s.items(),"Lance's letter"); s.use(22); s.story(); s.leave(k=0); s.story(); s.go((39,60)); p.run('down',90); s.travel('Great'); s.story(); need(s.scene==0x82,'the Great Wall')
+def drop(q):          # step into a gap in the wall
+    y=s.pos[1]; s.go(q); p.run('down',60); p.run('',120); s.settle(); need(s.pos[1]>y+4,'fall at %s'%(q,))
+@leg
+def wall1():          # the many doors, two stones, Lilly
+    nooks((57,6),(119,38),(69,22)); through(0); need(s.scene==0x83,'part two'); drop((12,8)); s.clear(lim=9000); nooks((52,118),(44,102),(56,86),(30,70),(33,54),(53,38)); s.buttons(); nooks((53,22),(41,38)); s.clear(lim=9000); nooks((30,22)); s.loot(); s.story(); through(1); need(s.scene==0x85,'part three')
+@leg
+def wall2():          # four ramps at a run, down the holes, the Spin Dash
+    s.clear(lim=6000)
+    def ramps(): s.go((19,6)); p.run('',24); p.run('right',3); p.run('',4); p.run('right',520); p.run('',60); s.settle()
+    gone(0,ramps,lambda:s.pos[0]>=100,'the ramps')
+    if s.pos[1]>14: nooks((111,24))
+    s.go((114,12)); through(1); need(s.scene==0x86,'part four')
+    for q in ((25,8),(23,40),(20,56)): drop(q)
+    need(s.leave(k=2) is True,'Dark Space'); s.story(); s.go((4,10)); p.run('up',12); p.run('',90); s.text(); s.story(); need(p.w(0xaa2)&4,'Spin Dash'); s.darkspace(None,0)
+    drop((20,73)); nooks((23,86)); through(0); need(s.scene==0x85,'back in part three')
+@leg
+def wall3():          # west over two ramps, against the clock past the spears, to Freedan and back
+    s.go((120,11)); gone(0,lambda:s.spin((116,11),'left',to=lambda:s.px[0]<97*16),lambda:82<s.pos[0]<98,'two ramps west'); nooks((90,8)); s.clear(lim=6000)
+    need((98,28) in s.reach(),'the boxed button'); nooks((64,24)); s.clear(lim=6000)
+    gone(0,lambda:s.sprint((55,44),'up',[('left',740),('up',658),('right',57*16)]),lambda:s.pos[0]>=54 and s.pos[1]<43,'the middle spear',n=6)
+    def west():          # the upper switch lowers the west spear, the lower one the middle spear
+        s.heal(); s.sprint((58,40),'right',[('down',664),('left',884)]); p.run('down',3); p.run('a down',4); p.run('',8); p.run('left',3); p.run('',3)
+        for _ in range(140):
+            p.run('left up' if s.px[1]>658 else 'left',1)
+            if s.px[0]<=680: break
+        p.run('',20)
+    gone(0,west,lambda:s.pos[0]<44,'both spears',n=6)
+    need(s.spears('left',[26,19],42),'the spears that move'); s.clear(lim=8000); need(s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,1); need(s.form==1,'Freedan')
+    p.run('down',14); p.run('right',50); p.run('',10); need(s.spears('right',[19,26],42),'back past the spears')
+    gone(0,lambda:s.sprint((41,41),'down',[('right',740)]),lambda:s.pos[0]>=45,'the west spear',n=6); nooks((64,40))
+    def pair():
+        s.heal(); s.go((98,28)); p.run('right',3)
+        for _ in range(2): p.run('a right',4); p.run('',20)
+        for d,lim in (('up',404),('right',1652)):
+            p.run(d,3); p.run('',3); ax=0 if d=='right' else 1
+            for _ in range(140):
+                p.run(d,1); v=s.px[ax]
+                if (v<=lim if d=='up' else v>=lim): break
+        p.run('',10)
+    gone(0,pair,lambda:s.pos[0]>=102,'the last two spears',n=6); nooks((111,24)); s.go((114,12)); through(1); need(s.scene==0x86,'part four'); through(1); need(s.scene==0x87,'part five')
+@leg
+def wall4():          # the archer behind the posts, the stone archers, six spears; the statues with glowing eyes
+    H=lambda:[a for a in s.actors() if a['t'][0]==33 and a['hp'] and a['t'][1]<12]
+    for _ in range(16):
+        if not H(): break
+        s.heal(); s.go((27,9)); p.run('right',3); p.run('',4); p.run('a',150); p.run('',50)
+    need(not H(),'the archer'); p.run('',240); s.settle(); nooks((24,6)); s.clear(lim=9000); s.loot(); nooks((6,22)); need(s.statues((50,40),(3,39,59,42)),'the stone archers'); s.clear(lim=9000); s.loot(); nooks((50,38))
+    need(s.spears('left',[(47,46,45),(41,40,39)],24),'six spears'); nooks((36,22)); through(1); need(s.scene==0x88,'part six'); nooks((15,6)); s.clear(lim=9000); nooks((33,22))
+    for _ in range(12):
+        L=[a for a in s.actors() if a['pc']==0x8b8f69 and a['hp'] and (a['t'][0],a['t'][1]+1) in s.reach()]
+        if not L: break
+        x,y=min(L,key=lambda a:abs(a['t'][0]-s.pos[0]))['t']; s.heal(); s.go((x,y+1)); p.run('up',3); p.run('a up',4); p.run('',60); s.clear(lim=9000)
+    s.story(); p.run('',120); need(s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,0); need(s.form==0,'Will'); p.run('down',10); nooks((33,38),(15,22)); s.go((9,9))
+    s.spin((3,9),'right'); need(s.scene==0x8a or s.leave(k=1) is True,'over the ramp')
+@leg
+def fanger():          # the Sand Fanger, then Lance and Lilly
+    s.settle(); drop((15,10)); drop((15,24)); s.story(); need(s.sandfanger(),'Sand Fanger'); through(1); need(s.scene==0x8b,'the end of the wall'); nooks((22,6)); s.story()
+@leg
+def glass():          # Lance and Lilly, the lotus leaf, Russian Glass, four Kruks
+    s.chat(rounds=2); p.run('',300); s.story(); s.nook((22,22)); s.story(); need(s.scene==0x79,"back at Luke's house"); through(0); s.go((76,47))
+    F=lambda:next((a['a'] for a in s.actors() if 0x879fa0<=a['pc']<0x87a060 and a['x']>1180),0)
+    def to(x,y):
+        for ax,v,n,r in ((0,x,'left','right'),(1,y,'up','down')):
+            for _ in range(60):
+                if s.px[ax]==v: break
+                p.run(n if s.px[ax]>v else r,1)
+    def board():
+        s.go((76,47)); t=p.f
+        while p.f-t<6000:
+            p.run('',10)
+            if s.free(76,46) and s.free(76,45): break
+        p.run('up',24); to(1224,720); y=0
+        for i in range(200):
+            p.run('',10)
+            if s.px[1]==y and i>20: break
+            y=s.px[1]
+    gone(0,board,lambda:s.pos[1]<16,'the lotus leaf'); p.run('up',30)
+    for d in ('up','left','up'):
+        p.run(d,6); p.run(s.ok,4); p.run('',20)
+        if s.boxed(): break
+    s.story(); p.run('up',40); s.settle()
+    GL=lambda:[a['t'] for a in s.actors() if 0x879890<=a['pc']<0x879ae0]
+    for _ in range(4):          # never the glass on the far right
+        s.talk((72,10)); s.story()
+        if s.scene!=0x78: break
+        s.talk(next(g for g in GL() if g!=(75,8))); s.story()
+    need(s.scene==0x7d,'Russian Glass'); s.use(24); s.story(); through(0); through(0); need(s.scene==0x79,"Luke's house"); s.chat(rounds=1); s.talk(next(a['t'] for a in s.actors() if 0x87a100<=a['pc']<0x87a300)); s.story(); p.run('',900); s.story(); need(s.scene==0x96,'Euro')
+@leg
+def euro():          # the city of Euro: the two old men mark Mt. Kress, the shrine's hidden room
+    s.inner=s.inner|{0x95}; through(0); s.leave(to=0x91); s.story()
+    for k in (0,1): need(s.leave(k=k) is True,'alley house %d'%k); s.story(); s.chat(rounds=1); s.leave(to=0x91); s.story()
+    through(12); s.go((15,8)); s.talk((15,7)); s.story(); nooks((15,6)); s.chat(rounds=1,skip=(0x87d0ad,)); nooks((15,22)); need(s.leave(to=0x91),'the shrine'); s.story()
+    for _ in range(8):          # room in the bag: the Red Jewels fly to the jeweller
+        if 1 not in s.items(): break
+        s.use(1); s.text(); s.story()
+    s.go((61,69)); p.run('right',60); need(s.travel('Mt.Temple'),'the mountain temple')
+def pour(q,near):          # the Mushroom Drops on a broken stem
+    for t in range(5):
+        s.heal(); s.go(q); s.clear(lim=1200,only=lambda a:abs(a['t'][0]-q[0])<9 and abs(a['t'][1]-q[1])<6); s.go(q)
+        if s.pos!=q: continue
+        n=s.items().count(26); s.use(26,near); p.run('',300); s.story()
+        if s.items().count(26)<n: return
+    need(False,'the stem at %s'%(q,))
+@leg
+def kress1():          # leaves and mushrooms: the first two Mushroom Drops
+    s.story(); through(0); s.go((26,27)); s.spin(None,'down',n=120); need(s.pos[1]>50 and s.pos[0]<34,'the leaf down'); through(2); need(s.ramp((12,44)),'the leaf up'); s.used={}
+    need(s.roam(lambda:26 in s.items(),scenes={0xa2,0xa4},n=8,clear=False),'first drops'); need(s.scene==0xa2 or s.leave(k=0) is True,'area two'); s.story(); pour((21,8),'left'); through(5); s.used={}
+    need(s.roam(lambda:26 in s.items(),scenes={0xa6,0xa5},n=10,clear=False,skip={(0xa5,0)}),'second drops'); need(s.scene==0xa5 or s.leave(k=0) is True,'area five'); s.story(); pour((41,36),'right'); through(2)
+@leg
+def kress2():          # a chain of four leaps to the third drops; the Teapot
+    s.heal()
+    def chain(): s.go((112,41)); s.spin((109,41),'left',to=lambda:s.pos[0]<40); s.settle()
+    gone(0,chain,lambda:s.pos[0]<45,'four leaps'); need(s.ramp((34,39)),'up to the chest'); s.loot(); need(26 in s.items(),'third drops'); need(s.ramp((21,30)) and s.ramp((37,8)),'back'); through(0)
+    try: pour((46,18),'left')
+    except Fail: pour((47,18),'left')
+    through(3); through(1); s.loot(); need(25 in s.items(),'Teapot'); through(0); through(0); through(0); need(s.scene==0xa2,'area two')
+    s.used={}; need(s.roam(lambda:(0xa2,24,54) in s.looted,scenes={0xa2,0xa3},n=8,clear=False,skip={(0xa2,0),(0xa2,1),(0xa2,4),(0xa2,5)}),'red jewel')
+    s.used={}; need(s.roam(lambda:s.scene==0xa1,scenes={0xa1,0xa2,0xa3},n=8,clear=False,skip={(0xa2,1),(0xa2,2),(0xa2,4),(0xa2,5),(0xa3,0)}),'area one'); need(s.ramp((16,11)),'the leaf east'); through(0); s.go((45,27)); p.run('right',60); need(s.travel('Euro'),'Euro')
+@leg
+def teapot():          # Neil's parents; Hamlet comes back
+    s.inner=s.inner|{0x95}; need(s.leave(to=0x95),'the mansion'); s.story(); nooks((38,22)); s.story(); s.go((41,9)); s.use(25,'down'); p.run('',300); s.story(); s.chat(rounds=1); s.story(); need(s.scene==0x96,'the next morning'); s.chat(rounds=1); p.run('',300); s.story()
+    for q,d in (((8,9),'left'),((8,10),'left')):
+        s.go(q); p.run(d,8); p.run('',4); p.run(s.ok,4); p.run('',20)
+        if s.boxed(): break
+    s.story(); p.run('',600); s.story()
+    for _ in range(20):
+        if s.scene==0xac: break
+        p.run('',120); s.story()
+    need(s.scene==0xac,"the Natives' Village")
+def jewels():          # room in the bag: the Red Jewels fly to the jeweller
+    for _ in range(14):
+        if 1 not in s.items(): break
+        s.use(1); s.text(); s.story()
+def wallfoe(cols,row,lim=24):          # strike what clings to the wall above row, from below
+    for x in cols:
+        for _ in range(lim):
+            if not any(a['hp'] and row-3<=a['t'][1]<row and abs(a['t'][0]-x)<2 for a in s.actors()): break
+            s.heal(); s.go((x,row)); p.run('up',3); s.swing('up'); p.run('',10)
+def fall(q,d='down'): s.go(q); p.run(d,60); p.run('',90); s.settle()          # over a ledge
+@leg
+def natives():          # the empty village; Hamlet
+    s.story(); s.chat(rounds=1); s.go((23,12)); through(1); s.chat(rounds=1,skip=(0x88937a,0x8892b6,0x889485)); through(0); through(0); s.chat(rounds=1); p.run('',300); s.story()
+    if s.scene==0xad: s.leave(to=0xac); s.story()
+    s.chat(rounds=1); need(177 in s.flags(),'the way to the temple'); s.go((29,29)); p.run('right',60); need(s.travel('Ankor'),'Ankor Wat')
+@leg
+def ankor1():          # the outer halls: a steep stair, the stone mouth, the basement, the crack
+    s.story(); through(0); s.loot(); through(1); s.clear(lim=4000); s.go((7,111))
+    gone(0,lambda:(s.go((7,111)),s.spin(None,'up')),lambda:s.pos[1]<48,'the steep stair',n=5); H=lambda:any(s.HOLE.get(a['pc'])=='up' for a in s.actors())
+    for _ in range(4):
+        wallfoe((6,9),38)
+        if H(): break
+        s.clear(lim=2500,only=lambda a:a['t'][1]<56)
+        if s.pos[1]>100: s.go((7,111)); s.spin(None,'up')
+    need(H() and s.slide('up',(7,38)),'the stone mouth'); s.clear(lim=2500); through(1); s.clear(lim=2500,only=lambda a:a['t'][0]>104); fall((109,9)); need(s.scene==0xb4 or s.leave(k=1) is True,'the basement'); p.run('',200); s.go((4,7)); wallfoe((4,),6); p.run('',200); s.story(); through(0); through(3)
+    need(s.slide('down',(8,13)) and s.slide('down',(7,29)),'two cracks'); s.clear(lim=2500,only=lambda a:37<a['t'][1]<72); need(s.ramp((7,74)),'the ramp'); fall(s.pos); through(1); through(2); need(s.scene==0xb6,'the garden')
+@leg
+def ankor2():          # the garden maze, the ball of light, the Earthquaker
+    need(s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,1); need(s.form==1,'Freedan')
+    gone(0,lambda:s.rush((48,12),12000),lambda:s.pos==(48,12),'the hedge maze'); through(1); through(3); need(s.scene==0xb8,'the northeast wing')
+    HD=lambda:[a for a in s.actors() if 0x8bc020<=a['pc']<0x8bc0f0 and a['hp'] and a['t'][1]<62]
+    for i in range(90):          # the heads that roll in the lanes on either side
+        h=HD()
+        if not h: break
+        d='left' if any(a['x']<120 for a in h) else 'right'; s.heal(); s.go((7 if d=='left' else 8,45+(i*3)%11),fight=False); p.run(d,2); p.run('',4); p.run('a',150); vy=0; last=None
+        for k in range(400):
+            o=next((a for a in HD() if (a['x']<120)==(d=='left')),None)
+            if o is None: break
+            if last is not None: vy=o['y']-last
+            last=o['y']
+            if k and abs(o['y']+vy*(6+i%8)-(s.px[1]+26))<8: break
+            p.run('a',1)
+        p.run('',50)
+    p.run('',400); need((8,20) in s.reach(),'the passage'); need(s.leave(k=1) is True,'Dark Space'); s.story(); s.go((4,10)); p.run('up',12); p.run('',90); s.text(); s.story(); need(p.w(0xaa2)&0x40,'Earthquaker'); s.darkspace(None,1); through(0); need(s.scene==0xb7,'back in the hall')
+@leg
+def ankor3():          # an earthquake, the Black Glasses, the glowing hall
+    def quake():
+        s.rush((10,20),2500); y=s.px[1]
+        for _ in range(60):
+            p.run('down',1)
+            if s.px[1]>y+20: break
+        p.run('down a',6); p.run('',50); t=p.f; F=lambda:[a for a in s.actors() if a['hp'] and a['t'][0]<14 and a['t'][1]>14]
+        while p.f-t<900 and F():
+            s.heal()
+            if s.hit(): continue
+            o=min(F(),key=lambda a:abs(a['t'][0]-s.pos[0])+abs(a['t'][1]-s.pos[1])); x,y=o['t']; q=next((z for z in ((x+1,y),(x-1,y),(x,y+1)) if s.path(z) is not None),None)
+            if q is None: p.run('',10)
+            else: s.rush(q,60)
+    gone(0,quake,lambda:s.path((4,3)) is not None,'the guard',n=5); through(1); jewels(); s.loot(); through(1); through(4); need(s.scene==0xba,'the second garden'); through(1); through(2)
+    s.clear(lim=3000,only=lambda a:a['t'][0]>50 and a['t'][1]<24); p.run('',60); s.chat(rounds=1); s.story(); need(28 in s.items(),'Black Glasses'); through(2); through(3); s.heal(); s.use(28); p.run('',60); s.clear(lim=2500); through(3)
+    need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,0); need(s.form==0,'Will')
+@leg
+def ankor4():          # up to the top: the Gorgon Flower
+    up=lambda:(through(3),s.use(28),need(s.slide('down',(5,19)),'the crack')); up(); through(4); s.loot(); fall((17,33)); up(); through(5); need(s.slide('up',(8,31)),'third floor'); through(2); s.loot(); through(2); through(1); through(3); need(s.scene==0xbf,'the top')
+    s.go((16,12)); s.chat(rounds=1); p.run('',200); s.story(); need(29 in s.items(),'Gorgon Flower'); through(0); through(0); fall((4,37)); through(0); s.use(28); need(s.slide('up',(32,34)),'back up'); through(0); through(1); through(0); through(2); through(0); through(0)
+    gone(0,lambda:s.rush((48,58),14000),lambda:s.pos==(48,58),'the maze again'); through(0)
+    for w in [a['t'] for a in s.actors() if 0x8bbb00<=a['pc']<0x8bbc00 and a['hp'] and a['t'][0]<80]:
+        for row in (w[1]+2,w[1]+3):
+            if (w[0],row) in s.reach(): wallfoe((w[0],),row); break
+    p.run('',200); s.story(); through(0); s.rush((32,76),6000); p.run('down',90); need(s.travel('ative'),"the Natives' Village"); through(1)
+    for q in ((6,8),(8,8),(10,8),(6,7),(8,7),(10,7)):
+        if 29 not in s.items(): break
+        if q in s.reach(): s.go(q); s.use(29,'up'); p.run('',200); s.story()
+    need(29 not in s.items(),'the statues'); s.chat(rounds=1)
+    for _ in range(40):
+        if s.scene==0xc4: break
+        p.run('',120); s.story()
+    need(s.scene==0xc4,'Dao')
+def hall(n):          # a hieroglyph from the wall of the n-th chamber; back by the pool; into its hollow
+    x=7+16*(n-1); need(s.scene==0xda,'chamber %d'%n); s.go((x,7)); p.run('up',10); p.tap(s.ok,4,30); s.text(); s.story(); need(29+n in s.items(),'hieroglyph %d'%n); through(next(i for i,w in enumerate(WARP[0xda]) if w[0]==x)); need(s.pool(),'the pool'); jewels(); through(2)
+def wing(k,form):          # down through the bricks as Shadow; the shape for the wing; its door
+    if s.pos[1]<50:
+        if s.form!=2: need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,2)
+        need(s.sink((31,29)),'through the bricks')
+    if s.form!=form: need(s.leave(k=1) is True,'Dark Space'); s.story(); s.darkspace(None,form)
+    through(k)
+def search(k,form,scenes,n=5):          # room by room to the chamber; a dead end has a pool
+    s.used={}; s.stepped=set()
+    for _ in range(n):
+        s.roam(lambda:s.scene==0xda,scenes=set(scenes)|{0xda},n=60,clear=False)
+        if s.scene==0xda: return
+        need(s.pool(),'a way on in the wing'); u,st=s.used,s.stepped; wing(k,form); s.used,s.stepped=u,st
+    need(False,'the chamber')
+@leg
+def dao():          # letter and journal; Neil; the Aura
+    s.story(); s.leave(k=0); s.story(); s.chat(rounds=1,until=lambda:38 in s.items()); need(38 in s.items(),"Father's journal"); s.use(37); s.story(); s.use(38); s.story(); jewels(); through(1); s.chat(rounds=1); need(180 in s.flags(),'Neil'); s.leave(k=0); s.story(); s.go((2,14)); p.run('left',60); need(s.travel('yramid'),'the Pyramid')
+    s.go((24,28)); s.clear(lim=6000); p.run('',200); s.story(); need(s.leave(k=0) is True,'Dark Space'); s.story(); s.bump((8,8),'up'); s.story(); need(36 in s.items(),'Aura'); s.darkspace(None,2); need(s.form==2,'Shadow')
+@leg
+def pyramid1():          # three wings as Shadow: bricks, pits, moving floors
+    wing(4,2); search(4,2,{0xd0,0xd1}); hall(2); need(s.slab(31,2),'hollow 2'); through(0); wing(5,2); search(5,2,{0xd6,0xd7}); hall(3); need(s.slab(32,3),'hollow 3'); through(0); wing(7,2); search(7,2,{0xd4,0xd5}); hall(5); need(s.slab(34,5),'hollow 5'); through(0)
+@leg
+def pyramid2():          # two wings as Will: the Spin Dash through guards and under spikes
+    wing(3,0); s.used={}; s.stepped=set(); need(s.roam(lambda:s.scene==0xcf,scenes={0xce,0xcf},n=20,clear=False),'the first wing')
+    gone(0,lambda:(s.heal(),s.go((62,21)),s.spin(None,'left')),lambda:s.pos[0]<40,'the pit of guards',n=5); s.clear(lim=2500,only=lambda a:a['t'][0]<20); nooks((9,19)); gone(0,lambda:(s.go((19,42)),s.spin(None,'right',to=lambda:s.pos[0]>50)),lambda:s.pos[0]>42,'the steep slope',n=5); need(s.ramp((49,59)),'the last leap'); through(1); hall(1); need(s.slab(30,1),'hollow 1'); through(0)
+    wing(6,0); s.used={(0xd8,0):9,(0xd9,0):9}; s.stepped=set(); need(s.roam(lambda:s.scene==0xd9,scenes={0xd8,0xd9},n=40,clear=False),'the maze of doors')
+    gone(0,lambda:(s.heal(),s.go((55,11)),s.spin(None,'right',to=lambda:s.pos[0]>90 or s.scene!=0xd9)),lambda:s.pos[0]>80,'under the spikes',n=6); through(1)
+    for i in range(16):
+        if s.pos[0]>111: break
+        if s.pos[0]>20: p.run('left',30+10*(i%4))
+        s.spin(None,'right',to=lambda:s.pos[0]>112,n=300); s.heal()
+        if s.scene!=0xdb: break
+    need(s.scene==0xdb and s.pos[0]>111,'the last humps'); through(1); hall(4); need(s.slab(33,4),'hollow 4'); through(0)
+@leg
+def pyramid3():          # the last wing as Freedan, the Jackal, the Mummy Queen
+    wing(8,1); search(8,1,{0xd2,0xd3}); hall(6); s.story(); s.use(9); p.run('',900); s.story(); p.run('',600); s.story(); need(s.slab(35,6),'hollow 6'); p.run('',900); s.story(); through(0); need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,2)
+    s.go((32,19)); p.tap(s.ok,4,30)
+    for _ in range(60):
+        if 'ump in' in s.words(): break
+        p.run('',10)
+    p.run('',40); p.tap('down',5,20); p.tap(s.ok,5,30); p.run('',400); s.settle(); s.story(); need(s.scene==0xdd,"the queen's hall"); need(s.mummy(),'the Mummy Queen'); need(s.scene==0xc8,'back in Dao')
+def gate(x,y):          # the Tower's wide doorways with a field of light: the Crystal Ring lets him pass
+    s.equip(39)
+    for z in (x,x+1,x):
+        s.go((z,y+1)); p.run('up',50); p.run('',150); s.settle()
+        if abs(s.pos[1]-y)>5 or abs(s.pos[0]-x)>5: p.run('down',20); s.story(); return
+    need(False,'the doorway at %d,%d'%(x,y))
+def dark(k,home):          # one of the five dark bosses
+    through(k); need(s.scene==home,'boss in %02x'%home); p.run('',300); s.story(); t=p.f
+    while p.f-t<60000 and s.scene==home and any(0<a['hp']<200 for a in s.actors()): s.clear(lim=1000)
+    p.run('',300); s.story(); need(s.scene!=home,'victory in %02x'%home)
+@leg
+def babel1():          # the Tower: the Crystal Ring; Castoth, the Viper, the Vampires, the Sand Fanger
+    s.chat(rounds=1,until=lambda:s.scene==0xde); p.run('',300); s.story(); need(s.scene==0xde,'the Tower'); through(0); s.talk((63,25)); s.story(); s.go((118,25)); p.run('up',40); p.run('',30); s.story(); p.run('',200); s.story()
+    for a in [a for a in s.actors() if 100<a['t'][0]<128 and a['a']!=p.w(0x9aa)]:
+        if 39 in s.items(): break
+        x,y=a['t']
+        for q in ((x,y),(x,y+1)):
+            if s.path(q) is not None: s.go(q); p.tap(s.ok,4,30); s.text(); s.story()
+    need(39 in s.items(),'Crystal Ring'); s.inner=s.inner|{0xdf}; s.equip(39); s.go((118,25)); nooks((118,24)); s.story(); through(1); need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,None,record=True)
+    dark(5,0xf2); gate(114,56); dark(6,0xf3); s.heal(); s.equip(39); s.go((14,41)); through(2)
+    def lift(n=0):
+        for q in ((7,123),(8,123),(7,124)):
+            s.go(q); y=s.px[1]
+            for _ in range(25):
+                p.run('',30)
+                if abs(s.px[1]-y)>30: p.run('',1200); s.settle(); s.story(); return
+    gone(0,lift,lambda:s.pos[1]<30,'the lift'); through(1); dark(7,0xf4); gate(74,24); through(8); p.run('',300); s.story(); need(s.sandfanger(),'the Dark Sand Fanger'); s.story(); need(s.scene==0xe0,'back in the Tower')
+@leg
+def babel2():          # the bird, the Dark Mummy Queen, to the roof
+    s.heal(); s.equip(39); s.go((22,9)); through(4); s.chat(rounds=1); p.run('',600); s.story(); through(1); through(4); p.run('',200); s.story(); need(s.mummy(home=0xf6),'the Dark Mummy Queen'); gate(42,56); through(1); p.run('',900); s.story(); s.chat(rounds=1); p.run('',400); s.story(); need(s.pos[1]<30,'the vampire'); through(3)
+    need(s.leave(k=5) is True,'Dark Space'); s.story(); s.darkspace(None,None,record=True); p.run('down',20); p.run('left',60); gate(37,24); through(3); s.chat(rounds=2,until=lambda:s.scene!=0xde); p.run('',300); s.story(); need(s.scene==0xe4,'the roof')
+    s.chat(rounds=3,until=lambda:s.scene!=0xe4); p.run('',600); s.story(); need(s.scene==0xe8,'the comet')
+@leg
+def darkgaia():          # she can be hurt for 72 frames out of 1377: hold the charge below her, let go when she opens
+    A=lambda:next((a for a in s.actors() if 0x8cf000<=a['pc']<0x8cf3a0 and 0<a['hp']<=60 and a['t'][1]<27),None); t=p.f; hp=None; miss=0
+    while p.f-t<60000 and s.scene==0xe8:
+        s.heal(); b=A()
+        if b is None: miss+=1; p.run('',8); need(miss<400,'Dark Gaia'); continue
+        miss=0; e=s.px[0]+8-b['x']
+        if b['hp']!=hp: hp=b['hp']; s.log('dark gaia',hp,'f+%d'%(p.f-t))
+        if not b['f']&0x200:
+            if abs(e)>14: p.run('left' if e>0 else 'right',2); continue
+            p.run('up',2); p.run('',1)
+            for _ in range(9):
+                p.run('up a',3); p.run('up',5); s.heal(); b=A()
+                if b is None or b['f']&0x200: break
+        elif abs(e)>5: p.run('a '+('left' if e>0 else 'right'),2)
+        else: p.run('a up',2)
+    need(s.scene==0xe5,'victory'); t=p.f
+    while p.f-t<60000 and s.scene!=0xf0: p.run('',30); s.text() if s.boxed() else None
+    need(s.scene==0xf0,'the ending'); p.run('',3000); s.show('the_end')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; name='g_full_'+kind; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('iog',name); s=IOG(p); names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
