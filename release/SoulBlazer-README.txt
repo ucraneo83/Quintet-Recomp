@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 17, 1.2.0-rc17, 2026-12-28: Windows 27A0B9BD, Linux/Steam Deck 4A57C1F9
+    New: names in the staff roll are no longer torn apart at the top of the wide picture. The top of the picture is spread to the corners only while the status line is on screen.
   Build 16, 1.2.0-rc16, 2026-12-28: Windows 9EC79BF8, Linux/Steam Deck 4DDC4AD5
     New: B turns the pages in every conversation again. In scenes in which the game leads the hero, such as the walk with the dog of GreenWood, B did nothing and only A worked. A and B do the same in every text box now, whatever the setting for A and B says.
   Build 15, 1.2.0-rc15, 2026-12-25: Windows 77B87082, Linux/Steam Deck 3F779614

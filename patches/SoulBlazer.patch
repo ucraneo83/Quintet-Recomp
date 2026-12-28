@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..b5e8eb2 100644
+index e25d8d9..3171380 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc16
++1.2.0-rc17
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -3347,7 +3347,7 @@ index ca887fc..d331092 100644
  
  void GameSessionReset(void)
 diff --git a/src/main.c b/src/main.c
-index 73073ae..6ebe464 100644
+index 73073ae..7ac2487 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -47,12 +47,15 @@
@@ -3563,7 +3563,7 @@ index 73073ae..6ebe464 100644
      return 1;
  }
  static int SbVramIdx(int layer, int tx, int ty)
-@@ -236,37 +275,191 @@ static int SbVramIdx(int layer, int tx, int ty)
+@@ -236,37 +275,200 @@ static int SbVramIdx(int layer, int tx, int ty)
      int sc = g_ppu->bgXsc[layer], base = (sc & 0xFC) << 8;
      return (base + (ty & 31) * 32 + (tx & 31) + (((tx >> 5) & 1) ? 0x400 : 0) + (((ty >> 5) & 1) ? ((sc & 1) ? 0x800 : 0x400) : 0)) & 0x7FFF;
  }
@@ -3735,6 +3735,15 @@ index 73073ae..6ebe464 100644
 +    for (int i = 1; i < 28 * 32; i++) if (m[i] != m[0]) return 0;
 +    return 1;
 +}
++/* Is the status line on screen? Its first word LEV stands in the top rows of the text layer. Without it
++ * (staff roll, stories) the top of the picture is text like the rest and must not be cut into corners. */
++static int SbStatus(void)
++{
++    const uint16_t *m = g_ppu->vram + PPU_bgTilemapAdr(g_ppu, 2);
++    for (int i = 0; i < 4 * 32 - 2; i++)
++        if ((m[i] & 0x3FF) == 0x24C && (m[i + 1] & 0x3FF) == 0x245 && (m[i + 2] & 0x3FF) == 0x256) return 1;
++    return 0;
++}
 +/* Dialogue typing. After each letter the game waits as many frames as its own speed variable $1B84 says
 + * (3 as a rule): LDA $1B84 / JSL 02:B140. Shorten the wait right there. */
 +static int g_textTick;
@@ -3762,7 +3771,7 @@ index 73073ae..6ebe464 100644
          msu1_set_track_resolver(SbMsuResolve, NULL);
          interp_bridge_add_pre_opcode_hook(0x008349, SbMsuNmi);
          interp_bridge_add_pre_opcode_hook(0x02B8F4, SbMsuSelect); interp_bridge_add_pre_opcode_hook(0x00AD33, SbMsuSelect);
-@@ -274,30 +467,16 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -274,30 +476,16 @@ static void SoulBlazerBeginFrame(unsigned n)
          interp_bridge_add_pre_opcode_hook(0x04F583, SbMsuPauseStart); interp_bridge_add_pre_opcode_hook(0x04F5C7, SbMsuPauseEnd); }
      if (!g_ppu) return;
      PpuSetWidescreenViewAnchor(g_ppu, true);
@@ -3802,7 +3811,7 @@ index 73073ae..6ebe464 100644
          /* Scrolling world view: sprites + BG2 on the main screen (menus use BG2+BG3 only), a map wider
           * than one screen, and the displayed BG2 scroll agrees with the game's camera. Anything else
           * (menus, fixed rooms, cutscenes, title) stays the authentic centred 4:3 picture. */
-@@ -306,22 +485,39 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -306,22 +494,39 @@ static void SoulBlazerBeginFrame(unsigned n)
          if (gp && span > 0 && !SbMenu_BlackEdges()) {
              SbMargins(camx, mapw, span, &l, &r);
          }
@@ -3826,7 +3835,7 @@ index 73073ae..6ebe464 100644
          if (gp && !SbMenu_BlackEdges()) {
 -            int hud = SbMenu_HudCorners();
 -            PpuSetWidescreenLayerClamp(g_ppu, 0x04);            /* BG3 (HUD/text) stays authentic 256 px */
-+            int full = SbSquares(), hud = !full && SbMenu_HudCorners();
++            int full = SbSquares(), hud = !full && SbMenu_HudCorners() && SbStatus();
 +            PpuSetWidescreenBg3Widen(g_ppu, full ? 1 : 0);
 +            PpuSetWidescreenLayerClamp(g_ppu, full ? 0x00 : 0x04);   /* BG3 (HUD/text) stays authentic 256 px */
              PpuSetWidescreenLayerMirror(g_ppu, 0x00);
@@ -3848,7 +3857,7 @@ index 73073ae..6ebe464 100644
              PpuSetWidescreenHudBottomBand(g_ppu, 0, 0);
              PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
              PpuSetWidescreenCenterBand(g_ppu, 0, 0, 0, 0);
-@@ -338,9 +534,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
+@@ -338,9 +543,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
      if (a <= 0.0) a = (double)dw / (double)dh;
      int fw = ((int)(a * 224.0 + 0.5) / 2) * 2;
      if (fw < 256) fw = 256;
@@ -3862,7 +3871,7 @@ index 73073ae..6ebe464 100644
      if (fw > kPpuMaxFrameWidth) fw = kPpuMaxFrameWidth;
      *w = fw;
  }
-@@ -446,6 +643,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -446,6 +652,7 @@ static const SnesDesktopHostGame kGameHost = {
      .want_turbo          = SoulBlazerWantTurbo,
      .begin_sim_frame     = SoulBlazerBeginFrame,
      .widescreen_supported = 1, .native_widescreen = 1,
@@ -3870,7 +3879,7 @@ index 73073ae..6ebe464 100644
      .prepare_frame = SoulBlazerPrepareFrame,
      .shader_supported = 1,
      .window_base_width = SoulBlazerWindowBaseWidth,
-@@ -454,10 +652,10 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -454,10 +661,10 @@ static const SnesDesktopHostGame kGameHost = {
      .default_config_ini = kDefaultIni,
      .configure_launcher = SoulBlazerConfigureLauncher,
      .menu_hotkey = SDLK_INSERT,
@@ -3885,7 +3894,7 @@ index 73073ae..6ebe464 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -469,5 +667,6 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -469,5 +676,6 @@ static const SnesDesktopHostGame kGameHost = {
  int main(int argc, char **argv)
  {
      msu1_set_default_auto(true);   /* MSU-1 music: inert unless sb_msu1-<N>.pcm files are present */

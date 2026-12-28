@@ -114,6 +114,7 @@ def sea1():
 @leg
 def sea2():
     s.explore(C3,sweep=False,stop=lambda:s.mid==0x29); s._stay=True; s.goto([0x28,0x29,0x2b,0x2c],0x29,(4,51),False); s.go((3,49)); p.run('down',8); p.run('',6); p.tap('b',5,60); s.text(); p.run('',900); s.settle(); s.loot(); got(32); s.go((3,23)); s.face((3,24)); p.tap('b',5,60); s.text(); p.run('',900); s._stay=False; s.settle()
+    s.go((10,36)); print('   doorkeeper',s.ask((10,39))); p.run('',200)          # he stands in a house door until spoken to
     for _ in range(4):
         s.explore([0x28,0x29,0x2b,0x2c],sweep=False,stop=lambda:s.mid==0x2c and s.path((16,10),near=True) is not None)
         if s.mid==0x2c and s.path((16,10),near=True) is not None: break
@@ -178,7 +179,7 @@ def magridd1():
         if s.boxed(): s.text()
     s._stay=False; got(40); s.arm(); s.equip(40); folk(0x1706); region(5,C6,[0x65],n=2,ok=lambda:41 in s.items()); got(41)
 @leg
-def magridd2():
+def magridd2():          # (the ship takes some twelve seconds to leave)
     s.explore(C6,sweep=False,stop=lambda:s.mid==0x65); s.arm(); s.equip(41); folk(0x175a); print(s.explore([0x64,0x65,0x6d,0x6e,0x6f,0x70])); s.goto([0x64,0x65,0x6d,0x6e,0x6f,0x70],0x70,(3,4)); s.leave(0); scene(); need(s.mid==0x71,'airship')
     for k in (0x17d8,0x17f4,0x17e6):
         P=s.people()
@@ -188,32 +189,50 @@ def magridd2():
                 if s.boxed(): s.text()
                 p.run('',50)
                 if 35 in s.items() and not s.boxed(): break
-    got(35); scene(); s.settle(); s.arm(); s.equip(35); need(s.go((23,15))=='ok','wheel'); p.run('up',6); p.run('',8); p.tap('b',5,60); s.text(); scene(); s.settle(); need(s.mid==0x72,'flight'); s.equip(53); print(s.flyer(0x940,center=(23,18),lim=40000)); p.run('',300); print(s.free(LAIR[405])); scene(); s.settle(); need(s.freed(LAIR[405]),'king')
+    got(35); scene(); s.settle(); s.arm(); s.equip(35); need(s.go((23,15))=='ok','wheel'); p.run('up',6); p.run('',8); p.tap('b',5,60); s.text(); [p.run('',30) for _ in range(60) if s.mid==0x71]; scene(); s.settle(); need(s.mid==0x72,'flight'); s.equip(53); print(s.flyer(0x940,center=(23,18),lim=40000)); p.run('',300); print(s.free(LAIR[405])); scene(); s.settle(); need(s.freed(LAIR[405]),'king')
     s.equip(35); s.go((23,15)); p.run('up',6); p.run('',8); p.tap('b',5,60); s.text(); p.run('',600); s.settle()
-    for _ in range(4):
+    for _ in range(60):
+        if s.mid==0x71: break
+        p.run('',30)
+    scene(); s.settle()
+    for _ in range(8):          # Lisa stands on the gangway until spoken to
         if s.go((38,20))=='ok': break
-        p.run('',200)
-    s.travel(0x65); s.arm(); print(s.tour([0x65])); got(63)
+        for k in list(s.people())[:3]: folk(k)
+        scene(12); p.run('',200)
+    need(s.travel(0x65)=='ok','back to the town'); s.arm(); print(s.tour([0x65])); got(63)
 @leg
 def redhot1():
     need(s.goregion(0x28),'flight'); s.arm(); s.equip(53); s.goto(C3,0x30,(18,47)); print(s.free(LAIR[142])); s.explore(C3,sweep=False,stop=lambda:s.mid==0x29); print(s.tour([0x29,0x2b,0x2c])); got(52)
 @leg
 def redhot2():
     s.explore([0x28,0x29,0x2b,0x2c],sweep=False,stop=lambda:s.mid==0x28); need(s.goregion(0x14),'flight'); s.arm(); s.equip(53); s.goto(C2+D2,0x21,(3,4)); s.sweep(); need(s.freed(LAIR[55]),'bird'); s.goregion(0x14); s.travel(0x15)
-    def bird():
-        for _ in range(60):
-            a=s.people().get(0x620); p.run('',20)
-            if a and a==s.people().get(0x620): return a
-    for t in range(16):
-        b=bird()
-        if not b: continue
-        for dx,dy in ((0,-1),(-1,0),(1,0),(0,1)):
-            n=(b[0]+dx,b[1]+dy); bl={(b[0]+i,b[1]+j) for i in range(-3,4) for j in range(-3,4)}-{(b[0]+dx*k,b[1]+dy*k) for k in range(1,5)}
-            if s.path(n,block=bl) is None: continue
-            s.go(n,block=bl); a=s.people().get(0x620)
-            if a==b and abs(a[0]-s.pos[0])+abs(a[1]-s.pos[1])==1: s.face(a); p.tap('b',5,60); s.text()
-            break
+    # The shy bird flies between two perches. It looks up only now and then, and stays when he is above it by 17 pixels or more:
+    # come from the north, stand still 24 pixels off, take the last step and speak at once.
+    P=lambda:s.people().get(0x620)
+    def rest():
+        for _ in range(150):
+            a=P(); p.run('',20)
+            if a and a==P():
+                p.run('',40)
+                if a==P(): return a
+    for t in range(24):
         if 50 in s.items(): break
+        b=rest()
+        if not b: continue
+        bl={(b[0]+i,b[1]+j) for i in range(-6,7) for j in range(-1,6)}; n=(b[0],b[1]-4)
+        if n not in s.reach(): s.go((b[0],b[1]+1)); continue          # no way from the north here: send it to the other perch
+        if s.go(n,block=bl)!='ok': continue
+        y=16*(b[1]+1)
+        for _ in range(60):
+            if y-s.px[1]<=26 or P()!=b: break
+            p.run('down',1)
+        p.run('',30+7*(t%6))
+        for _ in range(12):
+            if y-s.px[1]<=16 or P()!=b: break
+            p.run('down',1)
+        p.run('b',4); p.run('',30)
+        if s.boxed(): s.text(); p.run('',90); s.text(); p.run('',60)
+        print('   bird',b,'try',t,'got',50 in s.items(),flush=True)
     got(50); need(s.goregion(0x78),'flight')
 @leg
 def evil():

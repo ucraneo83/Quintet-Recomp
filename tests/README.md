@@ -19,6 +19,8 @@ Good places to start:
 | `stick4.py` | the stick with a thumb that is not exact, old code against new |
 | `dz3.py`, `dz4.py`, `vpad*.c` | the real launcher and game with a simulated controller |
 | `full15.sh` | every map of the three games against an older build |
-| `play/sbplay.py` | plays Soul Blazer by itself, in the emulator (`emu`) or in our program (`port`); `play/mkplay.py` makes the test copy it needs. Being written: the emulator run has reached the ending, ours is at the third region. The hero's health is refilled, everything else is played |
+| `play/sbplay.py` | plays Soul Blazer by itself from New Game to THE END, in our program (`port`) or in the emulator (`emu`), stage by stage; `play/mkplay.py` makes the test copy it needs. Ran to the end on the port on 2026-12-28. The hero's health is refilled |
+| `play/credits.py` | staff roll in the wide picture: names must not be cut up at the top (`prep`, then `check`) |
+| `play/iogplay.py`, `play/iog.py` | the same for Illusion of Gaia. Being written: the emulator run has reached Angel Village, about half of the game |
 | `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
 | `pack.py` | makes the packages |

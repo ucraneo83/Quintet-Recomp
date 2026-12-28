@@ -174,3 +174,10 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Compared with build 15 (`tests/play/btnmenu.py`, `status.py`): a button held past the end of a talk, status window, item menu, equipping: no difference.
 - The earlier tests missed it because the scripted player's buttons went in after the port's own button options. They go in where the pad's do now (`tests/play/mkplay.py`).
 - The small letters of the stumps are the original's: a second set of letters that eight texts of the game switch on. Compared with the emulator on 13 pages in both sets: same tiles, same places (`tests/play/stump.py`).
+
+## Soul Blazer played to the end; names torn in the staff roll (2026-12-28, for build 17)
+
+- Whole game played by script on the port, New Game to THE END: 3,607,061 pictures, in 26 stages from saved points (`tests/play/sbplay.py port`). No crash, no freeze. Test aid: the hero's health is refilled; everything else is really played. The stops on the way were the script's (time limits, a villager in a door, a ship that takes twelve seconds to leave, a shy bird).
+- One fault found by looking through the pictures: in the staff roll the top 46 lines were cut into left and right corners like the status line, so names were torn while they left at the top. The cut depended only on the option STATUS IN CORNERS.
+- Now it is made only while the status line is there: its first word LEV (tiles 24C, 245, 256) stands in the top rows of the text layer. Illusion of Gaia has such a guard already; Terranigma cuts nothing.
+- `tests/play/credits.py`: 14 moments of the staff roll, option on against off. Build 16: 38 of 39 pictures with text at the top cut up.
