@@ -1,7 +1,9 @@
-# Soul Blazer 1.2.0-rc18: what to test
+# Soul Blazer 1.2.0-rc19: what to test
 
 ## Please try
 
+1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
+1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. The staff roll after the last boss: names must stay whole when they leave at the top.
 1. Conversations: talk to people, turn the pages and answer questions with one button only, B or A. It must never start the same talk again by itself.
 1. GreenWood: say Yes to the dog who wants to take a walk with you, follow him and talk to him where he waits. B must turn every page to the end.
@@ -38,6 +40,7 @@ If something is wrong, make a save state just before it and send the file from t
 - The hero moved towards and away from both side walls on all 69 scrolling maps: no crash. The edge of the picture rests in 114 of 138 cases (74 before the fixes); in the others clouds, mist, water or enemies move there. The first caves of the valley and the mountain also at 16:9.
 - The seven boss rooms, 27 seconds of fighting each: no difference in behaviour.
 - Save states loaded at 11 moments of a map change: no freeze.
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. A zip with the wrong game or with two games is explained in the launcher.
 

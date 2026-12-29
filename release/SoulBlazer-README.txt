@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 19, 1.2.0-rc19, 2026-12-29: Windows 9C8EE506, Linux/Steam Deck 892DB07F
+    New: the launcher and the settings menu have the colours of the title screen. New page ACCESSIBILITY in the settings menu: REDUCED FLASHING, off by default, calms flashing of the whole picture; at MAXIMUM also single flashes and fades. Small flashes stay, it is no guarantee. With the option off the game's picture is the same as in build 18.
   Build 18, 1.2.0-rc18, 2026-12-29: Windows 1C48E8B2, Linux/Steam Deck 343AE865
     New: on Linux and the Steam Deck the program starts on older systems again (glibc 2.35 or newer): since 2026-12-25 it had asked for 2.43 by mistake. The game itself is the same as in build 17.
   Build 17, 1.2.0-rc17, 2026-12-28: Windows 27A0B9BD, Linux/Steam Deck 4A57C1F9

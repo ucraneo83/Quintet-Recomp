@@ -1,7 +1,9 @@
-# Illusion of Gaia 1.1.0-rc15: what to test
+# Illusion of Gaia 1.1.0-rc16: what to test
 
 ## Please try
 
+1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
+1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. Save states: save, play on for ten minutes or more, then load. The game must go on at once and the music must be that of the place where you saved.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
@@ -26,6 +28,7 @@ If something is wrong, make a save state just before it and send the file from t
 - All 198 scenes that have an entrance, compared with an emulator at three moments: 512 of 594 pictures identical, the others the same scene a few frames apart.
 - The same tour in 1280x800 widescreen, with and without the corrected strips: the original 256 columns never change.
 - Save states loaded at 20 moments of a scene change: no freeze (before the fix it froze at 80 to 120 frames).
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. A zip with the wrong game or with two games is explained in the launcher.
 

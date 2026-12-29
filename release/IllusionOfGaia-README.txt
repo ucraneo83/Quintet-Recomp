@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 16, 1.1.0-rc16, 2026-12-29: Windows 18CDAF92, Linux/Steam Deck 27F37D42
+    New: the launcher and the settings menu have the colours of the title screen. New page ACCESSIBILITY in the settings menu: REDUCED FLASHING, off by default, calms flashing of the whole picture; at MAXIMUM also single flashes and fades. Small flashes stay, it is no guarantee. With the option off the game's picture is the same as in build 15.
   Build 15, 1.1.0-rc15, 2026-12-29: Windows D8D26DFB, Linux/Steam Deck AD2D2735
     New: on Linux and the Steam Deck the program starts on older systems again (glibc 2.35 or newer): since 2026-12-25 it had asked for 2.43 by mistake. The game itself is the same as in build 14.
   Build 14, 1.1.0-rc14, 2026-12-29: Windows 8FA5953B, Linux/Steam Deck F0FDCBBA
