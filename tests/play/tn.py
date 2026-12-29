@@ -86,6 +86,7 @@ class TN:
             if still>8: break
         if s.pos!=t: b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+1
         return s.pos==t
+    RUSH={0x151:'down right'}          # rooms where somebody leaps at him in the doorway: keep running as he comes in
     def go(s,dst,near=False,lim=400):
         V={}
         for _ in range(lim):
@@ -96,7 +97,7 @@ class TN:
             if not w: return 'ok'
             v=(s.pos,w[0]); V[v]=V.get(v,0)+1
             if V[v]>3: s.bad.setdefault(m,{})[v]=9; V[v]=0; continue          # going in circles, as between two jumps over one hole
-            if s.step(w[0]) is None: s.p.run('',90); return 'map'
+            if s.step(w[0]) is None: s.p.run(s.RUSH.get(s.map,''),190 if s.map in s.RUSH else 90); return 'map'
         return 'stuck'
     def leave(s,k=None,to=None):
         m=s.map; best=None
@@ -140,7 +141,7 @@ class TN:
                     z=s.px; s.p.run(d,24); s.p.run('',4)
                     if s.map==m and s.px!=z: s.go(q)
             if s.map!=m: break
-        if s.map!=m: s.p.run('',120); s.log('exit %x -> %x'%(m,s.map),s.pos); return True
+        if s.map!=m: s.p.run(s.RUSH.get(s.map,''),190 if s.map in s.RUSH and r!='map' else 120); s.log('exit %x -> %x'%(m,s.map),s.pos); return True
         return r
     # -- text boxes: letters are drawn 12 pixels wide into the third layer; the script knows them by their shape
     FONT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tnfont.json'); font=None; new={}
@@ -633,6 +634,7 @@ class TN:
                     s.p.run('up',30); s.p.run('',6); s.p.run('a',5); s.p.run('',120); s.story(); n+=1; s.log('switch',o['t'],hex(o['pc']),any(z['pc']==o['pc'] for z in s.objects()) and 'not moved' or 'thrown'); break
         return n
     BLOCK={0x90fa1d}
+    PUSH={(0x14f,(8,10)):'left'}
     def blocks(s):
         """blocks in the way: push one when ground not yet reachable lies behind it"""
         n=0
@@ -645,6 +647,9 @@ class TN:
                     for q in ((x-a,y-b),(x-2*a,y-2*b)):
                         z=[(x+a*k,y+b*k) for k in (1,2,3)]
                         if q in R_ and z[0] not in R_ and s.free(*z[0]) or q in R_ and z[1] not in R_ and s.free(*z[1]): c=c or (o['t'],q,d)
+            for (m,t),d in s.PUSH.items():          # those that must go although the ground behind can be reached another way
+                q=(t[0]-D[d][0],t[1]-D[d][1])
+                if m==s.map and (m,t) not in s.pushed and any(o['t']==t and o['pc'] in s.BLOCK for o in s.objects()) and s.path(q) is not None: c=(t,q,d)
             if not c: return n
             t,q,d=c; s.pushed.add((s.map,t)); a=s.go(q); s.p.run(d,110); s.p.run('',60); s.story(); n+=1; s.log('block pushed at',t,d,a,s.pos,'now',len(s.reach()),'tiles')
         return n
@@ -1378,6 +1383,20 @@ class TN:
             if s.pos==q: s.p.run('',8); q0=None
             else: q0=q
         s.p.run('',120); s.story(); s.log('flower %x: %d, now %d'%(m,n,len(F())),s.pos); return n-len(F())
+    _step12=step
+    def step(s,d):
+        if d!='down' or s.kind(*s.pos)==13 or s.kind(s.pos[0],s.pos[1]+1)!=13: return s._step12(d)
+        x,y=s.pos; a=s.map          # onto a vine from above: he gets a grip only from a little beside it
+        for k,far in (('left',-6),('right',6)):
+            for _ in range(24):
+                e=s.px[0]-x*16-far
+                if abs(e)<=1: break
+                s.p.run('left' if e>0 else 'right',1)
+            for _ in range(5):
+                s.p.run('down',6)
+                if s.map!=a: return None
+                if s.pos==(x,y+1): return True
+        return s._step12(d) if s.pos==(x,y) else False
     SOIL={}
     TREK=1e9
 def chestlist(m):

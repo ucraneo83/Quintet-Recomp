@@ -339,11 +339,22 @@ def worldto(m): world(next(i for i,e in enumerate(exits(2)) if e[4]==m)); need(s
 @leg
 def guiana():          # through the Guiana pass and north over the isthmus to GreCliff
     worldto(0x208); s.fight(lim=3000); s.loot(); need(s.leave(k=0) is True and s.map==2,'west of the pass'); s.story(); worldto(0x147)
+def wear(m,room,what):          # open the box in room m: first away from the door and the enemies beaten, or they push him out
+    for _ in range(5):
+        if s.map!=m: s.leave(to=m); s.story()
+        if s.map!=m: continue
+        s.aside(); s.fight(lim=2500); s.story()
+        if s.map==m and s.box(room,what): return
+    need(False,'%s on'%what)
 def via(*K):          # doors by their number and the room behind
     for k,m in K:
-        for _ in range(5):
+        src=s.map
+        for t in range(9):
             if s.map==m: break
-            s.fight(lim=2500); s.bad.clear(); s.leave(k=k); s.story()
+            if s.map!=src: s.leave(to=src); s.story()          # pushed back through a door
+            if s.map!=src: continue
+            if t%3==0: s.fight(lim=2500)
+            if s.map==src: s.bad.clear(); s.leave(k=k); s.story()
         need(s.map==m,'to %x by door %d, now in %x at %s'%(m,k,s.map,s.pos))
 @leg
 def grecliff1():          # boulders that are monsters; swimming to the cave of the Rock Spear
@@ -351,7 +362,7 @@ def grecliff1():          # boulders that are monsters; swimming to the cave of 
     for _ in range(4):
         s.blocks(); s.rocks()
         if s.path((5,29)) is not None: break
-    via((0,0x147),(4,0x14f),(1,0x147),(3,0x14f),(4,0x151)); need(s.box('Item','Leaves'),'the leaves on'); TN.swim=True; via((2,0x150),(0,0x14b),(3,0x158),(1,0x159)); s.aside(); s.fight(lim=3000); s.rocks(); via((0,0x157)); s.fight(lim=2500); s.rocks(); s.loot(); need(have('RocSpear'),'the Rock Spear')
+    via((0,0x147),(4,0x14f),(1,0x147),(3,0x14f)); wear(0x14f,'Item','Leaves'); TN.swim=True; via((4,0x151),(2,0x150),(0,0x14b),(3,0x158),(1,0x159)); s.aside(); s.fight(lim=3000); s.rocks(); via((0,0x157)); s.fight(lim=2500); s.rocks(); s.loot(); need(have('RocSpear'),'the Rock Spear')
     s.box('Weapon','Roc'); TN.rocspear=True; s.crush(); via((0,0x159),(1,0x158),(0,0x14b))
 @leg
 def grecliff2():          # through the dark boulders to the shaft; down its arms
@@ -407,13 +418,13 @@ if __name__=='__main__':
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     for f in LEGS[i0:]:
-        t=p.f; e=None; got0=set(TN.got)          # what he had when the stage began
+        t=p.f; e=None; got0=set(TN.got); push0=set(s.pushed)          # what he had when the stage began
         for k in range(3):
             try: f(); e=None; break
             except Fail as x:
                 e=x; print('attempt',k+1,'of',f.__name__,repr(x),hex(s.map),s.pos,flush=True)
                 if f is LEGS[0] or k==2: break
-                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; TN.got=set(got0); p.run('',37*(k+1))
+                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))
             except Dead as x: e=x; break
         if e: print('FAILED',f.__name__,repr(e)); p.save('failed'); break
         p.save('leg_'+f.__name__); print('leg',f.__name__,'ok',p.f-t,'frames f%d'%p.f,hex(s.map),s.pos,'hp',s.hp,flush=True)
