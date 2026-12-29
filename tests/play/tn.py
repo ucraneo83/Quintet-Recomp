@@ -32,7 +32,13 @@ class TN:
         W,H_=s.size
         if not(0<=x<W and 0<=y<H_): return 0xffff
         return s.w(s.w(0x832)+(y*W+x)*2)
-    def kind(s,x,y): c=s.cell(x,y); return 63 if c==0xffff else c>>10&31
+    _gk=None; _gr=()
+    def kind(s,x,y):
+        """what the ground is like; the whole room is read once per picture (cell by cell it took minutes in a big room)"""
+        k=(id(s.p),s.p.f,s.p.loads)
+        if s._gk!=k:
+            W,H_=s.size; a=s.w(0x832); g=np.array(s.p.ram[a:a+W*H_*2]).view(np.uint16).reshape(H_,W); s._gr=np.where(g==0xffff,63,g>>10&31).tolist(); s._gk=k
+        g=s._gr; return g[y][x] if 0<=y<len(g) and 0<=x<len(g[0]) else 63
     swim=False          # True: he wears the Giant Leaves
     ROPES=set(range(0x115,0x11c))          # kind 9 is a tightrope there, elsewhere poisoned mire
     def free(s,x,y): return (s.kind(x,y) in s.open_ and (s.kind(x,y)!=9 or s.swim or s.map in s.ROPES) or s.kind(x,y)==12 and (x,y) in s.stairs()) and (x,y) not in s.wall.get(s.map,())
@@ -1483,8 +1489,8 @@ class TN:
         while s.map==m:
             c=[o for o in s.carriers() if o['a'] not in no and s.reach_near(o['t'])]
             if not c: return n
-            a=c[0]['a']; T=s.p.f; k=c[0]['t']
-            while s.map==m and s.p.f-T<lim:
+            a=c[0]['a']; T=s.p.f; k=c[0]['t']; idle=0
+            while s.map==m and s.p.f-T<lim and idle<30:
                 o=next((o for o in s.carriers() if o['a']==a),None); s.heal()
                 if o is None: s.p.run('',200); s.story(); n+=1; s.log('soul at',k,'%x'%m,s.p.f-T); break
                 if s.boxed(): s.text(); continue
@@ -1497,7 +1503,8 @@ class TN:
                 q=min(R,key=w)
                 f=s.p.f
                 if q!=s.pos: s.go(q)
-                if s.p.f==f: s.p.run('',4)
+                if q==s.pos or s.p.f==f: idle+=1; s.p.run('',4)          # behind a hedge: no nearer than this
+                else: idle=0
             else: no.add(a)
         return n
     SOIL={}

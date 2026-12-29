@@ -51,7 +51,9 @@ class Play:
     def save(s,n):
         os.makedirs(s.d+'/st',exist_ok=True); s._path(s.path(n)+'.sav'); s._op(1); assert s.h[7]==1,'save failed'
         json.dump({'f':s.f,'hist':s.hist},open(s.path(n)+'.json','w'))
+    loads=0
     def load(s,n):
+        s.loads+=1
         s._path(s.path(n)+'.sav'); s._op(2); assert s.h[7]==1,'load failed'
         j=json.load(open(s.path(n)+'.json')); s.f,s.hist=j['f'],[list(x) for x in j['hist']]
     def _path(s,p): b=p.encode()+b'\0'; s.a[OPATH:OPATH+len(b)]=np.frombuffer(b,np.uint8)
@@ -105,7 +107,9 @@ class Emu(Play):
     def poke(s,a,v): v=bytes(v); s.ram[a:a+len(v)]=np.frombuffer(v,np.uint8); s.hist.append(['poke',a,v.hex()])
     def save(s,n):
         os.makedirs(s.d+'/st',exist_ok=True); s.e.save_state(s.path(n)+'.sav'); json.dump({'f':s.f,'hist':s.hist},open(s.path(n)+'.json','w'))
+    loads=0
     def load(s,n):
+        s.loads+=1
         s.e.load_state(s.path(n)+'.sav'); j=json.load(open(s.path(n)+'.json')); s.f,s.hist=j['f'],[list(x) for x in j['hist']]
     def pic(s,b='',n=1):
         s.run(b,n); w,h,p=s.e.rgb(); return np.frombuffer(p,np.uint8).reshape(h,w,3).copy()
