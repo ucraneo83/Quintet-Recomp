@@ -10,7 +10,7 @@ Built in Ubuntu (WSL). Each game: clone the original at the commit below with it
 
 All patches were checked against clean copies of these commits.
 
-- Linux and Steam Deck: see `tests/rc1.sh`. The important options are `SNESRECOMP_INTERPRETER_ONLY=ON` (no code made from a ROM in the program) and `patches/glibc_compat.h` (runs on systems with glibc 2.35 or newer).
+- Linux and Steam Deck: see `tests/rc1.sh`. The important options are `SNESRECOMP_INTERPRETER_ONLY=ON` (no code made from a ROM in the program) and `patches/glibc_compat.h` (runs on systems with glibc 2.35 or newer). `tests/pack.py` stops when a program asks for more: `objdump -T PROGRAM | grep 'GLIBC_2\.\(3[6-9]\|4\)'` names the functions, and each needs a line in that header.
 - Windows: see `tests/win1.sh`, with llvm-mingw and `patches/toolchain.cmake`.
 - Packages: `tests/pack.py`. It also checks that no ROM data is inside.
 

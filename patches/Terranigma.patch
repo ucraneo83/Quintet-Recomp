@@ -23,12 +23,12 @@ index 380b811..80e00a9 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 6e8bf73..2a9df1b 100644
+index 6e8bf73..8bd6165 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc13
++0.2.0-rc14
 \ No newline at end of file
 diff --git a/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml b/mods/preloaded/packages/terranigma.speed50/1.0.0/manifest.toml
 new file mode 100644

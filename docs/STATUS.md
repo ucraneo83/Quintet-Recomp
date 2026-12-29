@@ -197,3 +197,9 @@ Also: a simulated controller can now be attached to the real launchers and games
 - `tests/stick6.py` cuts the function out of the source and drives it with an inexact thumb: diagonals missed 11.2 % before, 1.7 % now; straight walks wrong 0.0 % before, 0.2 % now. A real thumb was not measured.
 - In the running game (`tests/play/stickrun.py`, simulated controller, 22 angles): build 13 gives a plain sideways direction at 34, 146, 214 and 326 degrees; build 14 is right at all 22. The update of stored values: `tests/dz5.py`.
 - Soul Blazer is unchanged.
+
+## Linux programs that asked for too new a system library (2026-12-29; Soul Blazer build 18, Gaia 15, Terranigma 14)
+
+- The stick code of 2026-12-25 uses `remainder()`, which has a newer version in glibc 2.43, the library of the machine that builds. It was missing in `patches/glibc_compat.h`, so the Linux programs of all three games asked for 2.43 instead of 2.35 and would not start on an older system (releases rc14 to rc21, as far as the kept programs show). Found by a question from another project, not by a test: nothing had looked at the version again after the header was written.
+- The header has the function now (and `asinf`, `log10f`, which other snesrecomp projects need). `tests/pack.py` refuses to pack a program that asks for more than 2.35.
+- Windows was not affected.

@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 14, 0.2.0-rc14, 2026-12-29: Windows E0B47969, Linux/Steam Deck 1E407DFD
+    New: on Linux and the Steam Deck the program starts on older systems again (glibc 2.35 or newer): since 2026-12-25 it had asked for 2.43 by mistake. The game itself is the same as in build 13.
   Build 13, 0.2.0-rc13, 2026-12-29: Windows 4004DA56, Linux/Steam Deck 8EBFFDDE
     New: the stick was too tight. A diagonal has 40 degrees now instead of 30, and out of a straight walk it no longer has to be hit within 14 degrees; the stick reacts from 30% of its travel instead of 40%. A value you chose yourself stays (settings menu, Select + L3, CONTROLS, STICK DEAD ZONE).
   Build 12, 0.2.0-rc12, 2026-12-25: Windows FB59A859, Linux/Steam Deck 41A757AF

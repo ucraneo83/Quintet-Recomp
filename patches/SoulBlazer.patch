@@ -16,7 +16,7 @@ index e25d8d9..3171380 100644
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc17
++1.2.0-rc18
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644

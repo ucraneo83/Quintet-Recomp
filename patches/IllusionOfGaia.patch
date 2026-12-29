@@ -25,12 +25,12 @@ index 49b4e3d..11f7382 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 7dea76e..1545be6 100644
+index 7dea76e..ddeda6f 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc14
++1.1.0-rc15
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..867c639 100644

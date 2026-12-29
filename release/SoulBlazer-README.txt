@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 18, 1.2.0-rc18, 2026-12-29: Windows 1C48E8B2, Linux/Steam Deck 343AE865
+    New: on Linux and the Steam Deck the program starts on older systems again (glibc 2.35 or newer): since 2026-12-25 it had asked for 2.43 by mistake. The game itself is the same as in build 17.
   Build 17, 1.2.0-rc17, 2026-12-28: Windows 27A0B9BD, Linux/Steam Deck 4A57C1F9
     New: names in the staff roll are no longer torn apart at the top of the wide picture. The top of the picture is spread to the corners only while the status line is on screen.
   Build 16, 1.2.0-rc16, 2026-12-28: Windows 9EC79BF8, Linux/Steam Deck 4DDC4AD5

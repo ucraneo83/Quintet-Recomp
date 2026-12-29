@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 15, 1.1.0-rc15, 2026-12-29: Windows D8D26DFB, Linux/Steam Deck AD2D2735
+    New: on Linux and the Steam Deck the program starts on older systems again (glibc 2.35 or newer): since 2026-12-25 it had asked for 2.43 by mistake. The game itself is the same as in build 14.
   Build 14, 1.1.0-rc14, 2026-12-29: Windows 8FA5953B, Linux/Steam Deck F0FDCBBA
     New: the stick was too tight. A diagonal has 40 degrees now instead of 30, and out of a straight walk it no longer has to be hit within 14 degrees; the stick reacts from 30% of its travel instead of 40%. A value you chose yourself stays (settings menu, Select + L3, CONTROLS, STICK DEAD ZONE).
   Build 13, 1.1.0-rc13, 2026-12-28: Windows A7E1223B, Linux/Steam Deck AB91D4E4
