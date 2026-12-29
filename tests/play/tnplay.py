@@ -953,6 +953,42 @@ def byghost(lim=3000):          # without the seal a ghost carries him to the ga
         if not o: return False
         dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-16; p.run((('right' if dx>4 else 'left' if dx<-4 else '')+' '+('down' if dy>4 else 'up' if dy<-4 else '')).strip(),4)
     p.run('',100); s.loaded(); s.story(); return s.map!=m
+import time
+def cursed(): return bool(p.ram[0x66d]&8)
+def uncurse():          # a cursed hero cannot strike: a Stardew
+    for _ in range(3):
+        if not cursed(): return True
+        s.box('Item','tardew'); 
+        if cursed(): p.run('x',4); p.run('',60); s.story(lim=300)
+    return not cursed()
+def fight2(lim=3000):          # with an eye on the curse
+    t=p.f
+    while p.f-t<lim:
+        uncurse(); a=p.f; s.fight(lim=300); s.story(lim=300)
+        if p.f-a<60: break
+XPV=lambda:int('%x%04x'%(p.ram[0x692],s.w(0x690)))
+def train2(want,ka,kb,T=60,lim=1500,log=True):          # between two rooms, with an eye on the curse
+    t1=time.time(); f=p.f; x=XPV(); lv=int(p.ram[0x656]); n=0; rooms=(s.map,)
+    while p.ram[0x656]<want and time.time()-t1<T:
+        fight2(lim); s.story(lim=300); s.bad.clear(); m=s.map; k=ka if m==rooms[0] else kb; r=s.leave(k=k); p.run('',10); s.loaded(); s.story(lim=300); n+=1
+        if int(p.ram[0x656])!=lv: lv=int(p.ram[0x656]); print('  LEVEL',lv,XPV(),p.f-f,int(time.time()-t1),flush=True)
+        if s.map==m: n+=100; s.go(s.pos)
+    if log: print('train',hex(rooms[0]),'exp',XPV()-x,'in',p.f-f,'frames',round(time.time()-t1),'s, rooms',n,'gems',hex(s.w(0x694)),flush=True)
+    return p.ram[0x656]>=want
+def buy(x,y,i,n=1,wait=60):          # at the clerk above (x,y): the i-th of the goods, n pieces; returns the gems spent
+    g=lambda:int('%x'%s.w(0x694)); g0=g(); s.go((x,y)); p.run('up',12); p.run('',8); p.run('a',4); p.run('',50); p.run('a',4); p.run('',wait)
+    for _ in range(i): p.run('right',4); p.run('',50)
+    for _ in range(n-1): p.run('up',4); p.run('',20)
+    p.run('a',4); p.run('',50); p.run('a',4); p.run('',70)
+    for _ in range(5): p.run('b',4); p.run('',50)
+    s.story(); return g0-g()
+@leg
+def train20():          # the level decides: at 18 nothing hurts the knights of Sylvain Castle, at 20 the silver pike does. Louran's dead are the quickest teachers
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); m=s.map
+    for _ in range(8):
+        if train2(20,3,0,T=100): break
+        if s.map!=m: s.bad.clear(); s.leave(to=m); arrive()
+    need(p.ram[0x656]>=20,'level 20'); s.bad.clear(); s.map==m or s.leave(to=m); arrive(); need(s.map==m,'back in the street')
 @leg
 def louran3():          # the southeast: ghosts, crates, Hedyn and the books, the hole, the Holy Seal
     TN.CLAWS=TN.swim=TN.rocspear=True
@@ -1184,6 +1220,76 @@ def storkolm():          # the other side of the lake; the wolves; the portrait
 @leg
 def loire5():          # the mirage of her parents; Elle speaks; the king's secret; the dream
     TN.CLAWS=TN.swim=TN.rocspear=True; need(gate3((8,12),'down',14,'right right'),'out of Norfest'); toloire(); need(way(0x9c,0x9d,0xac,0xab),'upstairs'); s.story(); s.chat(); s.story(); need(way(0xab,0xa8),'the audience'); b=next(o for o in s.objects() if o['pc']>>8==0x94a4); s.talk(b['a']); quiet(12,160); need(s.map==0xc6,'morning at the inn')
+def knight(lim=60000,tx=-14,ty=44,face='up',log=False):          # the armoured one: a blow, then wait until the shield comes down
+    o=next((o for o in s.objects() if o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000),None)
+    if not o: return False
+    a=o['a']; f=p.f; n=0; hl=s.w(0x1102a+a)
+    while p.f-f<lim:
+        o=next((q for q in s.objects() if q['a']==a and q['pc']>>12==0x8ea),None); h=s.w(0x1102a+a)
+        if not o or not 0<h<1000: return True
+        if log and h<=hl-20: print('  ',h,p.f-f,s.px); hl=h
+        if o['f']&0x20 or o['pc']&0xffff in range(0xabc0,0xac20): p.run('down',4); continue          # he keeps it up while someone stands within 48 px
+        dx=o['x']+tx-s.px[0]; dy=o['y']+ty-s.px[1]
+        if abs(dx)>6 or abs(dy)>6:
+            b=('right ' if dx>4 else 'left ' if dx<-4 else '')+('down' if dy>4 else 'up' if dy<-4 else ''); z=s.px; p.run(b.strip(),2); n=n+1 if s.px==z else 0
+            if n>20: s.go((54,16)); n=0
+            continue
+        p.run(face,2); p.run(face+' a',3); p.run('',16)
+    return False
+def tosyl():          # from Litz to the castle beside it
+    need(s.leave(to=2) is True or s.map==2,'out of Litz'); p.run('',30); s.loaded(); far(33,98)
+    for i in range(30):
+        if s.map!=2: break
+        slide((528,1552),(528,1538),n=160)
+    arrive(); return s.map==0x1d6
+def fountain():          # hear everybody around the fountain of Loire
+    for o in [o for o in s.folk() if 26<=o['t'][0]<=40 and 18<=o['t'][1]<=40][:12]: s.talk(o['a']); s.story()
+    quiet(3,14)
+def into(m,lim=3000):          # into the next room, and beat what is there
+    need(way(s.map,m),'into '+hex(m)); s.story(); fight2(lim); s.story()
+@leg
+def loire6():          # the king is dead; Jean and Louis stand for election; Ark's vote decides
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xc6,0xc4,0xc3),'down in the inn'); s.story(); s.chat(); s.story(); need(way(0xc3,0xbe),'the town'); s.story(); s.chat(); quiet(4,14)
+    need(way(0xbe,0xc3,0xbe),'a house and out again'); s.story(); need(s.flag(0x7b),'the election is on'); s.go((32,23)); Q=lambda:[o['t'] for o in s.folk() if 31<=o['t'][0]<=33 and 19<=o['t'][1]<=23]
+    for k in range(80):          # stand in line; Jean is the first answer
+        if s.flag(0x7e): break
+        if s.boxed(): s.story(lim=2500)
+        y=s.pos[1]
+        if y>21 and not [t for t in Q() if 0<y-t[1]<=2]: p.run('up',10)
+        p.run('',30)
+        if y<=21 and k%3==0: p.run('up',4); p.run('a',4); p.run('',20)
+    need(s.flag(0x7e),'he has voted'); fountain(); need(way(0xbe,0xc3,0xbe),'a house and out again'); fountain(); need(s.flag(0x81),'Jean has won')
+@leg
+def litz():          # through the empty toll gate to the harbour town; what the castle asks for: the silver pike, Stardews against the curse
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.go((31,59)); t=p.f
+    while s.map==0xbe and p.f-t<300: p.run('down',2)
+    while s.map!=2 and p.f-t<600: p.run('left',2)
+    hold('left',lambda:s.px[0]<=562 and 1430<s.px[1]<1450,400); hold('down',lambda:False,120); arrive(); need(s.map==0x71,'the toll gate')
+    need(gate3((8,27),'down',16),'through the gate'); far(30,97); slide((472,1576),(472,1590)); arrive(); need(s.map==0x38e,'Litz'); s.chat(); s.story(); s.loot(); need(way(0x38e,0x392),'the inn'); s.chat(); s.story()
+    need(way(0x392,0x38e,0x393),'the tavern'); s.chat(); s.story(); need(way(0x393,0x38e,0x395,0x396),'the hospital'); s.chat(); s.story(); need(way(0x396,0x395,0x38e,0x390),'the shop')
+    need(buy(8,25,1)==1200,'the silver pike'); need(buy(6,25,4,9)==270,'nine Stardews')
+    if int('%x'%s.w(0x694))>=980: buy(8,25,0)
+    need(s.box('Weapon','ike'),'the pike'); need(way(0x390,0x38e),'out of the shop')
+@leg
+def sylvain1():          # the hall, the paintings without eyes, the dark chapel: four skeletons and a soul that looks for its body
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); need(tosyl(),'Sylvain Castle'); fight2(1500); into(0x1d8,2500); into(0x1e5); into(0x1e2,600); into(0x1e4); need(way(0x1e4,0x1ea),'the dark chapel'); uncurse()
+    s.go((15,17)); s.go((15,15)); s.story(); O=lambda:[o for o in s.objects() if o['pc']>>12==0x8eb and s.w(0x1102a+o['a'])]
+    for _ in range(40):
+        A=O(); fight2(600); s.story(lim=200)
+        if A and not O(): break
+        if A and abs(A[0]['x']-s.px[0])>60: s.bad.clear(); s.go((20,21) if A[0]['x']>s.px[0] else (11,21))
+    need(not O(),'the four skeletons'); s.bad.clear(); s.go((15,17)); s.go((15,15)); s.story()
+    for _ in range(4):
+        if s.flag(0x149): break
+        o=next((o for o in s.objects() if o['pc']>>8 in(0x919d,0x919e)),None)
+        if o: s.talk(o['a'])
+        quiet(3,12)
+    need(s.flag(0x149),'the soul comes along')
+@leg
+def sylvain2():          # the king's rooms; the statue wants its soul back; the bridge
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); into(0x1e4,1500); into(0x1e2,300); into(0x1e3); s.loot(); s.story(); need(way(0x1e3,0x1e2,0x1e5,0x1d8),'back to the hall'); s.bad.clear(); need(s.leave(k=3) is True,'the upper door'); arrive()
+    s.go((54,16)); s.story(); s.go((54,15)); quiet(3,12); p.run('up',30); quiet(3,12); need(knight(),'the statue'); quiet(4,20)
+    s.bad.clear(); need(s.leave(k=0) is True and s.map==0x1d8,'back to the hall'); arrive(); s.bad.clear(); need(s.leave(k=4) is True,'the lower door'); arrive(); into(0x1df,600)
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
