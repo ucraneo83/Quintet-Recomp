@@ -1561,7 +1561,7 @@ def lognum():          # how many he carries: the bag is a list of (thing, numbe
 def logs(n,visits=150,save=None):          # Gumin: about one small creature in fifty has a log; the stump near the entrance is the quickest
     for v in range(visits):
         if lognum()>=n: return True
-        s.bad.clear(); s.go((12,20)); slime((12,20))
+        p.run('',1+v*13%37); s.bad.clear(); s.go((12,20)); slime((12,20))          # not always at the same beat
         if v%5==0: print('  visit',v,'logs',lognum(),p.f,flush=True); save and p.save(save)
         if not regumin(): return False
     return lognum()>=n
@@ -1666,6 +1666,23 @@ def liotto():          # along the shore, through Guiana to the town of carnival
     for q in ((19,6),(18,6),(19,7)):
         if lie(q,'left'): break
     quiet(5,40); s.bad.clear(); s.leave(k=0); p.run('',10); s.loaded(); s.story(); s.bad.clear(); s.leave(k=0); s.loaded(); s.story(); need(way(0x3bc,0x3bd),'the hill at night'); s.story(); quiet(3,20); need(way(0x3bd,0x3bc),'down again')
+def climbout():          # from the big fish up to the mermaids; after every door first a step away from it
+    for n in range(24):
+        m=s.map
+        if m==0x21d: return s.map==0x21d
+        if m==0x220: s.bad.clear(); s.go((7,5)); p.run('up',60)
+        elif m==0x21f:
+            p.run('down',26)
+            if s.map!=m: s.loaded(); continue
+            s.bad.clear(); s.leave(k=0)
+        elif m==0x21e:
+            p.run(('down','left','right')[n%3],26)
+            if s.map!=m: s.loaded(); continue
+            p.run('down',20)
+            if s.map!=m: s.loaded(); continue
+            s.bad.clear(); s.go((3,14)); s.bad.clear(); s.leave(k=0)
+        s.loaded()
+    return s.map==0x21d
 @leg
 def mermaid():          # the captain's boat for whoever beats the monsters of the Mermaid Tower
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('down',20)
@@ -1683,15 +1700,7 @@ def mermaid():          # the captain's boat for whoever beats the monsters of t
         if s.map==0x21f: s.bad.clear(); s.leave(k=1); p.run('down',60); s.loaded()
         if s.map==0x220 and fish(12000): break
     need(s.map==0x220,'the big fish'); quiet(4,20)
-    for _ in range(6):
-        if s.map!=0x220: break
-        s.bad.clear(); s.go((7,5)); p.run('up',60)
-    s.loaded(); need(s.map==0x21f,'up again')
-    for _ in range(6):          # out of the doorway at once, or it takes him back
-        if s.map==0x21f: s.bad.clear(); s.leave(k=0); s.loaded()
-        p.run('down',30); p.run('',6)
-        if s.map==0x21e and s.pos[1]>=6: break
-    s.bad.clear(); s.go((3,14)); s.bad.clear(); need(s.leave(k=0) is True and s.map==0x21d,'the mermaids'); s.loaded(); p.run('down',30); s.chat(); s.story(); s.loot(); s.story(); need(have('Engagement') and have('SeaSpear'),'the ring and the spear')
+    need(climbout(),'the mermaids'); s.loaded(); p.run('down',30); s.chat(); s.story(); s.loot(); s.story(); need(have('Engagement') and have('SeaSpear'),'the ring and the spear')
     s.bad.clear(); s.leave(k=0); p.run('',30); s.loaded(); need(s.map==0x21c,'the top'); pg(376,170); w=floorway((22,41)); need(w,'a way over the floor')
     for q in w:
         if s.map!=0x21c: break
