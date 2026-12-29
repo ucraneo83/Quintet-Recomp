@@ -991,6 +991,21 @@ def louran4():          # the northwest: through the houses to the graves; Temji
         s.story(lim=2500); p.run('',40); s.heal()
         if s.flag(0x152) and not s.busy() and not s.boxed(): break
     need(s.flag(0x152),"Meihou's thanks")
+@leg
+def taklama():          # the nomads know the way: triangle stones, the snake, the dragon skulls, the giant skull; at a run, the desert counts the time
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0x1a6,0x1a4),'the gate'); s.bad.clear(); s.leave(to=2); p.run('',30); s.loaded(); s.story(); need(s.map==2,'out of Louran'); p.run('down',30); p.run('',4); W={}
+    for _ in range(5):
+        if s.trek((95*16+8,79*16+8),wall=W,cell=8) is not None or s.map!=2: break
+    s.loaded(); s.story(); need(s.map==0x88,'the nomads'); s.chat(); s.story(); s.bad.clear(); s.leave(to=2); p.run('',30); s.loaded(); s.story(); need(s.map==2,'out of the camp'); p.run('down',30); p.run('',4); e=exits(2)[43]; s.story=lambda *a,**k:None
+    try:
+        for _ in range(5):
+            if s.trek((e[0]*16+8,e[1]*16+8),wall=W,cell=8) is not None or s.map!=2: break
+    finally: del s.story
+    need(s.map==0x206,'the desert'); s.loaded()
+    for q in ((69,69),(68,116),(4,52),(4,4)):
+        runto(*q)
+        if s.map!=0x206: break
+    p.run('',60); s.loaded(); s.story(); need(s.map==2 and s.pos[0]<86,'the way west')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
