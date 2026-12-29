@@ -757,9 +757,30 @@ def pyramid2():          # two wings as Will: the Spin Dash through guards and u
         s.spin(None,'right',to=lambda:s.pos[0]>112,n=300); s.heal()
         if s.scene!=0xdb: break
     need(s.scene==0xdb and s.pos[0]>111,'the last humps'); through(1); hall(4); need(s.slab(33,4),'hollow 4'); through(0)
+def said(w=2):          # until nobody has anything more to say
+    q=0
+    for _ in range(120):
+        s.story(); p.run('',40); q=0 if s.boxed() else q+1
+        if q>w: return
+def listen(quiet=500,lim=9000):          # turn the pages of a scene with long pauses, without moving
+    q=t=p.f; k=0; w0=None
+    while p.f-t<lim and p.f-q<quiet:
+        w=s.words() if s.boxed() else ''
+        if w: q=p.f
+        if w!=w0: w0=w; k=0
+        if s.boxed():
+            k+=1
+            if k%14==0: p.tap(s.ok,4,4)
+        p.run('',4)
+def jackal():          # he orders Will to walk to the left; then the flute
+    p.run('up',40)
+    for _ in range(200):
+        if s.boxed(): break
+        p.run('',4)
+    listen(60); s.heal(); p.run('left',50); listen(); s.use(9); listen(700)
 @leg
 def pyramid3():          # the last wing as Freedan, the Jackal, the Mummy Queen
-    wing(8,1); search(8,1,{0xd2,0xd3}); hall(6); s.story(); s.use(9); p.run('',900); s.story(); p.run('',600); s.story(); need(s.slab(35,6),'hollow 6'); p.run('',900); s.story(); through(0); need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,2)
+    wing(8,1); search(8,1,{0xd2,0xd3}); hall(6); jackal(); need(s.slab(35,6),'hollow 6'); p.run('',900); s.story(); through(0); need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,2)
     s.go((32,19)); p.tap(s.ok,4,30)
     for _ in range(60):
         if 'ump in' in s.words(): break
@@ -799,6 +820,12 @@ def babel2():          # the bird, the Dark Mummy Queen, to the roof
     s.chat(rounds=3,until=lambda:s.scene!=0xe4); p.run('',600); s.story(); need(s.scene==0xe8,'the comet')
 @leg
 def darkgaia():          # she can be hurt for 72 frames out of 1377: hold the charge below her, let go when she opens
+    M=lambda:[a for a in s.actors() if 0x8cee00<=a['pc']<0x8cf000 and a['hp']]; t=p.f; need(s.scene==0xe8,'in space')          # first the face on the planet: from above, whenever the mouth opens
+    while M() and p.f-t<12000 and s.scene==0xe8:
+        s.heal()
+        if s.pos!=(8,12) and s.path((8,12)) is not None: s.go((8,12))
+        p.run('down',2); p.run('a down',3); p.run('',7)
+    need(not M(),'the face on the planet'); s.log('the face is beaten','f+%d'%(p.f-t)); p.run('',300)
     A=lambda:next((a for a in s.actors() if 0x8cf000<=a['pc']<0x8cf3a0 and 0<a['hp']<=60 and a['t'][1]<27),None); t=p.f; hp=None; miss=0
     while p.f-t<60000 and s.scene==0xe8:
         s.heal(); b=A()
@@ -814,7 +841,7 @@ def darkgaia():          # she can be hurt for 72 frames out of 1377: hold the c
         elif abs(e)>5: p.run('a '+('left' if e>0 else 'right'),2)
         else: p.run('a up',2)
     need(s.scene==0xe5,'victory'); t=p.f
-    while p.f-t<60000 and s.scene!=0xf0: p.run('',30); s.text() if s.boxed() else None
+    while p.f-t<150000 and s.scene!=0xf0: p.run('',60); p.tap(s.ok,4,20)          # credits, Will and his friends, the school
     need(s.scene==0xf0,'the ending'); p.run('',3000); s.show('the_end')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; name='g_full_'+kind; last=sys.argv[3] if len(sys.argv)>3 else None

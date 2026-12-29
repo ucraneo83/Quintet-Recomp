@@ -33,7 +33,9 @@ class TN:
         if not(0<=x<W and 0<=y<H_): return 0xffff
         return s.w(s.w(0x832)+(y*W+x)*2)
     def kind(s,x,y): c=s.cell(x,y); return 63 if c==0xffff else c>>10&31
-    def free(s,x,y): return (s.kind(x,y) in s.open_ or s.kind(x,y)==12 and (x,y) in s.stairs()) and (x,y) not in s.wall.get(s.map,())
+    swim=False          # True: he wears the Giant Leaves
+    ROPES=set(range(0x115,0x11c))          # kind 9 is a tightrope there, elsewhere poisoned mire
+    def free(s,x,y): return (s.kind(x,y) in s.open_ and (s.kind(x,y)!=9 or s.swim or s.map in s.ROPES) or s.kind(x,y)==12 and (x,y) in s.stairs()) and (x,y) not in s.wall.get(s.map,())
     def stairs(s):          # kind 12 is a staircase right at an exit, otherwise deep water
         m=s.map
         if getattr(s,'_st',(None,))[0]!=m: s._st=(m,{(x+a,y+b) for x,y,w,h,*_ in exits(m) for a in range(w) for b in range(-3,h+3)})
@@ -84,7 +86,7 @@ class TN:
             if still>8: break
         if s.pos!=t: b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+1
         return s.pos==t
-    def go(s,dst,near=False,lim=900):
+    def go(s,dst,near=False,lim=400):
         for _ in range(lim):
             m=s.map
             if s.pos==dst: return 'ok'
@@ -505,7 +507,8 @@ class TN:
         import time; t0=time.time(); used={}
         while time.time()-t0<T:
             if stop(): return True
-            m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors()
+            if s.auto and getattr(s,'_am',None)!=s.map: s._am=s.map; s.p.save(s.auto)          # so that a long exploration can be taken up again
+            s.aside(); m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors(); (s.pods()+s.fish()) and s.loot(); (m,'chat') in s.pushed or s.map!=m or (s.pushed.add((m,'chat')),s.chat())
             if s.map!=m: continue
             c=[]
             for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
@@ -595,7 +598,8 @@ class TN:
                 dx,dy=o['x']-hx,o['y']-hy
                 if abs(dx)<100 and abs(dy)<100 and tired.get(o['a'],0)%8>3:          # one that hovers about: straight after it
                     if abs(dx)<40 and abs(dy)<40 and min(abs(dx),abs(dy))<14: s.hit(o)
-                    else: s.p.run(('right' if dx>0 else 'left') if abs(dx)>=14 and (abs(dx)<abs(dy) or abs(dy)<14) else ('down' if dy>0 else 'up'),6)
+                    else:
+                        d=('right' if dx>0 else 'left') if abs(dx)>=14 and (abs(dx)<abs(dy) or abs(dy)<14) else ('down' if dy>0 else 'up'); s.p.run(d if s.inside(d) else '',6)
                     tired[o['a']]=tired.get(o['a'],0)+.5; done=True; break
                 r=s.near(o)
                 if r is None: continue
@@ -764,7 +768,7 @@ class TN:
     calm=False          # True: no jumps over an abyss
     def ways(s):
         """a function: tile -> the steps from it; worked out again only when the ground has changed"""
-        key=(s.map,s.ground(),tuple(sorted(s.rafts())),len(s.wall.get(s.map,())),s.calm)
+        key=(s.map,s.ground(),tuple(sorted(s.rafts())),len(s.wall.get(s.map,())),s.calm,s.swim)
         if getattr(s,'_wy',(None,))[0]!=key: s._wy=(key,{})
         M=s._wy[1]; f=s._ways1()
         def h(c):
@@ -870,7 +874,7 @@ class TN:
     _step2=step
     def step(s,d):
         a=s.pos
-        if d in('left','right') and s.kind(a[0]+D[d][0],a[1])==9:          # a tightrope: get on a little higher, then across in one go
+        if s.map in s.ROPES and d in('left','right') and s.kind(a[0]+D[d][0],a[1])==9:          # a tightrope: get on a little higher, then across in one go
             m=s.map
             if s.kind(*a)!=9:
                 for _ in range(12):
@@ -995,6 +999,99 @@ class TN:
                 for x in b.split(): s.p.run(x,4); s.p.run('',14)
                 s.log('answer',repr(w)); break
         return s._page3(*a,**k)
+    auto=None
+    FISH=(0x98bb00,0x98be00)
+    def fish(s,lim=6000):
+        """fish in the mire: from the bank, when they leap. Where they are beaten the mire dries up"""
+        m=s.map; F=lambda:[o for o in s.objects() if s.FISH[0]<=o['pc']<s.FISH[1]]; n=len(F()); T=s.p.f; k=0
+        if not n: return 0
+        P=s.reach(); b=None          # the place on the bank nearest to one of them
+        for o in F():
+            for q in P:
+                d=abs(q[0]-o['t'][0])+abs(q[1]-o['t'][1]); b=min(b or (999,),(d,q))
+        if not b or b[0]>9: return 0
+        s.go(b[1])
+        while s.p.f-T<lim and s.map==m and F():
+            k+=1; s.heal(); hx,hy=s.px[0]+8,s.px[1]+16; v=[o for o in F() if o['f']&0x200 and not o['f']&0x8000]
+            if not v: s.p.run('',8); continue
+            o=min(v,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy)); dx,dy=o['x']-hx,o['y']-hy
+            if abs(dx)<44 and abs(dy)<14 or abs(dy)<48 and abs(dx)<14: s.hit(o)
+            else:
+                d=('right' if dx>0 else 'left') if abs(dx)>12 and (k%3 or abs(dy)<14) else ('down' if dy>0 else 'up'); t=(s.pos[0]+D[d][0],s.pos[1]+D[d][1]); s.p.run(d if s.free(*t) else '',5)
+            if s.boxed(): s.text()
+        s.p.run('',240); s.story(); s.bad.pop(m,None); s.log('fish %x: %d, now %d'%(m,n,len(F())),s.pos); return n-len(F())
+    _step4=step
+    def step(s,d):
+        s.heal(); return s._step4(d)
+    def pods(s,lim=8):
+        """plant pods that spit seeds and block the way: lift them while they are closed, and throw them behind"""
+        m=s.map; n=0
+        for _ in range(lim):
+            c=[]
+            for o in s.objects():
+                if not 0x97c1e0<=o['pc']<0x97c2a0 or (m,o['a'],o['t']) in s.pushed: continue
+                x,y=o['t']
+                for d,(a,b) in D.items():
+                    q=(x-a,y-b); L=s.path(q)
+                    if L is not None and s.free(q[0]-a,q[1]-b): c.append((len(L),o['a'],o['t'],q,d))
+            if not c: return n
+            _,a,t,q,d=min(c); s.pushed.add((m,a,t))
+            if s.go(q)!='ok': continue
+            for _ in range(80):          # closed?
+                s.heal()
+                if s.w(a+0xa)==0xc23b or s.kind(*t)==6: break
+                s.p.run('',6)
+            s.p.run(d,26); s.p.run('',4); s.p.run('a',6); s.p.run('',50); s.p.run(REV[d],10); s.p.run('',4); s.p.run('a',6); s.p.run('',50); s.bad.pop(m,None)
+            g=not any(o['a']==a and o['t']==t and 0x97c1e0<=o['pc']<0x97c2a0 for o in s.objects()); n+=g; s.log('pod',t,'%x'%m,'thrown away' if g else 'still there')
+        return n
+    def label(s):
+        """a name in the box: centred, so not on the usual 12-pixel grid. Tries every shift and takes the one that can be read"""
+        s.words()          # (loads the alphabet)
+        b=s.boxed()
+        if not b: return ''
+        y0,x0=b; m=np.asarray(s.p.vram[0x6800:0x7000]).reshape(-1,32)&0x3ff; w=1
+        while x0+w<32 and m[y0,x0+w]!=0x12: w+=1
+        a=np.vstack([np.hstack([s._px(int(t)) for t in m[y0+1+k,x0+1:x0+w]]) for k in (0,1)]); best=None
+        for z in range(12):
+            o=''
+            for i in range((a.shape[1]-z)//12):
+                g=a[:,z+i*12:z+i*12+12]
+                o+=' ' if not (g==1).any() else s.font.get(''.join('%03x'%int(''.join('1' if v==1 else '0' for v in q),2) for q in g),'~')
+            r=(o.count('~'),z,o.strip()); best=min(best or r,r)
+        return best[2]
+    def tapb(s,b,w=60): s.p.run(b,5); s.p.run('',w)
+    def box(s,room,what,act='aa'):
+        """in the box (SELECT): into a room (Weapon, Armor, Item), to the thing called so, and act on it"""
+        s.tapb('select',220); seen=[]
+        for _ in range(4):          # the door with that name
+            s.tapb('b',90); L=[]
+            for x in ('left','left','right','right','right'):
+                L.append(s.label())
+                if L[-1].startswith(room): break
+                s.tapb(x)
+            else: break          # no such door: he is in that room
+            s.tapb('a',220); break
+        for b in ('down right right right right right right right right down left left left left left left left left down right right right right right right right right down left left left left left left right right right right' if room=='Item' else 'down down right right right down down left left left left left up up right down right right up left left').split():
+            s.tapb(b,40); n=s.label(); seen.append(n)
+            if what.lower() in n.lower():
+                for c in act: s.tapb(c,90)
+                s.tapb('b',90); s.tapb('select',220); s.log('box:',n); return True
+        s.log('box: not found',what,seen); s.tapb('b',90); s.tapb('select',220); return False
+    def aside(s,n=4):
+        """a few steps away from the doorway, so that nothing pushes him back through it"""
+        E=[(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)]; f=lambda q:min((abs(q[0]-x)+abs(q[1]-y) for x,y in E),default=99)
+        if f(s.pos)>=n: return
+        P=s.tree(); c=[]
+        for q in P:
+            if f(q)>=n:
+                k=0; z=q
+                while P[z]: z=P[z][1]; k+=1
+                c.append((k,q))
+        if c and min(c)[0]<20: s.go(min(c)[1])
+    def inside(s,d):
+        """does a step in direction d keep him in the room?"""
+        E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}; x,y=s.pos; a,b=D[d]
+        return not any((x+a*n,y+b*n) in E for n in (1,2))
     SOIL={}
     TREK=1e9
 def chestlist(m):
