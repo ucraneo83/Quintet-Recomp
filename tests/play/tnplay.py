@@ -1066,8 +1066,13 @@ def toloire(town=False):          # from the north: over the bridge, along the h
 def quiet(n=12,lim=60):          # let a scene run to its end
     k=0
     for _ in range(lim):
-        b=s.boxed() or s.busy(); s.story(lim=2500); p.run('',40); k=0 if b else k+1
+        b=s.boxed() or s.busy(); s.story(lim=2500); s.heal(); p.run('',40); s.heal(); k=0 if b else k+1
         if k>n: break
+def calm(n=3000):          # texts among enemies: his health is looked after in between
+    t=p.f
+    while p.f-t<n:
+        s.story(lim=200); s.heal(); p.run('',10); s.heal()
+        if not s.boxed() and not s.busy() and p.f-t>120: break
 def sleep_inn():          # the pillow in room 2 of Bounty's inn
     need(way(0xc3,0xc4,0xc6),'room 2'); s.go((30,54)); p.run('right',10); p.run('up',6); quiet(); s.loaded(); need(way(0xc6,0xc4,0xc3),'down again')
 def chemist():
@@ -1098,13 +1103,11 @@ def loire3():          # Molly; the mushroom under the trees; the chemist's poti
     TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xa8,0xab,0xac,0x9d,0x9c),'out of the castle'); surface(); north(); e=exits(2)[14]
     for _ in range(3):
         if s.trek((e[0]*16+8,e[1]*16+8),wall=WALL,cell=8) is not None or s.map!=2: break
-    s.loaded(); s.story(); need(s.map==0x73,"Molly's hut"); surface(); p.run('down',24); e=exits(2)[56]
-    for _ in range(3):
-        if s.trek((e[0]*16+8,e[1]*16+8),wall=WALL,cell=8) is not None or s.map!=2: break
+    s.loaded(); s.story(); need(s.map==0x73,"Molly's hut"); need(gate3((8,44),'down',14),'out of the hut'); slide((900,1004),(900,980)); hold('right',lambda:False,60)
     for y in (976,968,984,960):
         if s.map!=2: break
-        slide((948,y),n=80); hold('left',lambda:s.px[0]<=916,60,1); p.run('',20)
-    arrive(); need(s.map==0x2ca,'the Mush Woods'); s.loot(); need(have('Mush'),'the mushroom'); surface(); slide((902,966),(902,1016)); toloire(True); s.box('Item','Mush'); need(way(0xbe,0xc3),'the inn')
+        slide((900,y),n=80); hold('right',lambda:s.px[0]>=934,60,1); p.run('',20)
+    arrive(); need(s.map==0x2ca,'the Mush Woods'); s.loot(); need(have('Mush'),'the mushroom'); need(gate3((2,20),'left',10,'down down down'),'out of the woods'); toloire(True); s.box('Item','Mush'); need(way(0xbe,0xc3),'the inn')
     for _ in range(6):
         chemist()
         if have('otion'): break
@@ -1138,18 +1141,18 @@ def norfest1():          # with the bell through the forest; something follows h
         if s.px==q: p.run('down',4)
     p.run('',10); hold('up',lambda:False,80); arrive(); need(s.map==0x1a2,'Norfest'); s.box('Item','Bell'); s.chat(); s.story(); need(way(0x1a2,0x194),'into the forest'); s.fight(lim=2500); s.loot(); s.box('Armor','Ring')
     need(kway([(0x194,1),(0x190,0),(0x191,3),(0x192,3),(0x193,3),(0x195,1)]),'the bell shows the way'); s.fight(lim=2500); s.go((6,29)); p.run('down',40); arrive(); need(kway([(0x197,1),(0x198,1),(0x199,1),(0x19a,1),(0x19b,1)]),'around the lake'); s.fight(lim=2000); s.loot(); need(have('Whistle'),'the Dog Whistle'); need(kway([(0x19a,2)]),'back into the forest'); s.fight(lim=2000)
-    s.bad.clear(); s.go((13,42)); s.story(lim=3000); p.run('',30); s.story(lim=2000); t=p.f; near=lambda o:abs(o['x']-s.px[0])+abs(o['y']-s.px[1])
+    s.bad.clear(); s.fight(lim=2500); s.go((13,38)); s.heal(); s.fight(lim=2500); s.go((13,42)); calm(); calm(); need(s.map==0x19b,'the scream'); t=p.f; near=lambda o:abs(o['x']-s.px[0])+abs(o['y']-s.px[1])
     for q in ((13,36),(13,31),(13,28)):          # the scream: bats
-        s.bad.clear(); s.go(q); s.story(lim=1500)
+        s.bad.clear(); s.go(q); s.heal(); calm(800)
         if [o for o in s.foes() if o['pc']>>16==0x91]: break
     n=0
-    while p.f-t<12000 and n<12:
-        s.heal(); s.story(lim=2000); A=[o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]
-        if not A: n+=1; p.run('',30); continue
+    while p.f-t<9000 and n<14 and s.map==0x19b:          # three blows on the same one: a single one only turns him
+        s.heal(); s.story(lim=300); A=[o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]
+        if not A: n+=1; p.run('',20); continue
         n=0; o=min(A,key=near); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-16
-        if abs(dx)<46 and abs(dy)<46: s.hit(o)
+        if abs(dx)<46 and abs(dy)<46: [s.hit(o) for _ in range(3)]
         else: p.run('up' if dy<0 else 'down',8)
-    s.go((13,28)); s.go((13,26)); quiet(10,30); s.box('Item','Whistle')
+    s.go((13,28)); s.heal(); s.go((13,26)); quiet(10,30); need(s.map==0x19b,'Meilin'); s.box('Item','Whistle')
 @leg
 def storkolm():          # the other side of the lake; the wolves; the portrait
     TN.CLAWS=TN.swim=TN.rocspear=True; need(kway([(0x19b,2),(0x196,1),(0x195,3),(0x19c,1),(0x19d,1),(0x19e,1),(0x19f,1)]),'Storkolm'); t=p.f; n=0

@@ -218,3 +218,8 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Now the guard starts afresh after 45 calm pictures (the remedy is U.N. Squadron's). A flicker takes four big swings in a row, counted for each colour by itself: the colours of one flash turn a few pictures apart, and a small dip on the way up is no turn. Both mistakes were found with the real flash in Soul Blazer's intro.
 - `tests/flash_unit.c` measures the filter without a game: a lasting cut is over after 2 pictures (11 before), Soul Blazer's flash after 2 (37 with the count before), doors and menus pass, and a flicker of 3 to 30 a second leaves at most 20 of 255 once it is noticed.
 - In the games (`tests/flash.py`): ordinary play and intros change for at most 4 pictures in a row at STANDARD, 13 at MAXIMUM. Made-up flicker of up to 16 a second: at most three flashes at its start at STANDARD, which is as much as WCAG 2.3.1 allows in a second, and at most one at MAXIMUM. Option off: the same pictures as before the option existed, by checksum.
+
+## Terranigma's playthrough: the route (2026-12-29)
+
+- By script from New Game, so far in the reference emulator, not yet on the port. Chapters 1 and 2 and chapter 3 up to the sleeping castle of Loire replay by themselves in stages from saved points (`tests/play/tnplay.py`, last good stage `loire4`). By hand run the route goes on through Norfest and Storkolm to Princess Elle's voice; the stage `norfest1` is not reliable yet (the bats after the scream), `storkolm` and `loire5` are written and not replayed.
+- Test aid as before: the hero's health is refilled; everything else is really played. The stops on the way were the script's.
