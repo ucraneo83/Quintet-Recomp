@@ -314,7 +314,9 @@ def ratree2():          # two fish, the second hole, pods; the lily's Giant Leav
     need(ok,'the leaves on'); TN.swim=True
 @leg
 def ratree3():          # swimming: the spring with the Ra Dewdrop, the LeafSuit
-    TN.swim=True; explore(lambda:s.map==0x134,(2,0x46,0x140,0x12d,0x130),'back to the fork'); explore(lambda:have('Dewdrop') and have('LeafSuit') and s.map==0x132,(2,0x46,0x140,0x12d,0x130,0x135,0x139),'dewdrop and suit')
+    TN.swim=True
+    for m in (0x13a,0x139,0x135,0x134): s.story(); s.leave(to=m)          # straight back, past the fish
+    explore(lambda:s.map==0x134,(2,0x46,0x140,0x12d,0x130),'back to the fork'); explore(lambda:have('Dewdrop') and have('LeafSuit') and s.map==0x132,(2,0x46,0x140,0x12d,0x130,0x135,0x139),'dewdrop and suit')
     s.box('Armor','LeafSuit')
 @leg
 def parasite():          # the Dewdrop against the poison; the boss; the plants return

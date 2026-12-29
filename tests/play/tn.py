@@ -87,12 +87,15 @@ class TN:
         if s.pos!=t: b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+1
         return s.pos==t
     def go(s,dst,near=False,lim=400):
+        V={}
         for _ in range(lim):
             m=s.map
             if s.pos==dst: return 'ok'
             w=s.path(dst,near)
             if w is None: return 'noway'
             if not w: return 'ok'
+            v=(s.pos,w[0]); V[v]=V.get(v,0)+1
+            if V[v]>3: s.bad.setdefault(m,{})[v]=9; V[v]=0; continue          # going in circles, as between two jumps over one hole
             if s.step(w[0]) is None: s.p.run('',90); return 'map'
         return 'stuck'
     def leave(s,k=None,to=None):
@@ -1235,6 +1238,7 @@ class TN:
             if (s.px[i]-a[i]*16)*v>=(6 if s.kind(a[0]+D[d][0],a[1]+D[d][1])==4 else -10): break          # (off before the rim: he must be in the air there)
         s.p.run(d+' b',6); s.p.run(d,44); s.p.run('',30)
         if s.map!=m: return None
+        if s.kind(*s.pos)==10: s.p.run('',150)          # too short: he falls and is put back at the edge
         ok=(s.pos[i]-a[i])*v>=3
         if not ok: b=s.bad.setdefault(m,{}); b[a,'R'+d]=b.get((a,'R'+d),0)+1.5; s.p.run('',40)
         return ok
