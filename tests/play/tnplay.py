@@ -672,7 +672,7 @@ def fine(k,tries=8):          # over the world map with a grid of 8 pixels: find
 def indus():          # the Neo Fang in hand; the rhinos are a bridge over the Indus; on to Eklemata
     TN.CLAWS=TN.swim=TN.rocspear=True
     for m in (0x56,0x55,0x53): s.leave(to=m); s.story()
-    s.box('Weapon','Fang'); s.leave(to=2); s.story(); fine(19); need(s.map in(0x38c,0x38d),'the Indus'); s.leave(k=1); s.story(); need(s.map==2,'over the river'); fine(42); need(s.map==0x172,'Eklemata')
+    s.box('Weapon','Fang'); s.leave(to=2); s.story(); p.run('down',40); p.run('',4); fine(19); need(s.map in(0x38c,0x38d),'the Indus'); s.leave(k=1); s.story(); need(s.map==2,'over the river'); fine(42); need(s.map==0x172,'Eklemata')
 def ramp1(px,row):          # Eklemata, room 17f: from below up the ice ramp at a run, through the wall
     c=(px+8)>>4
     for x in (c-1,c):          # blocks of ice in the way
@@ -741,7 +741,7 @@ def train(want,k=0,T=300,frames=400000):      # back and forth between two rooms
     while LV()<want and time.time()-t0<T and p.f-f<frames:
         n+=sweep(); s.story(); s.bad.clear()
         if LV()!=last: last=LV(); print('  LEVEL',last,'exp',XP(),'beaten',n,p.f-f,int(time.time()-t0),'s',flush=True)
-        if not s.leave(k=k): print('  door?',hex(s.map),s.pos)
+        if s.leave(k=k) is not True: print('  door?',hex(s.map),s.pos)
         s.story()
     return LV()>=want
 def darkmorph(frames=30000,box=(56,96,184,168)):
@@ -791,7 +791,9 @@ def eklemata3():          # over the slope into the avalanche; the night with th
         s.story(lim=3000); p.run('',80)
         if not s.busy() and not s.boxed() and i>4: break
     s.loaded(); t=p.f; i=0
-    while p.f-t<25000 and not s.leave(k=0):          # speak to both until she has broken the ice
+    while p.f-t<40000:          # speak to both until she has broken the ice
+        s.bad.clear(); s.leave(k=0)
+        if s.map!=0x187: break
         for lo,hi in ((0x90e600,0x90f000),(0x90f000,0x90f100)):
             o=next((o for o in s.objects() if lo<=o['pc']<hi and not o['f']&0x8400),None)
             if o: s.talk(o['a']); s.story()
