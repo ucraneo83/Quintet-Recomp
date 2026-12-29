@@ -683,21 +683,26 @@ def ankor2():          # the garden maze, the ball of light, the Earthquaker
 def ankor3():          # an earthquake, the Black Glasses, the glowing hall
     G=lambda:[a for a in s.actors() if a['hp'] and a['t'][0]<14 and 12<a['t'][1]<28]
     def quake():          # off the ledge, striking in the fall: the earthquake freezes both; the near one first, then the stone guard
-        s.heal(); s.rush((10,20),2500); y=s.px[1]
+        s.heal()
+        if any(a['pc']>=0x8899e0 and a['pc']>>8==0x8899 for a in G()): s.rush((16,24),1500); p.run('',200)          # awake: out of his sight first
+        s.rush((10,20),2500); y=s.px[1]
         for _ in range(60):
             p.run('down',1)
             if s.px[1]>y+20: break
-        p.run('down a',6); p.run('',50); t1=p.f; n=0
+        p.run('down a',6); p.run('',50); t1=p.f; n=0; late=False
         while p.f-t1<900 and n<400 and G():
             n+=1; f0=p.f; s.heal(); F=[a for a in G() if a['t'][1]>14]
             if not F: break
+            near=[a for a in F if a['pc']>>8!=0x8899]
+            if near: F=near; late=p.f-t1>120
+            elif late: break          # the frost wears off: a fresh earthquake for the guard
             o=min(F,key=lambda a:abs(a['t'][0]-s.pos[0])+abs(a['t'][1]-s.pos[1]))
             if not s.hit():
                 q=next((z for z in ((o['t'][0]+1,o['t'][1]),(o['t'][0]-1,o['t'][1]),(o['t'][0],o['t'][1]+1)) if s.path(z) is not None),None)
                 if q is None: p.run('',10)
                 else: s.rush(q,60)
             if p.f==f0: p.run('',4)
-    s.rush((8,24),6000); gone(0,quake,lambda:not G(),'the guard',n=5)
+    s.rush((8,24),6000); gone(0,quake,lambda:not any(a['pc']>>8==0x8899 for a in G()),'the guard',n=8)
     through(1); jewels(); s.loot(); through(1); through(4); need(s.scene==0xba,'the second garden'); through(1); through(2)
     s.clear(lim=3000,only=lambda a:a['t'][0]>50 and a['t'][1]<24); p.run('',60); s.chat(rounds=1); s.story(); need(28 in s.items(),'Black Glasses'); through(2); through(3); s.heal(); s.use(28); p.run('',60); s.clear(lim=2500); through(3)
     need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,0); need(s.form==0,'Will')

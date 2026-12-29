@@ -8,7 +8,7 @@ R=open(f'{H}/roms/tn_eu.sfc','rb').read(); rw=lambda o:R[o]|R[o+1]<<8
 def exits(m):
     q=rw(0x18000+2*m); o=0x10000+q; L=[]
     if q<0x8000: return L
-    while R[o]!=0xff and len(L)<60:
+    while R[o]!=0xff and len(L)<250:
         t=rw(o+4)
         if t>=0x8000:          # depends on how far the story is: a list, the last one without a condition
             q=0x10000+t; t=-1
@@ -893,7 +893,7 @@ class TN:
         W,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W); return [(int(x),int(y)) for y,x in np.argwhere(g>=0x8000)]
     def boxes(s):
         """what lies about in this room: sparkles (cells of the map with the top bit set) and the chests of the game's own list"""
-        W,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W); return [(int(x),int(y)) for y,x in np.argwhere(g>=0x8000)]+[c[:2] for c in chestlist(s.map)]
+        W,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W); L=[(int(x),int(y)) for y,x in np.argwhere(g>=0x8000)]; return (L if len(L)<9 else [])+[c[:2] for c in chestlist(s.map)]
     def visit(s,house,T=1e9):
         """from the map he is on into a house and through its rooms, speaking to everybody; back out again"""
         import time; t0=time.time(); m=s.map
@@ -925,14 +925,15 @@ class TN:
     def trek(s,goal,lim=60000,wall=None,cell=16):
         """over the world map to a place (px) without knowing the ground: plan, walk, learn where each key really leads (blocked, or sliding off sideways), plan again. Entrances on the way are avoided. wall: a dict that keeps what was learnt. -> the way walked"""
         import heapq,time
-        T0=time.time(); m=s.map; act=wall if isinstance(wall,dict) else {}; t0=s.p.f; N=1024//cell; way=[s.px]; gx,gy=goal[0]//cell,goal[1]//cell; hot=set(); warm=set()
+        T0=time.time(); m=s.map; act=wall if isinstance(wall,dict) else {}; t0=s.p.f; N=(4096 if m==2 else 1024)//cell; way=[s.px]; gx,gy=goal[0]//cell,goal[1]//cell; hot=set(); warm=set()
         for e in exits(m):
             if e[0]*16-8<=goal[0]<=(e[0]+e[2])*16+8 and e[1]*16-8<=goal[1]<=(e[1]+e[3])*16+8: continue
             z=lambda r:{(x%N,y%N) for x in range((e[0]*16-r)//cell,((e[0]+e[2])*16+r-1)//cell+1) for y in range((e[1]*16-r)//cell,((e[1]+e[3])*16+r-1)//cell+1)}
             hot|=z(2); warm|=z(14)
         G=(np.asarray(s.p.vram[:0x4000]).astype(np.uint16)&0xff).reshape(128,128); K=lambda q:int(G[q[1]*cell//8%128,q[0]*cell//8%128])<<8|int(G[(q[1]*cell//8+1)%128,(q[0]*cell//8+1)%128])
+        if m==2: K=lambda q:-1          # the picture of the surface is loaded piece by piece: no key to the ground
         good,evil=s.SOIL.setdefault(m,(set(),{})); at=lambda:(s.px[0]//cell%N,s.px[1]//cell%N); tries={}; again=0
-        soil=lambda q:0 if K(q) in good else 12 if evil.get(K(q),0)>1 else 1.5
+        soil=lambda q:.5 if m==2 else 0 if K(q) in good else 12 if evil.get(K(q),0)>1 else 1.5
         dist=lambda r:sum(min(abs(u-v),N-abs(u-v)) for u,v in zip(r,(gx,gy)))
         while s.p.f-t0<lim and time.time()-T0<s.TREK:
             c=at(); good.add(K(c))
