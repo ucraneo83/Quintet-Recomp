@@ -1,12 +1,12 @@
-# Illusion of Gaia 1.1.0-rc13: what to test
+# Illusion of Gaia 1.1.0-rc14: what to test
 
 ## Please try
 
 1. Save states: save, play on for ten minutes or more, then load. The game must go on at once and the music must be that of the place where you saved.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
-1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
-1. Stick: walk straight and then diagonally: are diagonals still easy to hit when you want them?
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 30% unless you chose another value yourself.
+1. Stick: walk straight and then turn into a diagonal, in all directions. Is it easy now, or still too tight? And does a straight walk stay straight?
 1. Quit the game in every way you use: QUIT GAME in the menu, and Exit game in the Steam menu. It must end within a few seconds.
 1. Walk slowly and in curves with the stick: Will must not dash by himself, and a real double push must still make him dash.
 1. Look at the left and right ends of the picture in the diary menu and right after entering a room: the map must continue there without a straight cut.

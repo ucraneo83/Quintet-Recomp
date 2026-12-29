@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 14, 1.1.0-rc14, 2026-12-29: Windows 8FA5953B, Linux/Steam Deck F0FDCBBA
+    New: the stick was too tight. A diagonal has 40 degrees now instead of 30, and out of a straight walk it no longer has to be hit within 14 degrees; the stick reacts from 30% of its travel instead of 40%. A value you chose yourself stays (settings menu, Select + L3, CONTROLS, STICK DEAD ZONE).
   Build 13, 1.1.0-rc13, 2026-12-28: Windows A7E1223B, Linux/Steam Deck AB91D4E4
     New: loading a save state after playing on for a while stopped the game (2.5 seconds for two minutes of play, longer the longer you had played) and put the music in the wrong place: the sound chip ran through all the time in between. Older save states load correctly too.
   Build 12, 1.1.0-rc12, 2026-12-25: Windows 88C77100, Linux/Steam Deck 8032AE18
@@ -47,8 +49,8 @@ Controls
 
 New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
-  - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
-  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: a straight direction covers 50 degrees and a diagonal 40; the direction you hold reaches 5 degrees further.
+  - Stick: it reacts from 30% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
   - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
   - Widescreen: the golden frame around the status bar is whole. Its lower curls had stayed where they are in the 4:3 picture.
   - Quitting no longer freezes. The game copied its messages to Steam and waited for ever when they were not read. If anything else should block the exit, the game now ends by itself after five seconds; the save is on disk before that.

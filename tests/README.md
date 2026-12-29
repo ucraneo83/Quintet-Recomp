@@ -22,6 +22,9 @@ Good places to start:
 | `play/sbplay.py` | plays Soul Blazer by itself from New Game to THE END, in our program (`port`) or in the emulator (`emu`), stage by stage; `play/mkplay.py` makes the test copy it needs. Ran to the end on the port on 2026-12-28. The hero's health is refilled |
 | `play/credits.py` | staff roll in the wide picture: names must not be cut up at the top (`prep`, then `check`) |
 | `play/iogplay.py`, `play/iog.py` | the same for Illusion of Gaia. 58 stages from New Game to THE END, played through in the emulator and in our program (the hero's HP is refilled, nothing else is changed) |
+| `stick6.py` | the stick code cut out of the source, driven by an inexact thumb: how easily a diagonal is reached, how often a straight walk goes wrong (`babel` or `tnrecomp`) |
+| `play/stickrun.py` | Illusion of Gaia running, a simulated controller pushed at 22 angles: which directions does the game get? Build 13 fails at four of them |
+| `dz5.py` | the dead zone after the update: 40 % gives way to 30 % unless the player chose it |
 | `play/statejump.py` | a save state loaded after playing on for two minutes: no standstill, same sound memory as without loading |
 | `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
 | `pack.py` | makes the packages |

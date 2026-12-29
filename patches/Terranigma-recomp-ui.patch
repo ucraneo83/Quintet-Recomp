@@ -1976,7 +1976,7 @@ index bb61cb4..083c134 100644
          ImGui::Render();
          glViewport(0, 0, platform.pixel_w, platform.pixel_h);
 diff --git a/src/common/launcher_binds.c b/src/common/launcher_binds.c
-index c70d6b7..02dd7e3 100644
+index c70d6b7..0d97c81 100644
 --- a/src/common/launcher_binds.c
 +++ b/src/common/launcher_binds.c
 @@ -710,6 +710,26 @@ static void snes_profile_section(const char* guid, char* out, size_t cap) {
@@ -1988,7 +1988,7 @@ index c70d6b7..02dd7e3 100644
 + * simply pressing Play. Without the DeadzoneSet mark nobody chose them, so they give way to today's default. */
 +static bool snes_deadzone_is_old_default(const char* guid, int dz) {
 +    char chosen[8] = {0};
-+    return (dz == 10 || dz == 25) &&
++    return (dz == 10 || dz == 25 || dz == 40) &&
 +           !(snes_profile_get(guid, "DeadzoneSet", chosen, sizeof(chosen)) && chosen[0] == '1');
 +}
 +/* A seat that remembers its pad (GuidP1) also remembers the dead zone and never reads the profile: that is how
@@ -2354,7 +2354,7 @@ index 0000000..99fc2fb
 +}
 +#endif /* ROM_ZIP_H */
 diff --git a/src/consoles/snes/snes_pad_binds.h b/src/consoles/snes/snes_pad_binds.h
-index 6607eac..e61690e 100644
+index 6607eac..1403f12 100644
 --- a/src/consoles/snes/snes_pad_binds.h
 +++ b/src/consoles/snes/snes_pad_binds.h
 @@ -34,7 +34,7 @@ extern "C" {
@@ -2362,7 +2362,7 @@ index 6607eac..e61690e 100644
  #define LNG_SNES_PAD_BUTTON_COUNT 12
  #endif
 -#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 10
-+#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 40   /* as config.h */
++#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 30   /* as config.h */
  
  void rui_snes_pad_binds_init(const char* path);
  

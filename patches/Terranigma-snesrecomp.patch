@@ -59,16 +59,17 @@ index 3a408bc..ae35e57 100644
      g_apu_last_sync_master = g_cpu.master_cycles;
      g_apu_last_sync_cycles = g_apu_pace_cycles_estimate;   /* keep sync ptr current */
 diff --git a/runner/src/desktop/config.h b/runner/src/desktop/config.h
-index a152a28..e3316d2 100644
+index a152a28..f21002b 100644
 --- a/runner/src/desktop/config.h
 +++ b/runner/src/desktop/config.h
-@@ -291,7 +291,8 @@ void ConfigEnableInputActions(int count);
+@@ -291,7 +291,9 @@ void ConfigEnableInputActions(int count);
  /* Analog stick deadzone, in raw axis units of a 32767 full scale. 10% is the
   * default because it clears a resting stick on the pads players actually own
   * without eating a third of the throw, which 10000 (30%) did. */
 -#define SNES_CONFIG_DEFAULT_DEADZONE 3277
-+#define SNES_CONFIG_DEFAULT_DEADZONE 13107  /* 40%: the hero runs at full speed at once, so the stick must be pushed on purpose (common emulators: 50%) */
++#define SNES_CONFIG_DEFAULT_DEADZONE 9830   /* 30%: at 10% a resting stick walked, at 40% players found the stick tight */
 +#define SNES_CONFIG_FORMER_DEADZONE  3277
++#define SNES_CONFIG_FORMER_DEADZONE2 13107
  #define SNES_CONFIG_LEGACY_DEADZONE  10000
  // Persist the launcher-editable settings back into `filename` (or config.ini)
  // with a surgical, comment-preserving in-place update. Called after the GUI
@@ -137,7 +138,7 @@ index 9c93152..6b956f1 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
-index 4dd413c..2525d1f 100644
+index 4dd413c..84f4e47 100644
 --- a/runner/src/desktop/host_main.c
 +++ b/runner/src/desktop/host_main.c
 @@ -313,6 +313,9 @@ static double g_simulation_hz = SNES_HOST_NTSC_HZ;
@@ -410,7 +411,7 @@ index 4dd413c..2525d1f 100644
  #endif
    }
    g_config.gamepad_deadzone    = (ls->deadzone[0] * 32767 + 50) / 100;
-+  if (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) g_config.gamepad_deadzone++;   /* 10% on purpose */
++  if (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE || g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE2) g_config.gamepad_deadzone++;   /* 10% or 40% on purpose */
    g_config.skip_launcher       = ls->skip_launcher != 0;
    g_config.frame_blend         = ls->frame_blend != 0;
    g_config.run_ahead           = ls->run_ahead;
@@ -583,10 +584,10 @@ index 4dd413c..2525d1f 100644
  static void HandleGamepadAxisInput(GamepadInfo *gi, int axis, Sint16 value) {
    if (axis == SDL_CONTROLLER_AXIS_LEFTX || axis == SDL_CONTROLLER_AXIS_LEFTY) {
      *(axis == SDL_CONTROLLER_AXIS_LEFTX ? &gi->last_axis_x : &gi->last_axis_y) = value;
-+    /* The stick becomes a D-pad. A straight direction covers 60 degrees and a diagonal 30: a thumb is seldom
-+     * exact, and a D-pad gives a diagonal only on purpose. A game whose hero walks in four directions gets no
++    /* The stick becomes a D-pad. A straight direction covers 50 degrees and a diagonal 40 (60 and 30
++     * at first: out of a straight walk that left 14 degrees for a diagonal, and one in nine was missed). A game whose hero walks in four directions gets no
 +     * diagonals at all (stick_four_way): Soul Blazer takes the sideways half of every diagonal, so "up, a little
-+     * to the right" sent him right. The held direction reaches 8 degrees further and ends at 80% of the dead
++     * to the right" sent him right. The held direction reaches 5 degrees further and ends at 80% of the dead
 +     * zone; every other one needs the whole dead zone, so a stick that springs back gives no step. */
 +    static const uint8 kDirection[8] = {   /* clockwise from right, 45 degrees apart */
 +      1 << 7, 1 << 7 | 1 << 5, 1 << 5, 1 << 5 | 1 << 6, 1 << 6, 1 << 6 | 1 << 4, 1 << 4, 1 << 4 | 1 << 7 };
@@ -613,8 +614,8 @@ index 4dd413c..2525d1f 100644
 +      const double angle = atan2(y, x) * (180.0 / 3.14159265358979);
 +      double best = 1000;
 +      for (int i = 0; i < 8; i += four ? 2 : 1) {
-+        double off = fabs(remainder(angle - 45.0 * i, 360.0)) - (four ? 45.0 : i & 1 ? 15.0 : 30.0);
-+        if (kDirection[i] == gi->axis_buttons) off -= 16.0;   /* both sides move: 16 here is 8 on the stick */
++        double off = fabs(remainder(angle - 45.0 * i, 360.0)) - (four ? 45.0 : i & 1 ? 20.0 : 25.0);
++        if (kDirection[i] == gi->axis_buttons) off -= 10.0;   /* both sides move: 10 here is 5 on the stick */
 +        if (off < best) { best = off; buttons = kDirection[i]; }
 +      }
 +      if (reach < dead * dead && buttons != gi->axis_buttons) buttons = 0;
@@ -677,7 +678,7 @@ index f2af365..823dfb2 100644
   * this also updates the live config; it does not write the user's file. */
  int snesrecomp_desktop_new_renderer(void);
 diff --git a/runner/src/desktop/mmx_config.c b/runner/src/desktop/mmx_config.c
-index b0b9cd4..469bcf1 100644
+index b0b9cd4..5840082 100644
 --- a/runner/src/desktop/mmx_config.c
 +++ b/runner/src/desktop/mmx_config.c
 @@ -469,7 +469,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
@@ -686,7 +687,7 @@ index b0b9cd4..469bcf1 100644
         * 9999 or 10001. */
 -      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE) {
 +      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE ||
-+          g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) {
++          (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE || g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE2)) {
          g_config.gamepad_deadzone = SNES_CONFIG_DEFAULT_DEADZONE;
          s_deadzone_migrated = true;
        }

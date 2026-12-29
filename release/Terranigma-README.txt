@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 13, 0.2.0-rc13, 2026-12-29: Windows 4004DA56, Linux/Steam Deck 8EBFFDDE
+    New: the stick was too tight. A diagonal has 40 degrees now instead of 30, and out of a straight walk it no longer has to be hit within 14 degrees; the stick reacts from 30% of its travel instead of 40%. A value you chose yourself stays (settings menu, Select + L3, CONTROLS, STICK DEAD ZONE).
   Build 12, 0.2.0-rc12, 2026-12-25: Windows FB59A859, Linux/Steam Deck 41A757AF
     New: after a start in full screen the window was 4:3 when you left it; now a window you get back from full screen has the shape of the picture.
   Build 11, 0.2.0-rc11, 2026-12-25: Windows AA8B3526, Linux/Steam Deck FC89FA80
@@ -47,8 +49,8 @@ Controls
 New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
   - Music packs (MSU-1), optional. Make a folder "msu1" beside the game and put the pack's .pcm files in it; any file name that ends in -<number>.pcm works, the number is the track. Track N replaces the game's song N (1 to 58), as in the existing Terranigma packs; a song without a file keeps the game's own music. Sound effects stay the game's. No pack is included.
-  - Stick: a straight direction covers 60 degrees and a diagonal 30. Before, both had 45, so a push that was not exact became a diagonal.
-  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: a straight direction covers 50 degrees and a diagonal 40; the direction you hold reaches 5 degrees further.
+  - Stick: it reacts from 30% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
   - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
   - The picture fills the screen of a Steam Deck (16:10) and of a 16:9 screen. Before, it was a little too wide and had black bars above and below. In a window, changing the window size no longer narrows the view.
   - The ROM can stay in its zip file.

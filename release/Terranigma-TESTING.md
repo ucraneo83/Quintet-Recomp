@@ -1,4 +1,4 @@
-# Terranigma 0.2.0-rc12: what to test
+# Terranigma 0.2.0-rc13: what to test
 
 ## Please try
 
@@ -6,8 +6,8 @@
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Only if you use a music pack: does every place play its track, do sound effects still play, and does the music change properly when you enter a house, a boss room or a story scene?
 1. Steam Deck: the picture must fill the whole screen, without black bars above and below.
-1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
-1. Stick: walk straight and then diagonally: are diagonals still easy to hit when you want them?
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 30% unless you chose another value yourself.
+1. Stick: walk straight and then turn into a diagonal, in all directions. Is it easy now, or still too tight? And does a straight walk stay straight?
 1. Walk through towns, forests and dungeons and watch the left and right ends of the picture: the landscape must go on there, without cuts and without figures in black areas.
 1. Play from the start to the first tower and beat its boss.
 1. Go to the world map (underworld and later the surface) and walk a full round.

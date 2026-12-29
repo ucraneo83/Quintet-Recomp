@@ -189,3 +189,11 @@ Also: a simulated controller can now be attached to the real launchers and games
 - States hold that clock now, as in the newer engine that Soul Blazer and Terranigma use. For older states it is worked out from the values they have.
 - `tests/play/statejump.py`: save, play on for two minutes, load, compare with playing straight on. Build 12: slowest picture 2436 ms, 127 messages, 9996 of 65536 bytes of the sound memory differ. With the repair: 6 ms, none, 0 bytes, also with a state of build 12. Soul Blazer 17 and Terranigma 12 pass.
 - The strip of another room beside the classroom at the start is in the original too, as soon as the hero walks to the right: both rooms are one map and the camera may cross it.
+
+## The stick was too tight: Illusion of Gaia build 14, Terranigma build 13 (2026-12-29)
+
+- A player found Soul Blazer's stick improved but Gaia's too tight. Straight directions covered 60 degrees, diagonals 30, and the held direction reached 8 degrees further: out of a straight walk a diagonal had to be hit between 38 and 52 degrees, and the stick reacted only from 40 % of its travel. Soul Blazer has four directions and does not know this.
+- Now 50 and 40 degrees, the held direction reaches 5 degrees further, and the stick reacts from 30 %. 40 counts as an old default and gives way to 30 unless somebody chose it.
+- `tests/stick6.py` cuts the function out of the source and drives it with an inexact thumb: diagonals missed 11.2 % before, 1.7 % now; straight walks wrong 0.0 % before, 0.2 % now. A real thumb was not measured.
+- In the running game (`tests/play/stickrun.py`, simulated controller, 22 angles): build 13 gives a plain sideways direction at 34, 146, 214 and 326 degrees; build 14 is right at all 22. The update of stored values: `tests/dz5.py`.
+- Soul Blazer is unchanged.

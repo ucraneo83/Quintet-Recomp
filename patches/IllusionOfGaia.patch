@@ -25,12 +25,12 @@ index 49b4e3d..11f7382 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 7dea76e..421e755 100644
+index 7dea76e..1545be6 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc13
++1.1.0-rc14
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..867c639 100644
@@ -1821,7 +1821,7 @@ index 7eea448..867c639 100644
                       * dashboard from the middle of it: the browser and the
                       * sign-in page were both reached through the chooser. */
 diff --git a/recomp-ui/src/common/launcher_binds.c b/recomp-ui/src/common/launcher_binds.c
-index a435434..20517b8 100644
+index a435434..5049490 100644
 --- a/recomp-ui/src/common/launcher_binds.c
 +++ b/recomp-ui/src/common/launcher_binds.c
 @@ -855,6 +855,26 @@ static void snes_profile_section(const char* guid, char* out, size_t cap) {
@@ -1833,7 +1833,7 @@ index a435434..20517b8 100644
 + * simply pressing Play. Without the DeadzoneSet mark nobody chose them, so they give way to today's default. */
 +static bool snes_deadzone_is_old_default(const char* guid, int dz) {
 +    char chosen[8] = {0};
-+    return (dz == 10 || dz == 25) &&
++    return (dz == 10 || dz == 25 || dz == 40) &&
 +           !(snes_profile_get(guid, "DeadzoneSet", chosen, sizeof(chosen)) && chosen[0] == '1');
 +}
 +/* A seat that remembers its pad (GuidP1) also remembers the dead zone and never reads the profile: that is how
@@ -2195,7 +2195,7 @@ index 0000000..99fc2fb
 +}
 +#endif /* ROM_ZIP_H */
 diff --git a/recomp-ui/src/consoles/snes/snes_pad_binds.h b/recomp-ui/src/consoles/snes/snes_pad_binds.h
-index 6607eac..e61690e 100644
+index 6607eac..1403f12 100644
 --- a/recomp-ui/src/consoles/snes/snes_pad_binds.h
 +++ b/recomp-ui/src/consoles/snes/snes_pad_binds.h
 @@ -34,7 +34,7 @@ extern "C" {
@@ -2203,7 +2203,7 @@ index 6607eac..e61690e 100644
  #define LNG_SNES_PAD_BUTTON_COUNT 12
  #endif
 -#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 10
-+#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 40   /* as config.h */
++#define RUI_SNES_PAD_DEFAULT_DEADZONE_PCT 30   /* as config.h */
  
  void rui_snes_pad_binds_init(const char* path);
  
@@ -2688,7 +2688,7 @@ index 8b2e7ba..284f07d 100644
  }
  
 diff --git a/snesrecomp/runner/src/desktop/config.h b/snesrecomp/runner/src/desktop/config.h
-index 68ec8fa..24ce874 100644
+index 68ec8fa..4bbb488 100644
 --- a/snesrecomp/runner/src/desktop/config.h
 +++ b/snesrecomp/runner/src/desktop/config.h
 @@ -183,6 +183,10 @@ void ParseConfigFile(const char *filename);
@@ -2702,13 +2702,14 @@ index 68ec8fa..24ce874 100644
  /* True when ParseConfigFile read a [KeyMap] line that carried a former
   * generated default and mapped it to the current one; WriteConfigFile then
   * rewrites that line. The host writes the file once when this is set. */
-@@ -195,7 +199,8 @@ bool ConfigDeadzoneMigrated(void);
+@@ -195,7 +199,9 @@ bool ConfigDeadzoneMigrated(void);
  /* Analog stick deadzone, in raw axis units of a 32767 full scale. 10% is the
   * default because it clears a resting stick on the pads players actually own
   * without eating a third of the throw, which 10000 (30%) did. */
 -#define SNES_CONFIG_DEFAULT_DEADZONE 3277
-+#define SNES_CONFIG_DEFAULT_DEADZONE 13107  /* 40%: the hero runs at full speed at once, so the stick must be pushed on purpose (common emulators: 50%) */
++#define SNES_CONFIG_DEFAULT_DEADZONE 9830   /* 30%: at 10% a resting stick walked, at 40% players found the stick tight */
 +#define SNES_CONFIG_FORMER_DEADZONE  3277
++#define SNES_CONFIG_FORMER_DEADZONE2 13107
  #define SNES_CONFIG_LEGACY_DEADZONE  10000
  // Persist the launcher-editable settings back into `filename` (or config.ini)
  // with a surgical, comment-preserving in-place update. Called after the GUI
@@ -2781,7 +2782,7 @@ index 0000000..999a04c
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..f5059b1 100644
+index 0fdbc4d..250d064 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -48,6 +48,7 @@
@@ -3088,7 +3089,7 @@ index 0fdbc4d..f5059b1 100644
            g_config.enable_gamepad[0]   = ls.player_src[0] == 2;
            g_config.enable_gamepad[1]   = ls.player_src[1] == 2;
            g_config.gamepad_deadzone    = (ls.deadzone[0] * 32767 + 50) / 100;
-+          if (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) g_config.gamepad_deadzone++;   /* 10% on purpose */
++          if (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE || g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE2) g_config.gamepad_deadzone++;   /* 10% or 40% on purpose */
            g_config.skip_launcher       = ls.skip_launcher != 0;
            g_config.frame_blend         = ls.frame_blend != 0;
            g_config.run_ahead           = ls.run_ahead;
@@ -3362,10 +3363,10 @@ index 0fdbc4d..f5059b1 100644
  static void HandleGamepadAxisInput(GamepadInfo *gi, int axis, Sint16 value) {
    if (axis == SDL_CONTROLLER_AXIS_LEFTX || axis == SDL_CONTROLLER_AXIS_LEFTY) {
      *(axis == SDL_CONTROLLER_AXIS_LEFTX ? &gi->last_axis_x : &gi->last_axis_y) = value;
-+    /* The stick becomes a D-pad. A straight direction covers 60 degrees and a diagonal 30: a thumb is seldom
-+     * exact, and a D-pad gives a diagonal only on purpose. A game whose hero walks in four directions gets no
++    /* The stick becomes a D-pad. A straight direction covers 50 degrees and a diagonal 40 (60 and 30
++     * at first: out of a straight walk that left 14 degrees for a diagonal, and one in nine was missed). A game whose hero walks in four directions gets no
 +     * diagonals at all (stick_four_way): Soul Blazer takes the sideways half of every diagonal, so "up, a little
-+     * to the right" sent him right. The held direction reaches 8 degrees further and ends at 80% of the dead
++     * to the right" sent him right. The held direction reaches 5 degrees further and ends at 80% of the dead
 +     * zone; every other one needs the whole dead zone, so a stick that springs back gives no step. */
 +    static const uint8 kDirection[8] = {   /* clockwise from right, 45 degrees apart */
 +      1 << 7, 1 << 7 | 1 << 5, 1 << 5, 1 << 5 | 1 << 6, 1 << 6, 1 << 6 | 1 << 4, 1 << 4, 1 << 4 | 1 << 7 };
@@ -3392,8 +3393,8 @@ index 0fdbc4d..f5059b1 100644
 +      const double angle = atan2(y, x) * (180.0 / 3.14159265358979);
 +      double best = 1000;
 +      for (int i = 0; i < 8; i += four ? 2 : 1) {
-+        double off = fabs(remainder(angle - 45.0 * i, 360.0)) - (four ? 45.0 : i & 1 ? 15.0 : 30.0);
-+        if (kDirection[i] == gi->axis_buttons) off -= 16.0;   /* both sides move: 16 here is 8 on the stick */
++        double off = fabs(remainder(angle - 45.0 * i, 360.0)) - (four ? 45.0 : i & 1 ? 20.0 : 25.0);
++        if (kDirection[i] == gi->axis_buttons) off -= 10.0;   /* both sides move: 10 here is 5 on the stick */
 +        if (off < best) { best = off; buttons = kDirection[i]; }
 +      }
 +      if (reach < dead * dead && buttons != gi->axis_buttons) buttons = 0;
@@ -3459,7 +3460,7 @@ index 440da4b..70ce30c 100644
  
  /* The whole program. Returns the process exit code. */
 diff --git a/snesrecomp/runner/src/desktop/mmx_config.c b/snesrecomp/runner/src/desktop/mmx_config.c
-index 40b1dd3..dac468e 100644
+index 40b1dd3..4b2a2f0 100644
 --- a/snesrecomp/runner/src/desktop/mmx_config.c
 +++ b/snesrecomp/runner/src/desktop/mmx_config.c
 @@ -332,14 +332,8 @@ static void ParseGamepadArray(int gamepad, char *value, int cmd, int size) {
@@ -3503,7 +3504,7 @@ index 40b1dd3..dac468e 100644
         * 9999 or 10001. */
 -      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE) {
 +      if (g_config.gamepad_deadzone == SNES_CONFIG_LEGACY_DEADZONE ||
-+          g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE) {
++          (g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE || g_config.gamepad_deadzone == SNES_CONFIG_FORMER_DEADZONE2)) {
          g_config.gamepad_deadzone = SNES_CONFIG_DEFAULT_DEADZONE;
          s_deadzone_migrated = true;
        }
