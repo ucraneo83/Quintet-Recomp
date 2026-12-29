@@ -1220,22 +1220,35 @@ def storkolm():          # the other side of the lake; the wolves; the portrait
 @leg
 def loire5():          # the mirage of her parents; Elle speaks; the king's secret; the dream
     TN.CLAWS=TN.swim=TN.rocspear=True; need(gate3((8,12),'down',14,'right right'),'out of Norfest'); toloire(); need(way(0x9c,0x9d,0xac,0xab),'upstairs'); s.story(); s.chat(); s.story(); need(way(0xab,0xa8),'the audience'); b=next(o for o in s.objects() if o['pc']>>8==0x94a4); s.talk(b['a']); quiet(12,160); need(s.map==0xc6,'morning at the inn')
-def knight(lim=60000,tx=-14,ty=44,face='up',log=False):          # the armoured one: a blow, then wait until the shield comes down
+def knight1(lim=60000,tx=-14,ty=44,face='up',log=False):          # the armoured one: a blow, then wait until the shield comes down
     o=next((o for o in s.objects() if o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000),None)
     if not o: return False
-    a=o['a']; f=p.f; n=0; hl=s.w(0x1102a+a)
+    a=o['a']; f=p.f; n=0; hl=s.w(0x1102a+a); m=s.map
     while p.f-f<lim:
+        if s.map!=m: return False          # pushed out of the room
+        if cursed(): p.run('down',40); uncurse()
+        if cursed() and p.f-f>lim//2: return False
         o=next((q for q in s.objects() if q['a']==a and q['pc']>>12==0x8ea),None); h=s.w(0x1102a+a)
         if not o or not 0<h<1000: return True
         if log and h<=hl-20: print('  ',h,p.f-f,s.px); hl=h
-        if o['f']&0x20 or o['pc']&0xffff in range(0xabc0,0xac20): p.run('down',4); continue          # he keeps it up while someone stands within 48 px
+        if o['f']&0x20 or o['pc']&0xffff in range(0xabc0,0xac20): p.run('down' if face=='up' else 'up',4); continue          # he keeps it up while someone stands within 48 px
         dx=o['x']+tx-s.px[0]; dy=o['y']+ty-s.px[1]
         if abs(dx)>6 or abs(dy)>6:
             b=('right ' if dx>4 else 'left ' if dx<-4 else '')+('down' if dy>4 else 'up' if dy<-4 else ''); z=s.px; p.run(b.strip(),2); n=n+1 if s.px==z else 0
-            if n>20: s.go((54,16)); n=0
-            continue
+            if n>20: s.go((54,16)) if s.map==0x1db else p.run('up',12); n=0
+            if not(n>2 and abs(dx)<=14 and abs(dy)<=26): continue          # the wall: near enough
         p.run(face,2); p.run(face+' a',3); p.run('',16)
     return False
+def knight(lim=60000,log=False):          # by the rule; where the room is too small for it, any way
+    m=s.map; f=p.f; H=lambda:next((s.w(0x1102a+o['a']) for o in s.objects() if o['pc']>>12==0x8ea and 1<=s.w(0x1102a+o['a'])<1000),0)
+    while p.f-f<lim and s.map==m:
+        h=H()
+        if not h: return True
+        uncurse(); r=knight1(1500,log=log)
+        if r or not H(): return s.map==m
+        if H()>h-20 and s.map==m: s.fight(lim=1200)
+        if log: print('   knight',H(),p.f-f,s.pos)
+    return s.map==m and not H()
 def tosyl():          # from Litz to the castle beside it
     need(s.leave(to=2) is True or s.map==2,'out of Litz'); p.run('',30); s.loaded(); far(33,98)
     for i in range(30):
@@ -1261,7 +1274,7 @@ def loire6():          # the king is dead; Jean and Louis stand for election; Ar
     need(s.flag(0x7e),'he has voted'); fountain(); need(way(0xbe,0xc3,0xbe),'a house and out again'); fountain(); need(s.flag(0x81),'Jean has won')
 @leg
 def litz():          # through the empty toll gate to the harbour town; what the castle asks for: the silver pike, Stardews against the curse
-    TN.CLAWS=TN.swim=TN.rocspear=True; s.go((31,59)); t=p.f
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xbe,0xd0),'the magic shop'); need(buy(7,40,1,6)==180,'six ElecRings'); need(way(0xd0,0xbe),'out again'); s.go((31,59)); t=p.f
     while s.map==0xbe and p.f-t<300: p.run('down',2)
     while s.map!=2 and p.f-t<600: p.run('left',2)
     hold('left',lambda:s.px[0]<=562 and 1430<s.px[1]<1450,400); hold('down',lambda:False,120); arrive(); need(s.map==0x71,'the toll gate')
@@ -1295,19 +1308,202 @@ def sylvain3():          # past the lizard to the guards' store: a second knight
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded()
     for q in ((30,41),(20,41),(12,41),(8,40)): s.bad.clear(); s.go(q); s.story(lim=200); uncurse()
     s.bad.clear(); s.go((8,37)); p.run('up',90); p.run('',30); s.loaded(); need(s.map==0x1de,"the guards' room")
-    for _ in range(12):
-        if s.map!=0x1de: break
-        s.bad.clear(); s.go((8,20)); s.story(lim=200)
-        if s.pos[1]<=21: p.run('up',130); p.run('',60); s.loaded()
-    need(s.map==0x1dd,'the store'); need(knight(20000),'the second knight'); s.loot(); s.story(); need(have('ower'),'the Tower Key')
-    for _ in range(12):          # he does not let one stand in the doorway: straight through
+    for _ in range(24):          # the lizard pushes him out below, the knight pushes him out of the store: in again
+        if have('Tower'): break
+        if s.map==0x1df: need(door((8,37),'up',0x1de),"the guards' room")
+        if s.map==0x1de:
+            s.bad.clear(); s.go((8,20)); s.story(lim=200)
+            if s.pos[1]<=21: p.run('up',130); p.run('',60); s.loaded()
+        if s.map==0x1dd:
+            uncurse()
+            if any(o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000 for o in s.objects()) and not knight(20000): p.run('',40); s.loaded(); continue
+            s.loot(); s.story()
+    need(have('Tower'),'the Tower Key')
+    for _ in range(30):          # the lizard throws him back to the door: down without a pause
         if s.map==0x1df: break
-        if s.map==0x1dd: s.bad.clear(); s.go((8,11)); p.run('down',70); p.run('',30); s.loaded()
-        for _ in range(14):
-            if s.map!=0x1de: break
-            p.run('down',12); s.story(lim=60)
-            if s.pos[1]>26: p.run('down',60); p.run('',30); s.loaded()
+        if s.map==0x1dd: s.bad.clear(); s.go((8,11)); p.run('down',70); p.run('',16); s.loaded()
+        t=p.f
+        while s.map==0x1de and p.f-t<240: p.run('down',20 if s.pos[1]>=26 else 2)
+        p.run('',30); s.loaded()
     need(s.map==0x1df,'out again'); uncurse(); into(0x1e8,1500); into(0x1e9,1500)
+def unlock():          # with the Tower Key before a tower's door; it may be in his hand already, and the box would take it away again
+    m=s.map; p.run('up',40)
+    for k in range(6):
+        if k%2: s.box('Item','Tower'); p.run('up',20)
+        for b in ('x','a'):
+            p.run(b,4); p.run('',50); s.story(); p.run('up',60); p.run('',30)
+            if s.map!=m: s.loaded(); s.story(); return True
+    return False
+def door(q,d,m,n=8):          # up to a doorway and through it by hand
+    h=s.map
+    for k in range(n):
+        if s.map!=h: break
+        uncurse(); s.bad.clear(); s.go(q); s.story(lim=200); p.run(d,60); p.run('',20)
+    s.loaded(); s.story(); return s.map==m
+def simon(way_=((6,7),(23,7),(27,12),(36,12),(39,10)),lim=30000):          # "Simon says": walk only while she sings, stand still well before she cries Stop
+    t=p.f; m=s.map; i=0; last=''; out=[]
+    while s.map==m and p.f-t<lim:
+        c=s.caption(); go=c.startswith('Si') and not c.endswith('Simon says') or c=='Simon says'
+        if 'Stop' in c: go=False
+        if s.boxed(): break
+        if c!=last:
+            if 'moved' in c or 'Yaah' in c: i=0
+            if c in ('Si','') or 'Yaah' in c: out.append((p.f-t,c,s.pos)); 
+            last=c
+        if not go: p.run('',1); continue
+        o=next((o for o in s.objects() if o['pc']>>8 in(0x8ef5,0x8ef6,0x8ef7) and o['f']&0x200),None)
+        if i<len(way_): x,y=way_[i][0]*16+8,way_[i][1]*16-1
+        elif o: x,y=o['x']-14,o['y']+16
+        else: p.run('',1); continue
+        dx,dy=x-s.px[0],y-s.px[1]
+        if o and abs(o['x']-s.px[0])<34 and abs(o['y']+16-s.px[1])<24: p.run('right',1); p.run('a',3); p.run('',8); continue
+        if abs(dx)<=6 and abs(dy)<=4: i+=1; continue
+        b=('right ' if dx>4 else 'left ' if dx<-4 else '')+('down' if dy>4 else 'up' if dy<-4 else ''); p.run(b.strip(),1)
+    simon.out=out; return s.map!=m or bool(s.boxed())
+def mary(lim=30000,kind='stand',ty=22,tx=8,log=False):          # the queen: right below her, strike whenever she can be hurt
+    f=p.f; m=s.map; o=max((o for o in s.objects() if o['pc']>>16==0x8f and s.w(0x1102a+o['a'])<5000),key=lambda o:s.w(0x1102a+o['a']),default=None)
+    if not o: return False
+    a=o['a']; h=s.w(0x1102a+a); mary.D=D_=[]; mary.n=0; hl=h
+    while p.f-f<lim and s.map==m:
+        o=next((q for q in s.objects() if q['a']==a),None); c=s.w(0x1102a+a)
+        if c<h or c>5000: D_.append(h-c if c<5000 else h); h=c
+        if o is None or h==0 or h>5000: return True
+        if log and h<=hl-20: print('  ',h,p.f-f,flush=True); hl=h
+        if s.boxed(): s.text(); continue
+        dx,dy=o['x']-tx-s.px[0],o['y']+ty-s.px[1]
+        if kind=='slider':
+            if o['f']&0x20: p.run('',3); continue
+            if abs(dy)>14: p.run('down' if dy>0 else 'up',3); continue
+            d='right' if dx>0 else 'left'
+            if abs(dx)<34: p.run('left' if dx>0 else 'right',4); continue
+            if abs(dx)>80: p.run(d,4); continue
+            p.run(d,3); p.run('',3); p.run(d,8); p.run(d+' a',4); p.run('',22); mary.n+=1; continue
+        if abs(dx)<=10 and abs(dy)<=8:
+            if not o['f']&0x20: p.run('up',1); p.run('a',3); p.run('',9); mary.n+=1
+            else: p.run('',2)
+            continue
+        p.run((('right ' if dx>6 else 'left ' if dx<-6 else '')+('down' if dy>5 else 'up' if dy<-5 else '')).strip(),2)
+    return False
+def rings(n,lim=30000,rest=60,log=False):          # out of the Jewel Box: X opens it, A casts; n times, only while she can be hurt
+    s.box('Item','Jewel'); D_=[]; f=p.f; m=s.map
+    a=max((o for o in s.objects() if o['pc']>>16==0x8f and s.w(0x1102a+o['a'])<5000),key=lambda o:s.w(0x1102a+o['a']))['a']; hp=lambda:s.w(0x1102a+a)
+    while len(D_)<n and p.f-f<lim and s.map==m and 0<hp()<5000:
+        o=next((q for q in s.objects() if q['a']==a),None)
+        if o is None: break
+        if o['f']&0x20 or s.busy(): p.run('',4); continue
+        h=hp(); p.run('x',4); p.run('',20)
+        if not s.caption().strip(): continue
+        p.run('a',4); t=p.f
+        while p.f-t<900 and (hp()==h or p.f-t<200): p.run('',10)
+        p.run('',rest); s.heal(); D_.append(h-hp()); 
+        if log: print('  ring',D_[-1],hp(),p.f-f,flush=True)
+    return D_
+def turn(x,fl):          # push the can until its wheel shows the right number: the flag tells
+    s.bad.clear(); s.go((x,5))
+    for _ in range(9):
+        if s.flag(fl): break
+        p.run('up',60)
+    p.run('down',6); return s.flag(fl)
+@leg
+def sylvain4():          # 2 8 6 on the wheels, the chandeliers come down; the kitchen's chimney: the Black Opal
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.go((6,18)); p.run('up',150); need(turn(3,0x13c) and turn(10,0x13d) and turn(16,0x13e),'the numbers'); quiet(4,14); s.go((13,6)); p.run('down',220); p.run('right',90); s.bad.clear(); s.go((24,10))
+    need(way(0x1e9,0x1e8,0x1df),'down again'); uncurse(); need(door((38,36),'up',0x1e0),'the dining room'); fight2(2500); need(door((45,25),'right',0x1e1),'the kitchen'); fight2(2500); uncurse(); s.bad.clear(); s.go((54,22)); p.run('up',20)
+    for _ in range(60):          # on hands and knees
+        a=s.px; p.run('up l',30)
+        if s.boxed(): s.story()
+        if s.px==a: break
+    need(have('Black Opal'),'the Black Opal'); p.run('down l',10)
+    for _ in range(60):
+        if s.pos[1]>=23: break
+        p.run('down l',30)
+    p.run('',30)
+@leg
+def sylvain5():          # the east tower: a third knight, the snake with the switch in its mouth: the acid turns to water
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((55,38)); into(0x1d7,300); s.bad.clear(); s.go((55,21)); need(unlock() and s.map==0x1ee,'the east tower'); fight2(2500); need(way(0x1ee,0x1ef),'down'); need(knight(20000),'the third knight'); quiet(3,14)
+    into(0x1ed,2500); s.loot(); s.story(); s.bad.clear(); s.go((10,16)); s.go((16,14)); s.go((16,8)); s.story()
+    for _ in range(4):
+        if s.flag(0x153): break
+        p.run('up',30); p.run('a',4); p.run('',60); s.story(); quiet(2,8)
+    need(s.flag(0x153),'the switch'); s.go((16,14))
+    for _ in range(12):          # the knight stands in the doorway again
+        if s.map==0x1ed: s.bad.clear(); s.leave(k=0); p.run('',6); s.loaded()
+        if s.map!=0x1ef: continue
+        if not any(o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000 for o in s.objects()): break
+        for d,n in (('right',30),('down',40),('right',30),('down',40)): p.run(d,n)
+        if s.map==0x1ef and s.pos[1]>=88 and knight(6000): break
+    quiet(2,8); need(way(0x1ef,0x1ee,0x1d7),'out of the tower')
+@leg
+def sylvain6():          # through the water to the west tower; Yomi's push over the roofs; the Topaz in the dragon's eye
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((7,21)); need(unlock() and s.map==0x1f0,'the west tower'); fight2(2500); s.loot()
+    for m in (0x1f1,0x1f2,0x1f3): into(m,2500); s.loot(); s.story()
+    s.bad.clear(); need(s.leave(k=1) is True and s.map==0x1d7,'the roof'); arrive(); s.bad.clear()
+    for q in ((9,9),(11,9),(12,8),(12,6)):
+        s.go(q); quiet(2,8)
+        if s.pos[0]>40: break
+    need(s.pos[0]>40,'over the roofs'); s.bad.clear(); s.go((53,8)); s.go((55,9))
+    for _ in range(10):
+        if have('opa'): break
+        p.run('down',30); s.story()
+    need(have('Topa'),'the Topaz'); p.run('down',120); s.story()
+@leg
+def sylvain7():          # over the lowered wheel to the Ruby; the Sapphire in the fountain; the paintings get their eyes back
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); need(way(0x1d7,0x1e1),'the back door'); need(door((51,25),'left',0x1e0) and door((38,26),'down',0x1df) and door((23,43),'down',0x1db),'through the kitchen'); need(way(0x1db,0x1d8),'the hall'); need(way(0x1d8,0x1e5),'upstairs'); uncurse(); need(way(0x1e5,0x1e2),'the chandeliers')
+    s.story(); quiet(3,10); s.go((45,8)); p.run('',100); quiet(2,6); s.bad.clear(); s.go((47,8)); p.run('down b',10); p.run('down',30); p.run('',70); need(s.px[1]>150,'on the wheel')
+    for lim in (748,744,752,740,756):          # a run and a jump
+        s.bad.clear(); s.go((41,12)); p.run('right',3); p.run('',3); t=p.f
+        while s.px[0]<lim and p.f-t<60: p.run('right',1)
+        p.run('right down b',12); p.run('right down',36); p.run('',70)
+        if s.px[0]>795: break
+    need(s.px[0]>795,'over to the platform'); s.bad.clear(); s.loot(); s.story(); need(have('Ruby'),'the Ruby')
+    for lim in (806,804,808,802,810):
+        s.bad.clear(); s.go((56,14)); p.run('left',3); p.run('',3); t=p.f
+        while s.px[0]>lim and p.f-t<90: p.run('left',1)
+        p.run('left up b',12); p.run('left up',36); p.run('',70)
+        if s.px[0]<765: break
+    need(s.px[0]<765,'back on the wheel')
+    for x in (43,45,44):
+        if s.pos[1]<=8: break
+        s.bad.clear(); s.go((x,11)); p.run('up',3); p.run('',3); p.run('up',5); p.run('up b',12); p.run('up',40); p.run('',60)
+    need(s.pos[1]<=8,'up on the ledge'); s.bad.clear(); need(way(0x1e2,0x1e5,0x1d8,0x1d6),'the courtyard'); s.fight(lim=400); s.bad.clear(); s.go((32,33))
+    for _ in range(5):
+        if have('Sapphire'): break
+        p.run('up',20); p.run('up b',12); p.run('up',30); p.run('',40); s.story(); p.run('up',40); p.run('a',4); p.run('',20); s.story()
+    need(have('Sapphire'),'the Sapphire')
+    for _ in range(6):
+        if s.pos[1]>32: break
+        p.run('down',10); p.run('down b',12); p.run('down',30); p.run('',30)
+    s.bad.clear(); need(way(0x1d6,0x1d8),'the hall')
+    for q in ((40,8),(32,8),(24,8)):
+        if s.flag(0x16e): break
+        s.bad.clear(); s.go(q); quiet(4,14)
+    need(s.flag(0x16e),'the eyes'); s.bad.clear(); need(s.leave(k=5) is True and s.map==0x1ec,'down the hole'); p.run('',60); s.loaded()
+@leg
+def sylvain8():          # the dolls' song, Simon says, Bloody Mary; Columbus
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); Dl=lambda:[o for o in s.objects() if 0x8ef100<=o['pc']<0x8ef600 and o['f']&0x200 and s.w(0x1102a+o['a'])>=0x6000]; won=0
+    for r in range(10):          # who stands behind him? the one in the north
+        for k in range(200):
+            a=[(o['x'],o['y']) for o in Dl()]; p.run('',16); b=[(o['x'],o['y']) for o in Dl()]
+            if len(b)==4 and a==b or won and not b and k>20: break
+        if not b: break
+        p.run('up',2)
+        for _ in range(6):
+            p.run('up a',3); p.run('',14)
+            if len(Dl())!=4: won+=1; break
+            p.run('up',6)
+        p.run('',60)
+    need(won>=3,'the dolls'); quiet(3,14); s.bad.clear(); s.go((37,9)); s.story()
+    for _ in range(8):
+        if s.map!=0x1ec: break
+        o=next((o for o in s.objects() if o['pc']>>8==0x91b2),None)
+        if o: s.talk(o['a'])
+        p.run('',60)
+    s.loaded(); need(s.map==0x276 and simon(lim=20000),'Simon says'); quiet(4,16); need(s.map==0x277,'Bloody Mary'); s.log('rings',rings(6)); s.box('Weapon','RocSpear'); need(mary(60000,'stand',14),'Bloody Mary beaten'); quiet(6,30); need(s.map==0x1ec,'back in the dungeon')
+    for _ in range(4):
+        if s.map==0x396: break
+        o=next((o for o in s.objects() if o['pc']>>8 in(0x91b2,0x91b3)),None)
+        if o: s.talk(o['a'])
+        quiet(6,40)
+    need(s.map==0x396,"at Dr Emilio's")
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
