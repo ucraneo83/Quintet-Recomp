@@ -1,7 +1,8 @@
-# Illusion of Gaia 1.1.0-rc17: what to test
+# Illusion of Gaia 1.1.0-rc18: what to test
 
 ## Please try
 
+1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
 1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
 1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. Save states: save, play on for ten minutes or more, then load. The game must go on at once and the music must be that of the place where you saved.

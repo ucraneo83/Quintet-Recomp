@@ -1,7 +1,8 @@
-# Terranigma 0.2.0-rc16: what to test
+# Terranigma 0.2.0-rc17: what to test
 
 ## Please try
 
+1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
 1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
 1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?

@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..0c4a38b 100644
+index e25d8d9..30d4e2f 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc20
++1.2.0-rc21
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -3566,7 +3566,7 @@ index ca887fc..d331092 100644
  
  void GameSessionReset(void)
 diff --git a/src/main.c b/src/main.c
-index 73073ae..7ac2487 100644
+index 73073ae..2f454bd 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -47,12 +47,15 @@
@@ -3782,7 +3782,7 @@ index 73073ae..7ac2487 100644
      return 1;
  }
  static int SbVramIdx(int layer, int tx, int ty)
-@@ -236,37 +275,200 @@ static int SbVramIdx(int layer, int tx, int ty)
+@@ -236,37 +275,220 @@ static int SbVramIdx(int layer, int tx, int ty)
      int sc = g_ppu->bgXsc[layer], base = (sc & 0xFC) << 8;
      return (base + (ty & 31) * 32 + (tx & 31) + (((tx >> 5) & 1) ? 0x400 : 0) + (((ty >> 5) & 1) ? ((sc & 1) ? 0x800 : 0x400) : 0)) & 0x7FFF;
  }
@@ -3974,11 +3974,31 @@ index 73073ae..7ac2487 100644
 +    if (wait > cap) cpu->A = (uint16_t)((cpu->A & 0xFF00) | cap);
 +    if (ts == 3) g_textTick = 3;
 +}
++/* Testing mode, GOD MODE in the settings menu. The hero loses health in two places, a blow (00:8EF3) and a
++ * script's command (00:DDE1): both have the new health in A and are given the full one. The hooks are set
++ * when the option is first switched on, so without it nothing of the game's run is touched. */
++static void SbGodHook(CpuState *cpu, uint32_t pc)
++{
++    pc &= 0x7FFFFF;
++    if (SbMenu_GodMode() && (pc == 0x008EF3 || pc == 0x00DDE1)) cpu->A = (uint16_t)((cpu->A & 0xFF00) | g_ram[0x1b8a]);
++}
++static void SbGodFrame(void)
++{
++    static int hooked;
++    if (!SbMenu_GodMode()) return;
++    if (!hooked) { hooked = 1;
++        interp_bridge_add_pre_opcode_hook(0x008EF3, SbGodHook); interp_bridge_add_pre_opcode_hook(0x00DDE1, SbGodHook); }
++    if (g_ram[0x1b88] && g_ram[0x1b88] < g_ram[0x1b8a] && g_ram[0x1b8a] <= 100) {
++        g_ram[0x1b88] = g_ram[0x1b8a];
++        g_ram[0x332] |= 4;                                /* the status line is drawn again */
++    }
++}
  static void SoulBlazerBeginFrame(unsigned n)
  {
      (void)n;
      SbMenu_ApplyEdges();
 +    SbRestFrame(g_snes->input1_currentState);
++    SbGodFrame();
      static int hooked;
      if (!hooked) { hooked = 1; interp_bridge_add_pre_opcode_hook(0x0085D3, SbCullHook);
 -        interp_bridge_add_pre_opcode_hook(0x028172, SbRingHook); interp_bridge_add_pre_opcode_hook(0x0282B3, SbRingHook);
@@ -3990,7 +4010,7 @@ index 73073ae..7ac2487 100644
          msu1_set_track_resolver(SbMsuResolve, NULL);
          interp_bridge_add_pre_opcode_hook(0x008349, SbMsuNmi);
          interp_bridge_add_pre_opcode_hook(0x02B8F4, SbMsuSelect); interp_bridge_add_pre_opcode_hook(0x00AD33, SbMsuSelect);
-@@ -274,30 +476,16 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -274,30 +496,16 @@ static void SoulBlazerBeginFrame(unsigned n)
          interp_bridge_add_pre_opcode_hook(0x04F583, SbMsuPauseStart); interp_bridge_add_pre_opcode_hook(0x04F5C7, SbMsuPauseEnd); }
      if (!g_ppu) return;
      PpuSetWidescreenViewAnchor(g_ppu, true);
@@ -4030,7 +4050,7 @@ index 73073ae..7ac2487 100644
          /* Scrolling world view: sprites + BG2 on the main screen (menus use BG2+BG3 only), a map wider
           * than one screen, and the displayed BG2 scroll agrees with the game's camera. Anything else
           * (menus, fixed rooms, cutscenes, title) stays the authentic centred 4:3 picture. */
-@@ -306,22 +494,39 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -306,22 +514,39 @@ static void SoulBlazerBeginFrame(unsigned n)
          if (gp && span > 0 && !SbMenu_BlackEdges()) {
              SbMargins(camx, mapw, span, &l, &r);
          }
@@ -4076,7 +4096,7 @@ index 73073ae..7ac2487 100644
              PpuSetWidescreenHudBottomBand(g_ppu, 0, 0);
              PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
              PpuSetWidescreenCenterBand(g_ppu, 0, 0, 0, 0);
-@@ -338,9 +543,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
+@@ -338,9 +563,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
      if (a <= 0.0) a = (double)dw / (double)dh;
      int fw = ((int)(a * 224.0 + 0.5) / 2) * 2;
      if (fw < 256) fw = 256;
@@ -4090,7 +4110,7 @@ index 73073ae..7ac2487 100644
      if (fw > kPpuMaxFrameWidth) fw = kPpuMaxFrameWidth;
      *w = fw;
  }
-@@ -446,6 +652,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -446,6 +672,7 @@ static const SnesDesktopHostGame kGameHost = {
      .want_turbo          = SoulBlazerWantTurbo,
      .begin_sim_frame     = SoulBlazerBeginFrame,
      .widescreen_supported = 1, .native_widescreen = 1,
@@ -4098,7 +4118,7 @@ index 73073ae..7ac2487 100644
      .prepare_frame = SoulBlazerPrepareFrame,
      .shader_supported = 1,
      .window_base_width = SoulBlazerWindowBaseWidth,
-@@ -454,10 +661,10 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -454,10 +681,10 @@ static const SnesDesktopHostGame kGameHost = {
      .default_config_ini = kDefaultIni,
      .configure_launcher = SoulBlazerConfigureLauncher,
      .menu_hotkey = SDLK_INSERT,
@@ -4113,7 +4133,7 @@ index 73073ae..7ac2487 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -469,5 +676,6 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -469,5 +696,6 @@ static const SnesDesktopHostGame kGameHost = {
  int main(int argc, char **argv)
  {
      msu1_set_default_auto(true);   /* MSU-1 music: inert unless sb_msu1-<N>.pcm files are present */
@@ -5110,10 +5130,10 @@ index 0000000..2aa53bc
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
 diff --git a/src/sb_menu.c b/src/sb_menu.c
-index 8dd5c02..ee17271 100644
+index 8dd5c02..e603eeb 100644
 --- a/src/sb_menu.c
 +++ b/src/sb_menu.c
-@@ -1,886 +1,81 @@
+@@ -1,886 +1,87 @@
 -/*
 - * Soul Blazer -- settings menu (Insert).
 - *
@@ -5278,8 +5298,26 @@ index 8dd5c02..ee17271 100644
 -int SbMenu_SwapAB(void) { if (!g_aspect_loaded) AspectLoad(); return g_swapab; }
 -int SbMenu_TextSpeed(void) { if (!g_aspect_loaded) AspectLoad(); return g_textspeed; }
 -int SbMenu_ViewSlide(void)  { return 0; } /* off: the 4:3 picture stays centred, character stays where the game puts him */
+-
+-int SbMenu_AspectMode(void) {
+-  if (!g_aspect_loaded) AspectLoad();
+-  if (g_aspect == kSbAspect_4x3 || !g_config.widescreen) return kSbAspect_4x3;
+-  return g_aspect;
+-}
+-
+-double SbMenu_FixedAspect(void) {
+-  switch (SbMenu_AspectMode()) {
+-  case kSbAspect_4x3:  return 4.0 / 3.0;
+-  case kSbAspect_16x9: return 16.0 / 9.0;
+-  case kSbAspect_16x10: return 16.0 / 10.0;
+-  case kSbAspect_21x9: return 21.0 / 9.0;
+-  default: return 0.0;
+-  }
+-}
 +static int g_textspeed = 0;    /* dialogue: 0 normal (1 letter / 3 pictures), 1 fast (1 / 2), 2 fastest (1 / 1), 3 instant */
 +static int g_swapab = 1;       /* menus/dialogue: A confirms, B cancels (sword stays on B in play) */
++
++static int g_god = 0;          /* testing mode: no damage, no death (SbGodFrame in main.c) */
 +
 +static int  Get(void *ud) { return *(int *)ud; }
 +static void Set(void *ud, int v) { *(int *)ud = v; }
@@ -5296,34 +5334,24 @@ index 8dd5c02..ee17271 100644
 +static const QmItem kGame[] = {
 +  { kQm_Choice, "TEXT SPEED", "HOW FAST LETTERS APPEAR", Get, Set, kSpeed, 4, .ud = &g_textspeed },
 +  { kQm_Toggle, "A CONFIRMS IN MENUS", "OFF: B, AS ON THE CONSOLE", Get, Set, .ud = &g_swapab },
++  { kQm_Header, "TESTING MODE", "" },
++  { kQm_Toggle, "GOD MODE", "NO DAMAGE AND NO DEATH", Get, Set, .ud = &g_god },
 +};
  
--int SbMenu_AspectMode(void) {
--  if (!g_aspect_loaded) AspectLoad();
--  if (g_aspect == kSbAspect_4x3 || !g_config.widescreen) return kSbAspect_4x3;
--  return g_aspect;
 +static int IniKey(const char *k, int v) {
 +  if (!strcmp(k, "edges")) g_edges = v == 2 ? 2 : 0;
 +  else if (!strcmp(k, "actors")) g_actors = v != 0;
 +  else if (!strcmp(k, "hud")) g_hud = v != 0;
 +  else if (!strcmp(k, "swapab")) g_swapab = v != 0;
 +  else if (!strcmp(k, "textspeed")) g_textspeed = v < 0 ? 0 : v > 3 ? 3 : v;
++  else if (!strcmp(k, "godmode")) g_god = v != 0;
 +  else return 0;
 +  return 1;
- }
--
--double SbMenu_FixedAspect(void) {
--  switch (SbMenu_AspectMode()) {
--  case kSbAspect_4x3:  return 4.0 / 3.0;
--  case kSbAspect_16x9: return 16.0 / 9.0;
--  case kSbAspect_16x10: return 16.0 / 10.0;
--  case kSbAspect_21x9: return 21.0 / 9.0;
--  default: return 0.0;
--  }
++}
 +static void IniWrite(FILE *f) {
-+  fprintf(f, "edges=%d\nactors=%d\nhud=%d\ntextspeed=%d\nswapab=%d\n", g_edges, g_actors, g_hud, g_textspeed, g_swapab);
- }
- 
++  fprintf(f, "edges=%d\nactors=%d\nhud=%d\ntextspeed=%d\nswapab=%d\ngodmode=%d\n", g_edges, g_actors, g_hud, g_textspeed, g_swapab, g_god);
++}
++
 +/* The colours of Soul Blazer's title screen. */
 +static const QmPalette kPalette = {
 +  .bg = 0x000000, .stripe = 0x0D0C12, .row = 0x6B1000, .text = 0xFFFFFF, .mid = 0x73869C, .dim = 0x94A6B5,
@@ -5343,6 +5371,7 @@ index 8dd5c02..ee17271 100644
 +int SbMenu_HudCorners(void) { return g_hud; }
 +int SbMenu_BlackEdges(void) { return g_edges == 2; }
 +int SbMenu_SwapAB(void) { return g_swapab; }
++int SbMenu_GodMode(void) { return g_god; }
 +int SbMenu_TextSpeed(void) { return g_textspeed; }
 +int SbMenu_AspectMode(void) { return Qm_Shape(); }
 +double SbMenu_FixedAspect(void) { return Qm_ShapeAspect(); }
@@ -6060,10 +6089,10 @@ index 8dd5c02..ee17271 100644
 +  PpuSetWidescreenLayerMirror(g_ppu, 0x00);
  }
 diff --git a/src/sb_menu.h b/src/sb_menu.h
-index 21f03d0..3391e55 100644
+index 21f03d0..2dd9adb 100644
 --- a/src/sb_menu.h
 +++ b/src/sb_menu.h
-@@ -1,31 +1,24 @@
+@@ -1,31 +1,25 @@
 -/* Soul Blazer -- F1 settings menu (pixel-art, game-owned).
 - * Hooks into SnesDesktopHostGame.menu_*; see src/gun_menu.c. */
 +/* Soul Blazer's part of the settings menu (quintet_menu.h): its own settings and its rows. */
@@ -6094,6 +6123,7 @@ index 21f03d0..3391e55 100644
 +int    SbMenu_WindowBaseWidth(void); /* window width at scale 1 (height is 224) */
  int    SbMenu_WideActors(void);      /* draw actors in the margins */
  int    SbMenu_HudCorners(void);      /* pin the BG3 HUD to the frame corner */
++int    SbMenu_GodMode(void);        /* testing mode: no damage, no death */
  int    SbMenu_SwapAB(void);          /* 1: A confirms / B cancels in menus and dialogue */
 -int    SbMenu_TextSpeed(void);       /* 0 normal, 1 fast, 2 fastest dialogue typing */
 -int    SbMenu_ViewSlide(void);       /* slide the view at room edges */ /* window width at scale 1 (height is 224) */

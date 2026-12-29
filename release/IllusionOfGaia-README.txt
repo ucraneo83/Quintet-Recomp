@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 18, 1.1.0-rc18, 2026-12-29: Windows 4C641743, Linux/Steam Deck 2F2DD0EB
+    New: testing mode: GAME OPTIONS in the settings menu has GOD MODE, off by default. With it on the hero loses no health and does not die, for quicker test runs. It also blocks RetroAchievements for the session, as the cheats do. It stays as you left it when you close the game.
   Build 17, 1.1.0-rc17, 2026-12-29: Windows E9A4D595, Linux/Steam Deck 8C9225F4
     New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to about a second. With the option off nothing has changed since build 16.
   Build 16, 1.1.0-rc16, 2026-12-29: Windows 18CDAF92, Linux/Steam Deck 27F37D42
@@ -42,6 +44,7 @@ What you need
 
 Windows
   Unpack the zip, start babel-recomp.exe, choose "Browse For ROM" once, press PLAY.
+  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

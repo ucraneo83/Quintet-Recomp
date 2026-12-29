@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 17, 0.2.0-rc17, 2026-12-29: Windows 43E5389E, Linux/Steam Deck BE016ECE
+    New: testing mode: GAME OPTIONS in the settings menu has GOD MODE, off by default. With it on the hero loses no health and does not die, for quicker test runs. It stays as you left it when you close the game.
   Build 16, 0.2.0-rc16, 2026-12-29: Windows 2DCDC4B2, Linux/Steam Deck D85F19FC
     New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to about a second. With the option off nothing has changed since build 15.
   Build 15, 0.2.0-rc15, 2026-12-29: Windows AA02F7D9, Linux/Steam Deck A70FE776
@@ -40,6 +42,7 @@ What you need
 
 Windows
   Unpack the zip, start TerranigmaSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

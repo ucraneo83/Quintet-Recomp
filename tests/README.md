@@ -27,4 +27,8 @@ Good places to start:
 | `dz5.py` | the dead zone after the update: 40 % gives way to 30 % unless the player chose it |
 | `play/statejump.py` | a save state loaded after playing on for two minutes: no standstill, same sound memory as without loading |
 | `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
+| `play/god.py` | God mode: a walk among enemies with it off and on; off against an older build |
+| `godmenu.py` | the GOD MODE row in the menu, and that it is kept |
+| `suspend.py` | the program put to sleep for 20 seconds and woken, as on a Steam Deck: pace, picture, sound |
+| `rombytes.py` | looks for pieces of the ROMs in the packages |
 | `pack.py` | makes the packages |

@@ -1708,7 +1708,7 @@ def mermaid():          # the captain's boat for whoever beats the monsters of t
     need(s.map==0x21c,'not into the hole'); p.run('down',90); p.run('',60); s.loaded(); s.story(); quiet(3,16); need(s.map==0x3ab and have('Boat'),'a boat')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
-    p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
+    p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',files={'menu.ini':'godmode=1\n'} if os.environ.get('GOD') else None); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     for f in LEGS[i0:]:
         t=p.f; e=None; got0=set(TN.got); push0=set(s.pushed)          # what he had when the stage began

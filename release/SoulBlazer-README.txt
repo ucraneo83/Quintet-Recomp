@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 21, 1.2.0-rc21, 2026-12-29: Windows A0A2CDF4, Linux/Steam Deck 2DBB1208
+    New: testing mode: GAME OPTIONS in the settings menu has GOD MODE, off by default. With it on the hero loses no health and does not die, for quicker test runs. It stays as you left it when you close the game.
   Build 20, 1.2.0-rc20, 2026-12-29: Windows 419F7721, Linux/Steam Deck 8ADD2300
     New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to about a second. With the option off nothing has changed since build 19.
   Build 19, 1.2.0-rc19, 2026-12-29: Windows 9C8EE506, Linux/Steam Deck 892DB07F
@@ -48,6 +50,7 @@ What you need
 
 Windows
   Unpack the zip, start SoulBlazerSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

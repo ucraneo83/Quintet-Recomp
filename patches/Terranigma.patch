@@ -33,12 +33,12 @@ index 380b811..2ba1195 100644
  # Generate & rebuild from inside the launcher: pick ROM -> recompile locally
  # -> cmake --build -> relaunch. The implementation is the framework's; this
 diff --git a/VERSION b/VERSION
-index 6e8bf73..d72b23b 100644
+index 6e8bf73..f71b2ab 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc16
++0.2.0-rc17
 \ No newline at end of file
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
@@ -413,10 +413,10 @@ index 497518b..3324802 100644
  }
  
 diff --git a/src/main.c b/src/main.c
-index a39224d..ebbc876 100644
+index a39224d..ff59def 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -25,9 +25,18 @@
+@@ -25,9 +25,20 @@
   * complete list of hooks and what each is for.
   */
  
@@ -432,10 +432,12 @@ index a39224d..ebbc876 100644
 +#include "desktop/host_api.h"
 +#include "desktop/display_aspect.h"
 +#include "desktop/config.h"
++#include "common_rtl.h"          /* g_ram */
++#include "snes/interp_bridge.h"
  #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
  
  #ifndef __ANDROID__
-@@ -43,17 +52,81 @@
+@@ -43,17 +54,118 @@
  #define SNES_GAME_VERSION "dev"
  #endif
  
@@ -479,8 +481,13 @@ index a39224d..ebbc876 100644
 +static int SpeedGet(void *ud) { (void)ud; return TerraSpeedGet(); }
 +static void SpeedSet(void *ud, int v) { (void)ud; TerraSpeedSet(v); }
 +static const char *const kSpeed[] = { "60 HZ", "50 HZ" };
++static int g_god;              /* testing mode: no damage, no death */
++static int GodGet(void *ud) { (void)ud; return g_god; }
++static void GodSet(void *ud, int v) { (void)ud; g_god = v != 0; }
 +static const QmItem kMenuGame[] = {
 +    { kQm_Choice, "GAME SPEED", "50 HZ: AS ON PAL CONSOLES", SpeedGet, SpeedSet, kSpeed, 2 },
++    { kQm_Header, "TESTING MODE", "" },
++    { kQm_Toggle, "GOD MODE", "NO DAMAGE AND NO DEATH", GodGet, GodSet },
 +};
 +static int IniKey(const char *k, int v)
 +{
@@ -488,12 +495,13 @@ index a39224d..ebbc876 100644
 +    else if (!strcmp(k, "speed50base")) g_terraSpeedBase = v != 0;
 +    else if (!strcmp(k, "wide")) g_terraWideMenu = v < 0 ? -1 : v != 0;
 +    else if (!strcmp(k, "widebase")) g_terraWideBase = v != 0;
++    else if (!strcmp(k, "godmode")) g_god = v != 0;
 +    else return 0;
 +    return 1;
 +}
 +static void IniWrite(FILE *f)
 +{
-+    fprintf(f, "speed50=%d\nspeed50base=%d\nwide=%d\nwidebase=%d\n", g_terraSpeedMenu, g_terraSpeedBase, g_terraWideMenu, g_terraWideBase);
++    fprintf(f, "speed50=%d\nspeed50base=%d\nwide=%d\nwidebase=%d\ngodmode=%d\n", g_terraSpeedMenu, g_terraSpeedBase, g_terraWideMenu, g_terraWideBase, g_god);
 +}
 +/* The colours of Terranigma's title screen. */
 +static const QmPalette kPalette = {
@@ -507,12 +515,43 @@ index a39224d..ebbc876 100644
 +    .ini_key = IniKey, .ini_write = IniWrite,
 +    .palette = &kPalette, .flash_set = snesrecomp_set_flash_guard,
 +};
++/* Testing mode, GOD MODE in the settings menu. These are all the places in the game that lower the hero's
++ * health ($065D, the most is $0657); each has the new health in A and is given the full one. The hooks are
++ * set when the option is first switched on, so without it nothing of the game's run is touched. */
++static const uint32_t kHurt[] = {
++    0x05E09E,              /* a blow */
++    0x04D511,              /* poison and the like; a result below 0 is put to 0 after it */
++    0x0E93BC, 0x0EDF86, 0x0EEA5E, 0x0FD546, 0x0FD5C7,   /* enemies' special attacks */
++};
++static unsigned GodWord(unsigned a) { return g_ram[a] | g_ram[a + 1] << 8; }
++static void GodHook(CpuState *cpu, uint32_t pc)
++{
++    (void)pc;
++    if (!g_god || !GodWord(0x657)) return;
++    cpu->A = (uint16_t)GodWord(0x657);
++    cpu->_flag_N = 0; cpu->P = (uint8_t)(cpu->P & ~CPU_P_N);
++}
++static void GodFrame(void)
++{
++    static int hooked;
++    if (!g_god) return;
++    if (!hooked) {
++        hooked = 1;
++        for (unsigned i = 0; i < sizeof kHurt / sizeof *kHurt; i++) {
++            interp_bridge_add_pre_opcode_hook(kHurt[i], GodHook);
++            interp_bridge_add_pre_opcode_hook(0xC00000u | kHurt[i], GodHook);
++        }
++    }
++    const unsigned hp = GodWord(0x65d), most = GodWord(0x657);
++    if (hp && hp < most && most < 1000) { g_ram[0x65d] = (uint8_t)most; g_ram[0x65e] = (uint8_t)(most >> 8); }
++}
 +static void TerranigmaBeginFrame(unsigned number)
 +{
 +    /* The window is made before the mods are switched on, so it starts in 4:3. */
 +    static int fitted;
 +    (void)number;
 +    Qm_Frame();
++    GodFrame();
 +    if (!fitted && !snesrecomp_get_fullscreen()) {     /* after a start in full screen: once it is left */
 +        fitted = 1;
 +        if (TerraWsActive() && Qm_Shape() != kQmShape_4x3) snesrecomp_set_window_scale(snesrecomp_get_window_scale());
@@ -520,7 +559,7 @@ index a39224d..ebbc876 100644
  }
  
  static const SnesDesktopHostGame kGameHost = {
-@@ -71,6 +144,13 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -71,6 +183,13 @@ static const SnesDesktopHostGame kGameHost = {
      .native_widescreen   = 1,
      .prepare_frame       = &TerranigmaPrepareFrame,
      .window_base_width   = &TerranigmaWindowBaseWidth,
@@ -534,7 +573,7 @@ index a39224d..ebbc876 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -81,5 +161,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -81,5 +200,7 @@ static const SnesDesktopHostGame kGameHost = {
  #endif
  int main(int argc, char **argv)
  {

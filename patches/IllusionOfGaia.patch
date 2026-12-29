@@ -25,12 +25,12 @@ index 49b4e3d..11f7382 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 7dea76e..cedaeaf 100644
+index 7dea76e..c2c7056 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc17
++1.1.0-rc18
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..867c639 100644
@@ -4352,10 +4352,18 @@ index a36c670..3cf1618 100644
  
  void GameSessionReset(void)
 diff --git a/src/iog_mods.c b/src/iog_mods.c
-index 322f7fe..a159c21 100644
+index 322f7fe..d99f41b 100644
 --- a/src/iog_mods.c
 +++ b/src/iog_mods.c
-@@ -51,7 +51,7 @@ enum {
+@@ -27,6 +27,7 @@
+ #include "common_cpu_infra.h"
+ #include "mod_runtime.h"
+ #include "snes/snes.h"
++#include "snes/interp_bridge.h"
+ #include "present_filter.h"
+ #include "snes_ra.h"
+ 
+@@ -51,7 +52,7 @@ enum {
  };
  static uint16_t Pad(void) { return g_snes->input1_currentState & 0x0FFF; }
  
@@ -4364,7 +4372,7 @@ index 322f7fe..a159c21 100644
  
  /* Holding the run button with a direction starts the game's own dash (the
   * one Will uses after a charged step), in that direction, whenever the game
-@@ -61,7 +61,7 @@ static void RunFrame(void)
+@@ -61,7 +62,7 @@ static void RunFrame(void)
      if (!g_snes)
          return;
      const uint16_t pad = Pad();
@@ -4373,7 +4381,7 @@ index 322f7fe..a159c21 100644
          return;
      if (!Rd(0x09AA) || Rd(0x09B2) || Rd(0x09B4) || (Rd(0x09AE) & 0x3800))
          return;   /* no player, dashing already, or movement locked/ladder */
-@@ -84,7 +84,20 @@ static void ActivateRun(void)
+@@ -84,7 +85,20 @@ static void ActivateRun(void)
      char v[16] = "Y";
      snes_mod_runtime_feature_option_value_c("iog.enhancements", "run", "button", v, sizeof(v));
      g_run_mask = !strcmp(v, "X") ? kPadX : !strcmp(v, "L") ? kPadL : !strcmp(v, "R") ? kPadR : kPadY;
@@ -4395,7 +4403,7 @@ index 322f7fe..a159c21 100644
  }
  
  /* ---- item hotswapping ---------------------------------------------------- */
-@@ -93,7 +106,7 @@ static void ActivateRun(void)
+@@ -93,7 +107,7 @@ static void ActivateRun(void)
   * ($0AB4, 16 slots) in either direction; past either end nothing is
   * equipped. The game's item-select sound confirms it (COP 07 #$10 just
   * stores the effect in $06F8 for the next NMI). */
@@ -4404,7 +4412,7 @@ index 322f7fe..a159c21 100644
  
  static void SwapFrame(void)
  {
-@@ -101,7 +114,7 @@ static void SwapFrame(void)
+@@ -101,7 +115,7 @@ static void SwapFrame(void)
          return;
      const uint16_t pad = Pad(), pressed = pad & ~g_swap_prev;
      g_swap_prev = pad;
@@ -4413,7 +4421,7 @@ index 322f7fe..a159c21 100644
          return;
      if (!Rd(0x09AA) || (Rd(0x09EC) & 0x4000))
          return;   /* no player, or a menu/message is up */
-@@ -129,7 +142,18 @@ static void ActivateSwap(void)
+@@ -129,7 +143,18 @@ static void ActivateSwap(void)
      snes_mod_runtime_feature_option_value_c("iog.enhancements", "hotswap", "modifier", v, sizeof(v));
      g_swap_mod = !strcmp(v, "Y") ? kPadY : !strcmp(v, "Select") ? kPadSelect : kPadX;
      g_swap_prev = 0;
@@ -4433,7 +4441,7 @@ index 322f7fe..a159c21 100644
  }
  
  /* ---- cheats -------------------------------------------------------------- */
-@@ -187,12 +211,22 @@ static void ActivateDp(void)
+@@ -187,12 +212,22 @@ static void ActivateDp(void)
      g_cheat_dp = 1;
  }
  
@@ -4456,7 +4464,16 @@ index 322f7fe..a159c21 100644
      g_cheat_stats = 1;
  }
  
-@@ -257,6 +291,9 @@ static void ResetHd(void)
+@@ -249,6 +284,8 @@ static void ActivateHd(void)
+     PresentFilter_Set(strcmp(v, "smooth") == 0 ? kPresentFilter_Smooth : kPresentFilter_Sharp);
+ }
+ 
++static void GodFrame(void);
++static int g_god;
+ static void ResetHd(void)
+ {
+     /* The filter is always installed; it does nothing while the period is 0,
+@@ -257,10 +294,14 @@ static void ResetHd(void)
      snes_mod_register_input_filter(HoldAdvanceFilter);
      g_cheat_hp = g_cheat_dp = g_cheat_stats = 0;
      g_min_dp = 99;
@@ -4466,7 +4483,54 @@ index 322f7fe..a159c21 100644
      snes_mod_register_frame_callback(InfiniteHpFrame);
      snes_mod_register_frame_callback(DpFrame);
      snes_mod_register_frame_callback(StatsFrame);
-@@ -287,6 +324,7 @@ void IogCheatSet(int which, int on)
+-    SnesRa_SetBlocked(NULL);   /* each launch decides again (plugins follow) */
++    snes_mod_register_frame_callback(GodFrame);
++    SnesRa_SetBlocked(g_god ? kRaCheats : NULL);   /* each launch decides again (plugins follow) */
+     PresentFilter_Set(kPresentFilter_Config);
+ }
+ 
+@@ -276,6 +317,40 @@ SNES_MOD_CONSTRUCTOR(register_iog_mods)
+     snes_mod_register_activation_plugin("iog.cheat.stats", ActivateStats);
+ }
+ 
++/* ---- testing mode: GOD MODE (iog_settings.c) -------------------------------
++ * No damage and no death. A blow by a thing (00:C3B8) and by a monster (03:C47B) have the new HP in A and are
++ * given the full one. Two scripts put the HP straight to 0, a clock that runs out and an answer of the
++ * player's: there the hero stands up again where the game looks for 0 (03:BBC4). The hooks are set when the
++ * option is first switched on, so without it nothing of the game's run is touched. */
++static int g_god;
++static void GodHook(CpuState *cpu, uint32_t pc)
++{
++    if (!g_god || !g_snes || !Rd(0x0ACA)) return;
++    if ((pc & 0x3FFFFF) != 0x03BBC4) cpu->A = Rd(0x0ACA);
++    else if (!Rd(0x0ACE)) Wr(0x0ACE, Rd(0x0ACA));
++}
++static void GodFrame(void)
++{
++    static const uint32_t kAt[] = {0x00C3B8, 0x03C47B, 0x03BBC4};
++    static int hooked;
++    if (!g_god) return;
++    if (!hooked) {
++        hooked = 1;
++        for (int i = 0; i < 3; i++) {
++            interp_bridge_set_pre_opcode_hook(kAt[i], GodHook);
++            interp_bridge_set_pre_opcode_hook(0xC00000u | kAt[i], GodHook);
++        }
++    }
++    if (!g_snes || !Rd(0x09AA)) return;     /* only in play: the title and file select use the same RAM */
++    if (Rd(0x0ACE) && Rd(0x0ACE) < Rd(0x0ACA)) Wr(0x0ACE, Rd(0x0ACA));
++}
++int IogGodGet(void) { return g_god; }
++void IogGodSet(int on)
++{
++    g_god = on != 0;
++    if (on) SnesRa_SetBlocked(kRaCheats);
++}
++
+ /* In-game settings (iog_settings.c): 0 infinite HP, 1 DP, 2 stats. */
+ int IogCheatGet(int which)
+ {
+@@ -287,6 +362,7 @@ void IogCheatSet(int which, int on)
      static const char *const kFeat[] = {"infinite_hp", "dp", "stats"};
      if (which < 0 || which > 2) return;
      if (which == 0) g_cheat_hp = on; else if (which == 1) g_cheat_dp = on; else g_cheat_stats = on;
@@ -4475,7 +4539,7 @@ index 322f7fe..a159c21 100644
      snes_mod_runtime_persist_feature_c("iog.cheats", kFeat[which], on, NULL, NULL);
  }
 diff --git a/src/iog_settings.c b/src/iog_settings.c
-index e7f2c48..b68c356 100644
+index e7f2c48..7937635 100644
 --- a/src/iog_settings.c
 +++ b/src/iog_settings.c
 @@ -7,6 +7,7 @@
@@ -4496,10 +4560,22 @@ index e7f2c48..b68c356 100644
  
  #include "iog_i18n.h"
  #include "iog_randomizer.h"
-@@ -101,28 +105,158 @@ void IogCheatSet(int which, int on);
+@@ -101,28 +105,171 @@ void IogCheatSet(int which, int on);
  static int CheatGet(void *ud) { return IogCheatGet((int)(intptr_t)ud); }
  static void CheatSet(void *ud, int v) { IogCheatSet((int)(intptr_t)ud, v != 0); }
  
++int IogGodGet(void);
++void IogGodSet(int on);
++static int GodGet(void *ud) { (void)ud; return IogGodGet(); }
++static void GodSet(void *ud, int v) { (void)ud; IogGodSet(v); }
++static int IniKey(const char *k, int v)
++{
++    if (strcmp(k, "godmode")) return 0;
++    if (v) IogGodSet(1);
++    return 1;
++}
++static void IniWrite(FILE *f) { fprintf(f, "godmode=%d\n", IogGodGet()); }
++
 +/* ---- run button, item swap, HD Mode 7, companion screen: live --------------- */
 +int IogRunGet(void);
 +void IogRunSet(int v);
@@ -4644,6 +4720,7 @@ index e7f2c48..b68c356 100644
 +    {"MSU-1 SOUNDTRACK", "MÚSICA MSU-1"},
 +    {"PLAYS A MUSIC PACK", "TOCA UN PAQUETE DE MÚSICA"},
 +    {"CHEATS", "TRUCOS"},
++    {"TESTING MODE", "MODO DE PRUEBA"}, {"GOD MODE", "MODO DIOS"}, {"NO DAMAGE AND NO DEATH", "SIN DAÑO Y SIN MUERTE"},
 +    {"HP IS ALWAYS FULL", "LA VIDA NUNCA BAJA"}, {"NEVER LESS THAN 99 DP", "NUNCA MENOS DE 99 DP"},
 +    {"HIGH STRENGTH, DEFENCE AND HP", "MUCHA FUERZA, DEFENSA Y VIDA"}, {"PUTS THEM INTO YOUR BAG", "LAS PONE EN TU BOLSA"},
 +    {"INFINITE HP", "VIDA INFINITA"},
@@ -4670,7 +4747,7 @@ index e7f2c48..b68c356 100644
          return NULL;
      for (size_t i = 0; i < sizeof(kEs) / sizeof(kEs[0]); i++)
          if (!strcmp(kEs[i][0], en))
-@@ -131,7 +265,7 @@ static const char *Translate(const char *en)
+@@ -131,7 +278,7 @@ static const char *Translate(const char *en)
  }
  
  #include "iog_inventory.h"
@@ -4679,7 +4756,7 @@ index e7f2c48..b68c356 100644
  static void ActJewels(void *ud)
  {
      (void)ud;
-@@ -148,6 +282,56 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
+@@ -148,6 +295,60 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
      else snprintf(out, cap, "%d%%", pct);
  }
  
@@ -4714,6 +4791,8 @@ index e7f2c48..b68c356 100644
 +    g_menu.translate = Translate;
 +    g_menu.items = g_items;
 +    g_menu.palette = &kPalette;
++    g_menu.ini_key = IniKey;
++    g_menu.ini_write = IniWrite;
 +    g_menu.flash_set = snesrecomp_set_flash_guard;
 +    AddChoice("RUN BUTTON", "HOLD IT AND WALK TO RUN", RunGet, RunSet, kRun, 5);
 +    AddChoice("ITEM SWAP", "CHANGE ITEMS WITHOUT THE MENU", SwapGet, SwapSet, kSwap, 4);
@@ -4730,6 +4809,8 @@ index e7f2c48..b68c356 100644
 +    for (int i = 0; i < 3; i++) Add(kQm_Toggle, kCheat[i], kCheatHelp[i], CheatGet, CheatSet)->ud = (void *)(intptr_t)i;
 +    QmItem *j = Add(kQm_Action, "ALL 50 RED JEWELS", "PUTS THEM INTO YOUR BAG", NULL, NULL);
 +    j->action = ActJewels; j->confirm = 1;
++    Add(kQm_Header, "TESTING MODE", "", NULL, NULL);
++    Add(kQm_Toggle, "GOD MODE", "NO DAMAGE AND NO DEATH", GodGet, GodSet);
 +    Qm_Install(&g_menu);
 +}
 +

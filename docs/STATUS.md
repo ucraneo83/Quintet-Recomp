@@ -229,3 +229,17 @@ Also: a simulated controller can now be attached to the real launchers and games
 
 - The packages are built with `SNESRECOMP_INTERPRETER_ONLY=ON`. None of the translated files (`src/gen/`) is compiled in any of the six builds, and the programs hold no function made from a game routine.
 - `tests/rombytes.py` compares every position of every file in the six packages of release 24 with the ROMs, in pieces of 24 bytes: no match. Seven counting tables (21 22 23 ...) that SDL2.dll and Terranigma both have are left out. Releases before 24 were not compared.
+
+## Testing mode with God mode (2026-12-29; Soul Blazer build 21, Gaia 18, Terranigma 17)
+
+- Settings menu, GAME OPTIONS, heading TESTING MODE: GOD MODE, off by default, kept over a restart. The hero loses no health and does not die. Enemies still push him back.
+- Every place in the ROM that writes a lower health to the hero has a hook that hands it the full value: 2 in Soul Blazer, 2 in Gaia, 7 in Terranigma. Refilling once a picture is not enough, because one strong blow can kill. In Gaia two scripts put the health straight to 0 (a clock that runs out, an answer of the player's); there the hero stands up again where the game looks for 0.
+- The hooks are set when the option is first switched on. Off: after the same 1500 pictures the game's memory is equal to that of an older build without the option, byte for byte (two places in Gaia, one each in Soul Blazer and Terranigma).
+- `tests/play/god.py`: a blind walk among enemies, off and on, and again with 1 health in all so that every blow kills. Soul Blazer, Underground Castle: hurt 6 times and killed with it off, never with it on. Gaia, Incan ruins: hurt 8 times and killed with it off, never with it on; health put to 0 from outside: full again with it on. Terranigma, first tower: hurt up to 4 times and killed with it off, never with it on.
+- Not seen in a running game: the script command that takes health in Soul Blazer, six of Terranigma's seven places (poison and special attacks of later enemies) and the two scenes in Gaia. Their addresses are checked against the ROMs.
+- The finished packages of all three games were started and run by script on Windows and Linux with the same input: same pictures. No pieces of the ROMs in them (`tests/rombytes.py`).
+- `tests/godmenu.py` photographs the row and looks at the stored setting.
+
+## Suspend and wake (2026-12-29)
+
+- `tests/suspend.py`: the Linux program plays at its real speed, is stopped for 20 seconds and goes on. In all three games it then runs at its usual pace (no fast forward), the picture goes on and no piece of sound repeats. This imitates what a Steam Deck does to a sleeping game; it was not tried on a Deck.
