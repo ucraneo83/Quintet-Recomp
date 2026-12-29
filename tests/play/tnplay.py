@@ -874,6 +874,7 @@ def rt(*ms):          # through these rooms, one after the other
         need(s.map==m,'the way to room %x'%m)
 @leg
 def lhasa():          # chapter 3: awake after three years; Kumari, Meihou at the gate, Kumari again
+    TN.CLAWS=TN.swim=TN.rocspear=True
     for _ in range(300):
         s.story(lim=2500); p.run('',40)
         if s.map==0x7e and not s.busy() and not s.boxed(): break
@@ -882,6 +883,7 @@ def lhasa():          # chapter 3: awake after three years; Kumari, Meihou at th
     rt(0x7f,0x82,0x84); s.chat(); s.story(); need(have('Bone'),"Kumari's pin"); rt(0x82,0x83,0x79); s.chat(); s.story(); rt(0x83,0x82,0x84); s.chat(); s.story(); rt(0x82,0x83,0x79,2)
 @leg
 def gobi():          # over the mountains; the sandstorm; at a run after the girl, she shows the way to Louran
+    TN.CLAWS=TN.swim=TN.rocspear=True
     p.run('down',50); p.run('',4); e=exits(2)[23]; W={}; s.story=lambda *a,**k:None
     try:
         for _ in range(6):
@@ -895,6 +897,7 @@ def gobi():          # over the mountains; the sandstorm; at a run after the gir
     p.run('',60); s.loaded(); s.story(); need(s.map==0x61,'Louran')
 @leg
 def louran1():          # by day: Temjin takes his gold with him; Meilin will not see him; the bed at the inn
+    TN.CLAWS=TN.swim=TN.rocspear=True
     s.leave(k=1); s.story(); rt(0x68); s.chat(); s.story(); rt(0x67,0x66); s.chat(); s.leave(k=0); s.story(); rt(0x6b); s.chat(); rt(0x6c); s.loot(); rt(0x6b,0x6a,0x6d)
     for o in s.folk()[:3]: s.talk(o['a']); s.story()
     rt(0x6a,0x6b); s.chat(); rt(0x60,0x66,0x67,0x68,0x60); s.leave(k=1); s.story(); need(s.map==0x61,'the square'); s.leave(k=0); s.story(); rt(0x63); s.chat(); s.story(); rt(0x62); s.chat(); s.story()
@@ -920,10 +923,13 @@ def way(*ms,lim=60000,log=True):          # through these rooms in order, also a
             if miss[h]%2==0 and s.map==h: clearing()
             if miss[h]>7: return False
     return False
-def push(q,d,n=14):          # a table or a crate: from q in direction d
-    r=s.go(q); [p.run(d,8) for _ in range(n)]; p.run('',12); s.bad.clear(); return r=='ok'
+def push(q,d,n=14,to=None):          # a table or a crate: from q in direction d, n pushes or until he stands at `to`
+    r=s.go(q); i=0
+    while i<n and s.pos!=to: p.run(d,8); i+=1
+    p.run('',12); s.bad.clear(); return s.pos==to if to else r=='ok'
 @leg
 def louran2():          # night, a town of the dead: hole behind the inn, Meilin's scarf, Temjin's tables, the Light Rod
+    TN.CLAWS=TN.swim=TN.rocspear=True
     s.loot(); rt(0x1ab); s.chat(); rt(0x1ad); s.leave(k=1); s.story()
     for _ in range(6): p.run('',40); s.story()
     need(s.map==0x1b1,'through the floor'); s.fight(lim=3000); clearing(); s.bad.clear(); need(way(0x1b1,0x1ae,0x1a5,0x1b3),"Meilin's house"); s.fight(lim=2500); need(way(0x1b3,0x1b2,0x1b5),"Meilin's room"); s.fight(lim=2500); s.loot(); s.story(); need(have('Scarf'),'the Red Scarf')
@@ -948,8 +954,9 @@ def byghost(lim=3000):          # without the seal a ghost carries him to the ga
     p.run('',100); s.loaded(); s.story(); return s.map!=m
 @leg
 def louran3():          # the southeast: ghosts, crates, Hedyn and the books, the hole, the Holy Seal
+    TN.CLAWS=TN.swim=TN.rocspear=True
     s.bad.clear(); s.leave(k=4); s.story(); need(way(0x1a7,0x1bc),'the lower lane'); s.loot(); s.bad.clear(); s.leave(k=1); s.story(); need(s.map==0x1a7,'the lane'); need(way(0x1a7,0x1bf,0x1c1),'the house of the ghosts'); need(ghosts() and s.map==0x1c0,'past the ghosts')
-    push((24,8),'down',5); push((24,9),'left',4); push((23,9),'down',4); s.leave(k=0); s.story(); need(way(0x1a7,0x1c5),'the southeast house'); s.fight(lim=4000); s.bad.clear(); s.leave(k=2); s.story(); need(way(0x1c3,0x1c2),'the books'); s.chat(); need(way(0x1c2,0x1c3,0x1c5),'back from the books')
+    push((24,8),'down',to=(24,9)); push((24,9),'left',to=(23,9)); push((23,9),'down',to=(23,10)); s.leave(k=0); s.story(); need(way(0x1a7,0x1c5),'the southeast house'); s.fight(lim=4000); s.bad.clear(); s.leave(k=2); s.story(); need(way(0x1c3,0x1c2),'the books'); s.chat(); need(way(0x1c2,0x1c3,0x1c5),'back from the books')
     for _ in range(5):
         s.fight(lim=3000); s.bad.clear(); s.go((37,40)); p.run('right',20)
         for _ in range(16): p.run('',10)
@@ -957,6 +964,7 @@ def louran3():          # the southeast: ghosts, crates, Hedyn and the books, th
     need(s.map==0x1c4,'down the hole'); s.loaded(); s.story(); s.loot(); need(have('Holy'),'the Holy Seal'); push((34,24),'down',12); s.go((30,25)); need(byghost(),'with a ghost to the gate'); s.box('Item','Holy')
 @leg
 def louran4():          # the northwest: through the houses to the graves; Temjin's gold; Turbo takes the scent; Meilin
+    TN.CLAWS=TN.swim=TN.rocspear=True
     need(way(0x1a4,0x1a6),'the square'); s.bad.clear(); s.leave(k=1); s.story(); need(way(0x1a5,0x1b6,0x1b7,0x1b8),'the new door')
     for _ in range(8):          # two of them wait behind the next door: at once on
         e=exits(0x1b8)[1]; s.bad.clear(); s.go((e[0],e[1]+e[3])); t=p.f
