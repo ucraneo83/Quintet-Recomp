@@ -3,7 +3,7 @@ Soul Blazer - PC and Steam Deck port
 
 Builds (CRC32 of the program)
   Build 20, 1.2.0-rc20, 2026-12-29: Windows 419F7721, Linux/Steam Deck 8ADD2300
-    New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to half a second. With the option off nothing has changed since build 19.
+    New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to about a second. With the option off nothing has changed since build 19.
   Build 19, 1.2.0-rc19, 2026-12-29: Windows 9C8EE506, Linux/Steam Deck 892DB07F
     New: the launcher and the settings menu have the colours of the title screen. New page ACCESSIBILITY in the settings menu: REDUCED FLASHING, off by default, calms flashing of the whole picture; at MAXIMUM also single flashes and fades. Small flashes stay, it is no guarantee. With the option off the game's picture is the same as in build 18.
   Build 18, 1.2.0-rc18, 2026-12-29: Windows 1C48E8B2, Linux/Steam Deck 343AE865

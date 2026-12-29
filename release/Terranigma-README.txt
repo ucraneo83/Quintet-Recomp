@@ -3,7 +3,7 @@ Terranigma - PC and Steam Deck port
 
 Builds (CRC32 of the program)
   Build 16, 0.2.0-rc16, 2026-12-29: Windows 2DCDC4B2, Linux/Steam Deck D85F19FC
-    New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to half a second. With the option off nothing has changed since build 15.
+    New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to about a second. With the option off nothing has changed since build 15.
   Build 15, 0.2.0-rc15, 2026-12-29: Windows AA02F7D9, Linux/Steam Deck A70FE776
     New: the launcher and the settings menu have the colours of the title screen. New page ACCESSIBILITY in the settings menu: REDUCED FLASHING, off by default, calms flashing of the whole picture; at MAXIMUM also single flashes and fades. Small flashes stay, it is no guarantee. With the option off the game's picture is the same as in build 14.
   Build 14, 0.2.0-rc14, 2026-12-29: Windows E0B47969, Linux/Steam Deck 1E407DFD
