@@ -1068,6 +1068,8 @@ def quiet(n=12,lim=60):          # let a scene run to its end
     for _ in range(lim):
         b=s.boxed() or s.busy(); s.story(lim=2500); s.heal(); p.run('',40); s.heal(); k=0 if b else k+1
         if k>n: break
+def guarded(on=True):          # the test aid at every step of the game, for places where he is hurt while a scene or a walk goes on
+    p.watch=(lambda q: s.heal() if s.hp>0 else None) if on else None
 def calm(n=3000):          # texts among enemies: his health is looked after in between
     t=p.f
     while p.f-t<n:
@@ -1132,8 +1134,24 @@ def loire4():          # the pot in the castle's kitchen; White Wind; the statue
         if s.map!=0xb3 or s.step('up') is None: break
     arrive(); need(s.map==0xb7,'behind the statue'); need(way(0xb7,0xb8,0xb9),'the treasury'); s.loot(); need(have('Bell'),'the Protect Bell')
     need(way(0xb9,0xb8,0xb7,0xb3,0xb4),'back to the throne room'); s.go((48,11)); p.run('left',60); p.run('',10); s.bad.clear(); need(way(0xb4,0xb1,0xb5,0xaf,0xa1,0xa0,0x9d,0x9c),'out of the castle'); surface()
+def bats(lim=16000,log=False):          # after the scream. A blow throws them back: strike from below, or the last one ends up in the exit, where he may not go
+    t=p.f; n=0; last=None
+    while p.f-t<lim and n<14 and s.map==0x19b:
+        s.story(lim=300); A=[o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]
+        if log:
+            v=[(o['t'],s.w(0x1102a+o['a'])) for o in A]
+            if v!=last: print('  ',v,s.pos,p.f-t); last=v
+        if not A: n+=1; p.run('',20); continue
+        n=0; o=max(A,key=lambda o:o['y']); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-16
+        if abs(dx)<18 and -50<dy<-8: [s.hit(o) for _ in range(3)]; continue
+        P=s.tree(); x,y=o['t']; Q=[(a,b) for a,b in P if abs(a-x)<=1 and y<b<=y+3]
+        if Q: s.go(min(Q,key=lambda q:abs(q[0]-x)*2+abs(q[1]-y-2))); s.bad.clear(); continue
+        if abs(dx)<46 and abs(dy)<46: [s.hit(o) for _ in range(3)]
+        else: p.run('up' if dy<0 else 'down',8)
+    return n>=14
 @leg
 def norfest1():          # with the bell through the forest; something follows him: Meilin
+    guarded()
     TN.CLAWS=TN.swim=TN.rocspear=True; north(); far(43,73)
     for i in range(60):
         if s.map!=2 or s.px[0]<=657: break
@@ -1141,20 +1159,20 @@ def norfest1():          # with the bell through the forest; something follows h
         if s.px==q: p.run('down',4)
     p.run('',10); hold('up',lambda:False,80); arrive(); need(s.map==0x1a2,'Norfest'); s.box('Item','Bell'); s.chat(); s.story(); need(way(0x1a2,0x194),'into the forest'); s.fight(lim=2500); s.loot(); s.box('Armor','Ring')
     need(kway([(0x194,1),(0x190,0),(0x191,3),(0x192,3),(0x193,3),(0x195,1)]),'the bell shows the way'); s.fight(lim=2500); s.go((6,29)); p.run('down',40); arrive(); need(kway([(0x197,1),(0x198,1),(0x199,1),(0x19a,1),(0x19b,1)]),'around the lake'); s.fight(lim=2000); s.loot(); need(have('Whistle'),'the Dog Whistle'); need(kway([(0x19a,2)]),'back into the forest'); s.fight(lim=2000)
-    s.bad.clear(); s.fight(lim=2500); s.go((13,38)); s.heal(); s.fight(lim=2500); s.go((13,42)); calm(); calm(); need(s.map==0x19b,'the scream'); t=p.f; near=lambda o:abs(o['x']-s.px[0])+abs(o['y']-s.px[1])
-    for q in ((13,36),(13,31),(13,28)):          # the scream: bats
-        s.bad.clear(); s.go(q); s.heal(); calm(800)
-        if [o for o in s.foes() if o['pc']>>16==0x91]: break
-    n=0
-    while p.f-t<9000 and n<14 and s.map==0x19b:          # three blows on the same one: a single one only turns him
-        s.heal(); s.story(lim=300); A=[o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]
-        if not A: n+=1; p.run('',20); continue
-        n=0; o=min(A,key=near); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-16
-        if abs(dx)<46 and abs(dy)<46: [s.hit(o) for _ in range(3)]
-        else: p.run('up' if dy<0 else 'down',8)
-    s.go((13,28)); s.heal(); s.go((13,26)); quiet(10,30); need(s.map==0x19b,'Meilin'); s.box('Item','Whistle')
+    s.bad.clear(); s.fight(lim=2500); s.go((13,38)); s.heal(); s.fight(lim=2500); s.go((13,42)); calm(); calm(); need(s.map==0x19b,'the scream')
+    for q in ((13,36),(13,31),(13,28)):
+        s.bad.clear(); s.go(q); calm(800)
+        if [o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]: break
+    need(bats(),'the bats'); follows=lambda:[o for o in s.objects() if 0x918400<=o['pc']<0x918430 and o['f']&0x104==0x104]
+    for _ in range(6):          # Meilin
+        if follows(): break
+        s.go((13,28)); s.go((13,26)); o=next((o for o in s.objects() if o['pc']>>8==0x9183 and not o['f']&0x8000),None)
+        if o: s.talk(o['a'])
+        quiet(5,20)
+    need(follows(),'Meilin comes along'); s.box('Item','Whistle')
 @leg
 def storkolm():          # the other side of the lake; the wolves; the portrait
+    guarded()
     TN.CLAWS=TN.swim=TN.rocspear=True; need(kway([(0x19b,2),(0x196,1),(0x195,3),(0x19c,1),(0x19d,1),(0x19e,1),(0x19f,1)]),'Storkolm'); t=p.f; n=0
     while p.f-t<12000 and s.map==0x1f4 and n<40:          # the whistle at the first free moment
         s.heal()
