@@ -335,7 +335,7 @@ class TN:
     def folk(s):
         """who can be spoken to: not marks on doormats, not his own shadow"""
         X={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}
-        return [o for o in s.objects() if not o['f']&0xc400 and o['pc'] not in(0x84a917,) and o['t'] not in X and s.reach_near(o['t'])]
+        return [o for o in s.objects() if not o['f']&0x8400 and not(o['f']&0x4000 and not o['f']&0x1000) and o['pc'] not in(0x84a917,) and o['t'] not in X and s.reach_near(o['t'])]
     def chat(s,until=None):
         m=s.map; seen=set(); n=0
         while s.map==m and not(until and until()):
@@ -1071,7 +1071,7 @@ class TN:
                 s.tapb(x)
             else: break          # no such door: he is in that room
             s.tapb('a',220); break
-        for b in ('down right right right right right right right right down left left left left left left left left down right right right right right right right right down left left left left left left right right right right' if room=='Item' else 'down down right right right down down left left left left left up up right down right right up left left').split():
+        for b in ('down '+'left '*8+'right '*8+'down '+'left '*8+'down '+'right '*8+'down '+'left '*8+'right '*5 if room=='Item' else 'down left left left left down left down left down right right right right right right right up right up left up left left left left' if room=='Weapon' else 'down down right right right down down left left left left left up up right down right right up left left').split():
             s.tapb(b,40); n=s.label(); seen.append(n)
             if what.lower() in n.lower():
                 for c in act: s.tapb(c,90)
@@ -1092,6 +1092,47 @@ class TN:
         """does a step in direction d keep him in the room?"""
         E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}; x,y=s.pos; a,b=D[d]
         return not any((x+a*n,y+b*n) in E for n in (1,2))
+    _foes1=foes
+    def foes(s):
+        """what can be fought: no seeds or shots, and nothing that stands in a doorway"""
+        E=getattr(s,'_ex',(None,))
+        if E[0]!=s.map: s._ex=E=(s.map,[(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)])
+        return [o for o in s._foes1() if not 0x97c200<=o['pc']<0x97c300 and not any(abs(o['t'][0]-x)+abs(o['t'][1]-y)<4 for x,y in E[1])]
+    _step5=step
+    def step(s,d):
+        m=s.map; a=s.pos; r=s._step5(d)
+        if r is False and d in D and s.map==m and s.pos==a and s.bad.get(m,{}).get((a,d),0)==2:          # a ledge? jump
+            t=(a[0]+D[d][0],a[1]+D[d][1]); u=(a[0]+2*D[d][0],a[1]+2*D[d][1])
+            if s.free(*t) and s.free(*u) and s.inside(d):
+                s.p.run(d,8); s.p.run(d+' b',6); s.p.run(d,34); s.p.run('',14)
+                if s.map!=m: return None
+                if s.pos!=a: s.bad[m][a,d]=0; return True
+        return r
+    def boss(s,lo,hi,frames=30000,end=None,T=1e9,prefer=()):
+        """thrust at whatever of it (code from lo to hi) is nearest, until nothing of it is left"""
+        import time; T0=time.time(); m=s.map; t=s.p.f; gone=0; n=0; z0=None
+        while s.p.f-t<frames and time.time()-T0<T and s.map==m and not(end and end()):
+            s.heal(); n+=1
+            if s.boxed(): s.text(); continue
+            F=[o for o in s.objects() if o['f']&0x200 and not o['f']&0x8000 and (lo<=o['pc']<hi or o['pc']>>8==0x85e1)]
+            if not F:
+                gone+=1; s.p.run('',12); s.voice()
+                if gone>40: return True
+                continue
+            gone=0; hx,hy=s.px[0]+8,s.px[1]+16; o=min([o for o in F if any(a<=o['pc']<b for a,b in prefer)] or F,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy)); dx,dy=o['x']-hx,o['y']-hy
+            z=len(F)
+            if s.echo and z!=z0 and n%7==0: s.log('boss parts',z,'at',(o['x'],o['y']),hex(o['pc']),'he',s.px,s.hp); z0=z
+            if abs(dx)<44 and abs(dy)<14 or abs(dy)<46 and abs(dx)<14: s.hit(o)
+            else:
+                d=('right' if dx>0 else 'left') if abs(dx)>=12 and (abs(dx)<abs(dy) or abs(dy)<12) else ('down' if dy>0 else 'up'); q=s.px; s.p.run(d if s.inside(d) else '',5)
+                if s.px==q: s.p.run({'up':'right','down':'left','left':'up','right':'down'}[d],8); s.p.run('a',3); s.p.run('',6)
+        return s.map!=m or bool(end and end())
+    got=set()          # what the texts said he obtained
+    _page6=page
+    def page(s,*a,**k):
+        r=s._page6(*a,**k); w=str(r) if isinstance(r,str) else ''
+        if 'obtained' in w: TN.got.add(w.split('obtained')[1].strip(' /!~.»'))
+        return r
     SOIL={}
     TREK=1e9
 def chestlist(m):

@@ -264,6 +264,53 @@ def hole():          # farewell to Elle, the Elder, down through the Hole: chapt
     p.run('',60); s.story(); world(0); to(0x13); s.leave(to=0x14); s.story(); s.chat(); s.story(); to(10); crysta_out(); world(8); ask(); s.go((16,11)); p.run('down',60); p.run('',200)
     for _ in range(16): s.story(lim=3000); p.run('',100)
     need(s.map==0x128,'the surface')
+def have(w): return any(w in x for x in s.got)
+def explore(stop,skip,what,seen=()):          # through a dungeon by itself until something has happened
+    s.near_door.clear(); s.seen=set(seen)|set(skip)
+    for _ in range(4):
+        if stop(): return
+        s.dungeon(stop,skip=set(skip),T=1e9 if p.__class__ is Play else 150); s.bad.clear()
+    need(stop(),what+', now in %x at %s'%(s.map,s.pos))
+@leg
+def ratree1():          # over the barren surface into the tree; the Ra Spear
+    s.loot(); s.leave(to=2); s.story(); world(next(i for i,e in enumerate(exits(2)) if e[4]==0x46)); need(s.map==0x46,'Evegreen'); s.story(); to(0x12c); s.loot(); to(0x12f,0x12d); s.loot(); need(s.leave(k=3) is True and s.map==0x132,'the first hall'); s.story(); s.loot()
+    for x in (19,18,20,19,21,18):          # up onto the platform
+        if s.pos[1]<7 and 16<s.pos[0]<23: break
+        s.fight(lim=3000); s.go((x,9)); p.run('up',8); p.run('up b',6); p.run('up',40); p.run('',20)
+    s.bad.clear(); s.go((18,4)); p.run('up',8); p.run('',4); p.run('a',5); p.run('',60); s.story(); need(have('Ra Spear'),'the Ra Spear'); s.box('Weapon','Ra Spear'); s.pushed.discard((0x132,(18,3)))
+@leg
+def ratree2():          # two fish, the second hole, pods; the lily's Giant Leaves
+    s.leave(to=0x12d); s.story(); to(0x12e); s.fight(lim=6000); s.loot(); to(0x131,0x137); s.aside(); s.go((56,48))
+    for _ in range(4):
+        if s.path((55,34)) is not None: break
+        s.go((56,43)); s.fish()
+    need(s.leave(k=1) is True and s.map==0x130,'north past the fish'); s.story(); s.go((55,28))
+    for _ in range(16):
+        if s.map!=0x130: break
+        p.run('up',10)
+    p.run('',150); s.story(); need(s.map==0x132,'down the second hole')
+    explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138),"the lily's leaves"); s.story(); need(s.box('Item','Leaves'),'the leaves on'); TN.swim=True
+@leg
+def ratree3():          # swimming: the spring with the Ra Dewdrop, the LeafSuit
+    TN.swim=True; explore(lambda:s.map==0x134,(2,0x46,0x140,0x12d,0x130),'back to the fork'); explore(lambda:have('Dewdrop') and have('LeafSuit') and s.map==0x132,(2,0x46,0x140,0x12d,0x130,0x135,0x139),'dewdrop and suit')
+    s.box('Armor','LeafSuit')
+@leg
+def parasite():          # the Dewdrop against the poison; the boss; the plants return
+    TN.swim=True; need(s.box('Item','Dewdrop'),'the Dewdrop in hand'); s.fight(lim=3000); s.go((40,7)); p.run('x',6); p.run('',90); s.story(); need(s.leave(to=0x140) is True,'to the Parasite')
+    for _ in range(5): s.story(lim=1500); p.run('',60)
+    need(s.map==0x140,'he breathes'); need(s.boss(0x8f8000,0x8f9000,60000,prefer=((0x8f8440,0x8f8500),)),'the Parasite')
+    for _ in range(40):
+        if s.map==0x47 and not s.busy(): break
+        s.story(lim=3000); p.run('',100)
+    need(s.map==0x47,'the green Evegreen')
+@leg
+def evegreen():          # the flowers, the Ra Tree's gift
+    TN.swim=False; s.chat()
+    for q in ((32,11),(32,10),(33,11),(31,11)):
+        if have('Grass'): break
+        if s.go(q)!='ok': continue
+        p.run('up',20); p.run('',4); p.run('a',5); p.run('',60); s.story(); p.run('',60); s.story()
+    need(have('Grass'),"the Ra Tree's pin"); s.leave(to=2); s.story(); need(s.map==2,'out into the green')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
