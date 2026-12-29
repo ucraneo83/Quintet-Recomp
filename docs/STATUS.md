@@ -181,3 +181,11 @@ Also: a simulated controller can now be attached to the real launchers and games
 - One fault found by looking through the pictures: in the staff roll the top 46 lines were cut into left and right corners like the status line, so names were torn while they left at the top. The cut depended only on the option STATUS IN CORNERS.
 - Now it is made only while the status line is there: its first word LEV (tiles 24C, 245, 256) stands in the top rows of the text layer. Illusion of Gaia has such a guard already; Terranigma cuts nothing.
 - `tests/play/credits.py`: 14 moments of the staff roll, option on against off. Build 16: 38 of 39 pictures with text at the top cut up.
+
+## Illusion of Gaia played to the end; save states and the sound chip's clock (2026-12-28, for build 13)
+
+- Whole game played by script on the port (build 12), New Game to THE END: 1,667,772 pictures in 58 stages from saved points (`tests/play/iogplay.py port`). No crash, no freeze in play. Test aid: the hero's health is refilled; everything else is really played. Before that the same script played the original in the emulator. The stops on the way were the script's.
+- One fault, found in the program's log: 2393 times "CPU-port guest-clock sync timed out", only after a state had been loaded. A state held the sound chip's time and its anchor in the game's time, but not the game's clock itself. After loading, the chip ran through everything played in between: 2.4 to 2.7 seconds of standstill for two minutes of play, and the music in another place.
+- States hold that clock now, as in the newer engine that Soul Blazer and Terranigma use. For older states it is worked out from the values they have.
+- `tests/play/statejump.py`: save, play on for two minutes, load, compare with playing straight on. Build 12: slowest picture 2436 ms, 127 messages, 9996 of 65536 bytes of the sound memory differ. With the repair: 6 ms, none, 0 bytes, also with a state of build 12. Soul Blazer 17 and Terranigma 12 pass.
+- The strip of another room beside the classroom at the start is in the original too, as soon as the hero walks to the right: both rooms are one map and the camera may cross it.

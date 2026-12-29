@@ -306,7 +306,12 @@ def ratree2():          # two fish, the second hole, pods; the lily's Giant Leav
         if freed or have('Giant Leaves'): s.leave(to=0x139)
         elif s.map==0x135: s.leave(to=0x134)
     explore(lambda:s.map==0x13b,(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's room"); s.story(); s.chat(); s.loot()
-    explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's leaves"); s.story(); need(s.box('Item','Leaves'),'the leaves on'); TN.swim=True
+    explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's leaves"); s.story()
+    for m in (0x13a,0x139,0x135): p.run('',120); s.story(); s.leave(to=m)          # (the box stays shut in the lily's rooms)
+    for t in range(3):
+        s.story(); p.run('',60); ok=s.box('Item','Leaves')
+        if ok: break
+    need(ok,'the leaves on'); TN.swim=True
 @leg
 def ratree3():          # swimming: the spring with the Ra Dewdrop, the LeafSuit
     TN.swim=True; explore(lambda:s.map==0x134,(2,0x46,0x140,0x12d,0x130),'back to the fork'); explore(lambda:have('Dewdrop') and have('LeafSuit') and s.map==0x132,(2,0x46,0x140,0x12d,0x130,0x135,0x139),'dewdrop and suit')
@@ -400,13 +405,13 @@ if __name__=='__main__':
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     for f in LEGS[i0:]:
-        t=p.f; e=None
+        t=p.f; e=None; got0=set(TN.got)          # what he had when the stage began
         for k in range(3):
             try: f(); e=None; break
             except Fail as x:
                 e=x; print('attempt',k+1,'of',f.__name__,repr(x),hex(s.map),s.pos,flush=True)
                 if f is LEGS[0] or k==2: break
-                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; p.run('',37*(k+1))
+                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; TN.got=set(got0); p.run('',37*(k+1))
             except Dead as x: e=x; break
         if e: print('FAILED',f.__name__,repr(e)); p.save('failed'); break
         p.save('leg_'+f.__name__); print('leg',f.__name__,'ok',p.f-t,'frames f%d'%p.f,hex(s.map),s.pos,'hp',s.hp,flush=True)

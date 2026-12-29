@@ -1,7 +1,8 @@
-# Illusion of Gaia 1.1.0-rc12: what to test
+# Illusion of Gaia 1.1.0-rc13: what to test
 
 ## Please try
 
+1. Save states: save, play on for ten minutes or more, then load. The game must go on at once and the music must be that of the place where you saved.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
@@ -20,6 +21,8 @@ If something is wrong, make a save state just before it and send the file from t
 
 ## Already tested automatically
 
+- The whole game played by script from New Game to THE END, in 58 stages from saved points (with build 12, which differs only in the save states); the hero's health was refilled, everything else was really played.
+- A save state loaded two minutes later: the game goes on at once, and the memory of the sound chip is the same as without loading. On build 12 this test fails.
 - All 198 scenes that have an entrance, compared with an emulator at three moments: 512 of 594 pictures identical, the others the same scene a few frames apart.
 - The same tour in 1280x800 widescreen, with and without the corrected strips: the original 256 columns never change.
 - Save states loaded at 20 moments of a scene change: no freeze (before the fix it froze at 80 to 120 frames).

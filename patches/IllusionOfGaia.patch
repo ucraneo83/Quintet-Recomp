@@ -25,12 +25,12 @@ index 49b4e3d..11f7382 100644
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
  # friends) for src/main.c, and tools/regen.sh, scripts/package_release.sh and
 diff --git a/VERSION b/VERSION
-index 7dea76e..522e16b 100644
+index 7dea76e..421e755 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc12
++1.1.0-rc13
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..867c639 100644
@@ -2550,7 +2550,7 @@ index cde4a42..f84827e 100644
 +
  #endif
 diff --git a/snesrecomp/runner/src/common_rtl.c b/snesrecomp/runner/src/common_rtl.c
-index 8b2e7ba..fb6fc42 100644
+index 8b2e7ba..284f07d 100644
 --- a/snesrecomp/runner/src/common_rtl.c
 +++ b/snesrecomp/runner/src/common_rtl.c
 @@ -6,9 +6,13 @@
@@ -2567,7 +2567,70 @@ index 8b2e7ba..fb6fc42 100644
  #endif
  #include "recomp_hw.h"
  #include "framedump.h"
-@@ -2378,20 +2382,48 @@ void RtlReadSram(void) {
+@@ -957,7 +961,7 @@ bool RtlLoadSnapshotFromMemory(const void *data, size_t size) {
+  */
+ 
+ #define RTL_RB_RESIDUE_MAGIC 0x53524252u /* 'RBRS' */
+-#define RTL_RB_RESIDUE_VERSION 6u
++#define RTL_RB_RESIDUE_VERSION 7u
+ 
+ typedef struct RtlRollbackResidue {
+   uint32 magic;
+@@ -1019,6 +1023,10 @@ typedef struct RtlRollbackResidue {
+    * frame-boundary savestate (ppu_handleVblank reloads the OAM port from
+    * oamaddl/oamaddh) and wrong for a mid-frame rollback. See ppu.h. */
+   PpuRollbackResidue ppu_rb;
++  /* v7: the APU guest-time clock. apu_port's anchors are expressed in it, so
++   * restoring them without it made the SPC run through all the time played
++   * since the state was saved (stall, music in the wrong place). */
++  RtlApuFrameClock apu_frame_clock;
+ } RtlRollbackResidue;
+ 
+ size_t RtlRollbackSnapshotBound(void) {
+@@ -1122,6 +1130,7 @@ static void rtl_rb_residue_capture(RtlRollbackResidue *r) {
+   interp_bridge_rb_state_save(r->interp);
+   r->hdma_pending_init = dma_hdma_pending_init_get(g_snes->dma);
+   ppu_rb_residue_get(g_snes->ppu, &r->ppu_rb);
++  r->apu_frame_clock = g_apu_frame_clock;
+ }
+ 
+ static void rtl_rb_residue_apply(const RtlRollbackResidue *r) {
+@@ -1140,6 +1149,7 @@ static void rtl_rb_residue_apply(const RtlRollbackResidue *r) {
+   interp_bridge_rb_state_load(r->interp);
+   dma_hdma_pending_init_set(g_snes->dma, r->hdma_pending_init);
+   ppu_rb_residue_set(g_snes->ppu, &r->ppu_rb);
++  g_apu_frame_clock = r->apu_frame_clock;
+ }
+ 
+ static RtlRollbackResidue s_loaded_execution;
+@@ -1159,13 +1169,23 @@ bool RtlLoadExecutionState(SaveLoadInfo *sli) {
+   uint32 size = 0;
+   s_loaded_execution_valid = false;
+   sli->func(sli, &size, sizeof(size));
+-  if (size != sizeof(s_loaded_execution)) return false;
++  const uint32 v6_size = (uint32)offsetof(RtlRollbackResidue, apu_frame_clock);
++  const bool v6 = size == v6_size;
++  if (size != sizeof(s_loaded_execution) && !v6) return false;
+   memset(&s_loaded_execution, 0, sizeof(s_loaded_execution));
+-  sli->func(sli, &s_loaded_execution, sizeof(s_loaded_execution));
++  sli->func(sli, &s_loaded_execution, size);
+   cx4_saveload_clock(g_snes->cart->cx4, sli);
++  if (v6) {
++    /* Older states lack the clock; the port schedule tells the guest time the
++     * SPC had reached: the anchor plus the cycles run since it was set. */
++    const ApuPortSched *p = &s_loaded_execution.apu_port;
++    if (p->timeValid && p->clock >= p->targetAnchor)
++      s_loaded_execution.apu_frame_clock.next_guest =
++          p->guestAnchor + (p->clock - p->targetAnchor);
++  }
+   return s_loaded_execution_valid =
+       s_loaded_execution.magic == RTL_RB_RESIDUE_MAGIC &&
+-      s_loaded_execution.version == RTL_RB_RESIDUE_VERSION;
++      s_loaded_execution.version == (v6 ? 6u : RTL_RB_RESIDUE_VERSION);
+ }
+ 
+ void RtlApplyExecutionState(void) {
+@@ -2378,20 +2398,48 @@ void RtlReadSram(void) {
    }
  }
  
