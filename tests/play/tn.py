@@ -768,7 +768,7 @@ class TN:
     calm=False          # True: no jumps over an abyss
     def ways(s):
         """a function: tile -> the steps from it; worked out again only when the ground has changed"""
-        key=(s.map,s.ground(),tuple(sorted(s.rafts())),len(s.wall.get(s.map,())),s.calm,s.swim)
+        key=(s.map,s.ground(),tuple(sorted(s.rafts())),len(s.wall.get(s.map,())),s.calm,s.swim,s.CLAWS,len(s.open_))
         if getattr(s,'_wy',(None,))[0]!=key: s._wy=(key,{})
         M=s._wy[1]; f=s._ways1()
         def h(c):
@@ -1264,6 +1264,35 @@ class TN:
             s.bad.pop(m,None); s.log('dark boulder',t,'%x'%m,'left',sum(o['pc'] in s.DARK for o in s.objects()))
         return n
     rocspear=False
+    def dash(s,q,d,to,lim=200):
+        """a run from tile q in direction d until he has come to column (or row) to"""
+        if s.go(q)!='ok': return False
+        i=0 if D[d][0] else 1; v=D[d][i]; m=s.map; s.heal(); s.p.run('',6); s.p.run(d,3); s.p.run('',3)
+        for _ in range(lim):
+            s.p.run(d,1)
+            if s.map!=m or (s.pos[i]-to)*v>=0: break
+        s.p.run('',8); return s.map==m and (s.pos[i]-to)*v>=0
+    CLAWS=False          # True: with the Sharp Claws the rough walls (kind 15) can be climbed
+    _free11=free
+    def free(s,x,y): return s._free11(x,y) or s.CLAWS and s.kind(x,y)==15
+    def hop(s,q,d):
+        """jump up a rock step from tile q"""
+        if s.go(q)!='ok': return False
+        a=s.pos; s.p.run(d,8); s.p.run(d+' b',6); s.p.run(d,40); s.p.run('',20); s.bad.pop(s.map,None); i=0 if D[d][0] else 1; return (s.pos[i]-a[i])*D[d][i]>=2
+    def storm(s,q,d,to,t,lim=20):
+        """a Quaker shakes the bridges down: run at it from tile q as far as pixel to, strike out of the run, beat it before it can"""
+        ax=0 if d in('left','right') else 1; v=D[d][ax]; m=s.map; Q=lambda:[o for o in s.objects() if 0x8e8800<=o['pc']<0x8e8c00 and o['t']==t]
+        s.calm=True; g=s.go(q); s.calm=False
+        if g!='ok': return False
+        s.p.run('',5); s.p.run(d,3); s.p.run('',3)
+        for _ in range(160):
+            s.p.run(d,1)
+            if (s.px[ax]-to)*v>=0 or s.map!=m: break
+        s.p.run(d+' a',5); s.p.run('',16)
+        for _ in range(lim):
+            if not Q() or s.map!=m: break
+            s.heal(); s.p.run(d,1); s.p.run('a',3); s.p.run('',7)
+        s.p.run('',20); s.bad.pop(m,None); n=sum(o['pc']==0x90a909 for o in s.objects()); s.log('Quaker',t,'left',len(Q()),'bridges',n,s.pos); return s.map==m and not Q() and n>0
     SOIL={}
     TREK=1e9
 def chestlist(m):
