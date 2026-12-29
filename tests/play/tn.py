@@ -504,8 +504,8 @@ class TN:
     SOUL={0x90f8bb}
     def dungeon(s,stop=lambda:False,skip=(),T=45):
         """fight through a dungeon: clear the room, then by an exit not yet used, else by the least used one, until stop(). At a shut gate: patrol until it opens"""
-        import time; t0=time.time(); used={}
-        while time.time()-t0<T:
+        import time; t0=time.time(); used={}; F0=s.p.f
+        while time.time()-t0<T and s.p.f-F0<250000:
             if stop(): return True
             if s.auto and getattr(s,'_am',None)!=s.map: s._am=s.map; s.p.save(s.auto)          # so that a long exploration can be taken up again
             s.aside(); m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors(); (s.pods()+s.fish()+s.rocks()+s.crush()) and s.loot(); (m,'chat') in s.pushed or s.map!=m or (s.pushed.add((m,'chat')),s.chat())
@@ -623,7 +623,7 @@ class TN:
         """floor switches not yet stepped on"""
         n=0
         for o in s.objects():
-            if o['pc'] in s.SWITCH:
+            if o['pc'] in s.SWITCH and s.map!=0x110:          # (110: levers of the planks, see planks())
                 x,y=o['t']
                 for q in ((x,y+1),(x,y+2),(x,y)):
                     if s.go(q)!='ok': continue
@@ -848,7 +848,7 @@ class TN:
         for _ in range(12):
             s.p.run(b[2],10)
             if s.map!=m: break
-        s.p.run('',120)
+        s.p.run('',30); s.p.run('down' if s.map==0x117 else '',90)          # (117: a Guardner waits right above the landing place)
         if s.map!=m: s.log('jumped down from %x at %s into %x'%(m,b[1],s.map),s.pos); return True
         return False
     def pit(s,k):
@@ -1351,6 +1351,29 @@ class TN:
         z=(a[0]+(D[e][0] or v),a[1]+(D[e][1] or v)); ok=s.pos==z
         if not ok: b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+1.5
         return ok
+    FLOWER=(0x98beb0,0x98c0a1)
+    def flower(s,lim=9000):
+        """the flower of the Ra Tree: closed (+6 bit 5) a blow only throws it back; it opens to spit at one who stands in line with it"""
+        m=s.map; T=s.p.f; F=lambda:[o for o in s.objects() if s.FLOWER[0]<=o['pc']<s.FLOWER[1] and o['pc']<0x98c00b and (one is None or o['a']==one)]; one=None; n=len(F()); q0=None
+        if n: me=s.pos; one=min(F(),key=lambda o:abs(o['t'][0]-me[0])+abs(o['t'][1]-me[1]))['a']; n=1
+        gone=0
+        while s.p.f-T<lim and s.map==m and gone<12:
+            if not F(): gone+=1; s.p.run('',5); continue
+            gone=0; o=F()[0]; s.heal(); hx,hy=s.px[0]+8,s.px[1]+16; dx,dy=o['x']-hx,o['y']-hy
+            if s.boxed(): s.text(); continue
+            opened=not o['g']&0x20 and not o['f']&0x4000; near=abs(dx)<46 and abs(dy)<12 or abs(dy)<50 and abs(dx)<12; d=('right' if dx>0 else 'left') if abs(dx)>abs(dy) else ('down' if dy>0 else 'up')
+            if opened and near: s.hit(o); continue
+            if opened and min(abs(dx),abs(dy))<14 and max(abs(dx),abs(dy))<112:
+                a=s.px; s.p.run(d,3)
+                if s.px!=a: continue
+            if min(abs(dx),abs(dy))<14 and 56<max(abs(dx),abs(dy))<100: s.p.run('',2); continue          # it opens for one who stands off
+            Q=[q for q in s.reach() if q!=q0]
+            if not Q: break
+            def far(q): x,y=abs(q[0]*16+8-o['x']),abs(q[1]*16+16-o['y']); return min(x,y)*4+abs(max(x,y)-74)
+            q=min(Q,key=far); s.go(q)
+            if s.pos==q: s.p.run('',8); q0=None
+            else: q0=q
+        s.p.run('',120); s.story(); s.log('flower %x: %d, now %d'%(m,n,len(F())),s.pos); return n-len(F())
     SOIL={}
     TREK=1e9
 def chestlist(m):

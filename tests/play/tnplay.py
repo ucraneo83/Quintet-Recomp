@@ -134,8 +134,9 @@ def huballs(n=700):          # the dancing troupe: knock them out of the line on
         if abs(dx)<44 and abs(dy)<12 or abs(dy)<44 and abs(dx)<12: s.hit(o)
         else: p.run(('right' if dx>0 else 'left') if abs(dx)>=12 and (abs(dx)<abs(dy) or abs(dy)<12) else ('down' if dy>0 else 'up'),5)
 def down(want):          # over the edge until the room below is reached
-    for _ in range(5):
+    for _ in range(12):
         if s.map==want: return
+        if s.map==0x115: s.leave(to=0x118); s.story(); continue          # a Guardner has thrown him out
         k=next((i for i,e in enumerate(exits(s.map)) if e[2]*e[3]>200),None); need(k is not None,'an abyss in %x'%s.map); s.plunge(k); s.story()
     need(s.map==want,'down to %x'%want)
 def shaft(k):          # from the room with four pits into pit k
@@ -160,7 +161,12 @@ def tower4():          # North America: down into the pits, up on the left for t
     for _ in range(6):
         shaft(7); s.bad.clear(); s.fight(lim=4000)
         if s.map==0x116 and s.leave(k=0) is True: break
-    need(s.leave(k=2) is True and s.map==0x118,'the right stair'); s.story(); to(0x119,0x11a); s.guardners(); s.fight(); s.loot(); need((0x11a,(13,8)) in s.pushed,'the Crystal Thread')
+    need(s.leave(k=2) is True and s.map==0x118,'the right stair'); s.story(); to(0x119,0x11a); s.pushed|={(0x11a,(x,32)) for x in range(20,28)}; s.guardners(); s.fight(only=lambda o:o['t'][1]<28)
+    for _ in range(6):
+        if have('Crystal') or s.map!=0x11a: break
+        if s.go((13,9))=='ok': p.run('up',6); p.run('',4); p.run('a',5); p.run('',60); s.story(); p.run('',60); s.story()
+        s.bad.clear()
+    need(have('Crystal'),'the Crystal Thread'); s.loot()
     s.go((24,34)); p.run('up',10)
     for _ in range(4): s.story(lim=1500); p.run('',60)
     for _ in range(4):
@@ -289,7 +295,18 @@ def ratree2():          # two fish, the second hole, pods; the lily's Giant Leav
         if s.map!=0x130: break
         p.run('up',10)
     p.run('',150); s.story(); need(s.map==0x132,'down the second hole')
-    explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138),"the lily's leaves"); s.story(); need(s.box('Item','Leaves'),'the leaves on'); TN.swim=True
+    explore(lambda:s.map==0x135 or have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138),'the room with two fish')
+    freed=0
+    for _ in range(12):          # both fish, then north: 139, 13a, the lily in 13b
+        if s.map==0x139 or have('Giant Leaves'): break
+        s.story(); s.heal()
+        if s.map!=0x135: s.leave(to=0x135); continue
+        s.fish(9000); s.bad.clear()
+        if s.map==0x135 and not freed and s.path((9,20)) is not None: s.go((9,20)); freed=s.flower(30000)          # it holds the lily's soul
+        if freed or have('Giant Leaves'): s.leave(to=0x139)
+        elif s.map==0x135: s.leave(to=0x134)
+    explore(lambda:s.map==0x13b,(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's room"); s.story(); s.chat(); s.loot()
+    explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's leaves"); s.story(); need(s.box('Item','Leaves'),'the leaves on'); TN.swim=True
 @leg
 def ratree3():          # swimming: the spring with the Ra Dewdrop, the LeafSuit
     TN.swim=True; explore(lambda:s.map==0x134,(2,0x46,0x140,0x12d,0x130),'back to the fork'); explore(lambda:have('Dewdrop') and have('LeafSuit') and s.map==0x132,(2,0x46,0x140,0x12d,0x130,0x135,0x139),'dewdrop and suit')

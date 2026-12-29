@@ -602,7 +602,9 @@ def euro():          # the city of Euro: the two old men mark Mt. Kress, the shr
         s.use(1); s.text(); s.story()
     s.go((61,69)); p.run('right',60); need(s.travel('Mt.Temple'),'the mountain temple')
 def pour(q,near):          # the Mushroom Drops on a broken stem
-    for t in range(5):
+    home=s.scene
+    for t in range(9):
+        if s.scene!=home: s.leave(to=home); s.story(); continue          # pushed back through the door
         s.heal(); s.go(q); s.clear(lim=1200,only=lambda a:abs(a['t'][0]-q[0])<9 and abs(a['t'][1]-q[1])<6); s.go(q)
         if s.pos!=q: continue
         n=s.items().count(26); s.use(26,near); p.run('',300); s.story()
