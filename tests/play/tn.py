@@ -1397,6 +1397,28 @@ class TN:
                 if s.map!=a: return None
                 if s.pos==(x,y+1): return True
         return s._step12(d) if s.pos==(x,y) else False
+    def ledge_boss(s,lo,hi,box=(184,392,320,452),frames=60000,hp=0x1206a):
+        """a boss on a ledge without a wall whose wind blows him off (a fall gives it all its health back): stay in the box of safe ground, strike what comes within reach"""
+        m=s.map; T=s.p.f; x0,y0,x1,y1=box; gone=0; last=None
+        while s.p.f-T<frames and s.map==m:
+            s.heal(); x,y=s.px
+            if s.boxed(): s.text(); continue
+            h=s.w(hp)
+            if h!=last: s.log('boss health',h,'he',(x,y),s.p.f-T) if last is None or h>last or h==0 else 0; last=h
+            F=[o for o in s.objects() if o['f']&0x200 and not o['f']&0x8000 and (lo<=o['pc']<hi or o['pc']>>8==0x85e1)]
+            gone=0 if F else gone+1
+            if gone>60: return True
+            d=('left' if x>x1 else 'right' if x<x0 else '')+' '+('up' if y>y1 else 'down' if y<y0 else '')
+            if d.strip(): s.p.run(d.strip(),3); continue
+            hx,hy=x+8,y+16; c=[o for o in F if abs(o['x']-hx)<46 and abs(o['y']-hy)<16 or abs(o['y']-hy)<50 and abs(o['x']-hx)<16]
+            if c: s.hit(min(c,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy))); continue
+            if not F: s.p.run('',4); continue
+            o=min(F,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy)); dx,dy=o['x']-hx,o['y']-hy
+            i=('right' if x<x1-8 else '') if dx>12 else ('left' if x>x0+8 else '') if dx<-12 else ''
+            j=('down' if y<y1-8 else '') if dy>10 else ('up' if y>y0+8 else '') if dy<-10 else ''
+            if not i and not j: i='right' if x<(x0+x1)//2-16 else 'left' if x>(x0+x1)//2+16 else ''
+            s.p.run((i+' '+j).strip(),3)
+        return s.map!=m
     SOIL={}
     TREK=1e9
 def chestlist(m):

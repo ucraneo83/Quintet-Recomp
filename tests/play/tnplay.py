@@ -408,7 +408,7 @@ def grecliff4():          # with the claws up the walls: the summit, the peak wi
     via((0,0x146),(1,0x148),(6,0x149),(4,0x152),(3,0x153)); need(s.travel(0x14a),'the peak'); s.loot(); chute(0x15b,1,'left',lambda:s.map==0x14b and s.path((46,37)) is not None,'the left arm'); via((4,0x14c),(1,0x14d))
 @leg
 def twins():          # the Dark Twins; the birds return
-    need(s.boss(0x8f8f00,0x8f9f00,60000),'the Dark Twins')
+    need(s.ledge_boss(0x8f8f00,0x8f9f00),'the Dark Twins')
     for _ in range(40):
         if s.map==0x4c and not s.busy(): break
         s.story(lim=3000); p.run('',100)
