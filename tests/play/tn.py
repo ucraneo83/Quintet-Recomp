@@ -1431,6 +1431,72 @@ class TN:
             if s.pos==(x+D[d][0],y+D[d][1]): s.bad.get(m,{}).pop(((x,y),d),None); return True
             if s.boxed(): s.text()
         return False
+    def carriers(s):
+        """monsters that carry something, most of all a soul (7F:1018+a script, 7F:101C+a its number)"""
+        r=s.p.ram; return [o for o in s.objects() if int(r[0x1101a+o['a']]) and o['f']&0x200]
+    def flag(s,n): return bool(int(s.p.ram[0x6c0+((n&0xfff)>>3)])>>(n&7)&1)
+    WEB={}          # (room, part of it) -> {door: (room, part) it leads to, None: not tried, False: shut}
+    def here(s):
+        """the part of the room he can walk in, and the doors at it"""
+        P=set(s.tree()); n=(s.map,min(P)); d=s.WEB.setdefault(n,{})
+        for i,(x,y,w,h,*_) in enumerate(exits(s.map)):
+            if any((x+a,y+b) in P for a in range(-1,w+1) for b in range(-1,h+1) if not(a in(-1,w) and b in(-1,h))): d.setdefault(i,None)
+        return n,P
+    def far(s,a,b,shun=()):
+        """how many rooms from a to b, by the doors of the ROM"""
+        Q=[(a,0)]; S={a}
+        for m,n in Q:
+            if m==b: return n
+            for e in exits(m):
+                if e[4]>3 and e[4] not in S and e[4] not in shun: S.add(e[4]); Q.append((e[4],n+1))
+        return 9
+    def seek(s,goal,to=None,shun=(2,),frames=200000,fight=2500,loot=False):
+        """through a maze of rooms until goal(tiles he can reach here): by the known doors to the nearest one not yet tried; with to= (a room) those that lead nearer to it first"""
+        T=s.p.f; shut={}
+        while s.p.f-T<frames:
+            s.story()
+            if fight: s.reap(); s.fight(lim=fight); s.story()
+            n,P=s.here()
+            if goal(P): return True
+            if loot: s.loot(); s.story()
+            Q=[(n,())]; seen={n}; way=None
+            for c,w in Q:          # breadth first over what is known
+                for k,z in s.WEB.get(c,{}).items():
+                    if exits(c[0])[k][4] in shun: continue
+                    if z is None:
+                        v=len(w)+(2.5*s.far(exits(c[0])[k][4],to,shun) if to else 0)
+                        if way is None or v<cost: way,cost=w+(k,),v
+                    elif z and z not in seen: seen.add(z); Q.append((z,w+(k,)))
+                    if z and to and z[0]==to and (way is None or cost>len(w)): way,cost=w+(k,),len(w)
+            if not way: s.log('no door left untried; parts',len(seen),n); return False
+            k=way[0]; m=s.map; s.bad.pop(m,None); r=s.leave(k=k)
+            if r is True or s.map!=m: s.story(); z,_=s.here(); s.WEB[n][k]=z; s.log('%x door %d -> %x %s'%(m,k,s.map,s.pos),'steps to go',len(way)-1)
+            else:
+                shut[n,k]=shut.get((n,k),0)+1; s.log('%x door %d: %s'%(m,k,r))
+                if shut[n,k]>1: s.WEB[n][k]=False
+        return False
+    def reap(s,lim=9000):
+        """beat every monster in reach that carries a soul (or anything else) until it is gone; turtles and frogs take persistence"""
+        n=0; m=s.map; no=set()
+        while s.map==m:
+            c=[o for o in s.carriers() if o['a'] not in no and s.reach_near(o['t'])]
+            if not c: return n
+            a=c[0]['a']; T=s.p.f; k=c[0]['t']
+            while s.map==m and s.p.f-T<lim:
+                o=next((o for o in s.carriers() if o['a']==a),None); s.heal()
+                if o is None: s.p.run('',200); s.story(); n+=1; s.log('soul at',k,'%x'%m,s.p.f-T); break
+                if s.boxed(): s.text(); continue
+                hx,hy=s.px[0]+8,s.px[1]+16; dx,dy=o['x']-hx,o['y']-hy
+                if abs(dx)<44 and abs(dy)<16 or abs(dy)<48 and abs(dx)<16:
+                    if o['g']&0x20: s.p.run('',2)
+                    else: s.hit(o)
+                    continue
+                R=s.reach(); w=lambda q:abs(q[0]*16+8-o['x'])+abs(q[1]*16+16-o['y'])+(40 if abs(q[0]*16+8-o['x'])<14 and abs(q[1]*16+16-o['y'])<14 else 0)
+                q=min(R,key=w)
+                if q!=s.pos: s.go(q)
+                else: s.p.run('',4)
+            else: no.add(a)
+        return n
     SOIL={}
     TREK=1e9
 def chestlist(m):
