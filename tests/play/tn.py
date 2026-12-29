@@ -1391,17 +1391,18 @@ class TN:
         s.p.run('',120); s.story(); s.log('flower %x: %d, now %d'%(m,n,len(F())),s.pos); return n-len(F())
     _step12=step
     def step(s,d):
-        if d!='down' or s.kind(*s.pos)==13 or s.kind(s.pos[0],s.pos[1]+1)!=13: return s._step12(d)
-        x,y=s.pos; a=s.map          # onto a vine from above: he gets a grip only from a little beside it
+        v=1 if d=='down' else -1
+        if d not in('down','up') or s.kind(*s.pos)==13 or s.kind(s.pos[0],s.pos[1]+v)!=13: return s._step12(d)
+        x,y=s.pos; a=s.map          # onto a vine from above or below: he gets a grip only from a little beside it
         for k,far in (('left',-6),('right',6)):
             for _ in range(24):
                 e=s.px[0]-x*16-far
                 if abs(e)<=1: break
                 s.p.run('left' if e>0 else 'right',1)
             for _ in range(5):
-                s.p.run('down',6)
+                s.p.run(d,6)
                 if s.map!=a: return None
-                if s.pos==(x,y+1): return True
+                if s.pos==(x,y+v): return True
         return s._step12(d) if s.pos==(x,y) else False
     def ledge_boss(s,lo,hi,box=(184,392,320,452),frames=60000,hp=0x1206a):
         """a boss on a ledge without a wall whose wind blows him off (a fall gives it all its health back): stay in the box of safe ground, strike what comes within reach"""
@@ -1507,6 +1508,9 @@ class TN:
                 else: idle=0
             else: no.add(a)
         return n
+    YETI=(0x8e9000,0x8e9500)          # they do nothing to one who leaves them alone
+    _foesyeti=foes
+    def foes(s): return [o for o in s._foesyeti() if not s.YETI[0]<=o['pc']<s.YETI[1]]
     SOIL={}
     TREK=1e9
 def chestlist(m):

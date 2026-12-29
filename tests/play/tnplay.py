@@ -659,6 +659,60 @@ def muddoll():          # stones from Liem, leap and throw; the trap; the Starst
         if s.map==0x21a:
             for o in [o for o in s.objects() if o['pc']>>8==0x90d8 and not o['f']&0x8400][:1]: s.talk(o['a'])
     need(s.map==0x53,'back in Safarium'); s.loaded(); den(); s.chat(); need(have('Fang'),"Neo's Fang")
+def fine(k,tries=8):          # over the world map with a grid of 8 pixels: finds gaps between mountains that the coarse one misses
+    e=exits(2)[k]; W={}
+    for _ in range(tries):
+        r=s.trek((e[0]*16+8,e[1]*16+8),wall=W,cell=8)
+        if r is not None or s.map!=2: break
+    for b in ('up','right','left','down','up'):
+        if s.map!=2: break
+        p.run(b,30); p.run('',60)
+    need(s.map!=2,'over the world map to %s'%(e[:2],)); s.loaded(); s.story()
+@leg
+def indus():          # the Neo Fang in hand; the rhinos are a bridge over the Indus; on to Eklemata
+    TN.CLAWS=TN.swim=TN.rocspear=True
+    for m in (0x56,0x55,0x53): s.leave(to=m); s.story()
+    s.box('Weapon','Fang'); s.leave(to=2); s.story(); fine(19); need(s.map in(0x38c,0x38d),'the Indus'); s.leave(k=1); s.story(); need(s.map==2,'over the river'); fine(42); need(s.map==0x172,'Eklemata')
+def ramp1(px,row):          # Eklemata, room 17f: from below up the ice ramp at a run, through the wall
+    c=(px+8)>>4
+    for x in (c-1,c):          # blocks of ice in the way
+        for y in [*range(18,26),*range(30,row+1)]:
+            if s.kind(x,y)==6 and stone(x,y): p.run('down',8); p.run('a',6); p.run('',50); s.bad.clear()
+    if s.go((c,row))!='ok': return False
+    for _ in range(24):
+        e=s.px[0]-px
+        if abs(e)<=1: break
+        p.run('left' if e>0 else 'right',1)
+    s.heal(); p.run('',8); p.run('up',3); p.run('',3); y0=s.px[1]; low=y0
+    for _ in range(400):
+        p.run('up',1); y=s.px[1]; low=min(low,y)
+        if y<18*16: break
+    p.run('',120); s.story(); return low
+def ramp(px,row=34,tries=6):
+    for i in range(tries):
+        s.fight(lim=2500,only=lambda o:abs(o['t'][0]-(px>>4))<14 and 24<o['t'][1]<48); s.bad.clear(); r=ramp1(px,row)
+        if r and s.pos[1]<20: return True
+    return False
+@leg
+def eklemata1():          # the cave: up two ramps of ice at a run; the suit, the healing leaf
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=1); s.story(); need(s.map==0x189,'up the vine'); s.WEB.clear()
+    need(s.seek(lambda P:s.map==0x17f and (39,48) in P,to=0x17f,shun=(2,0x172),frames=90000),'the cave'); need(s.go((39,48))=='ok','the block'); need(stone(39,49),'the block of ice'); p.run('up',8); p.run('',3); p.run('a',6); p.run('',60); s.bad.clear()
+    need(ramp(136,row=33),'the left ramp'); s.bad.clear(); s.loot(); need(have('Ice Suit'),'the Ice Suit'); s.box('Armor','Ice'); need(ramp(376),'the right ramp'); s.bad.clear(); s.leave(k=1); s.story(); need(s.map==0x180,'the next floor')
+    s.fight(lim=2500); s.leave(k=0); s.story(); need(s.map==0x18a,'the ledge outside'); s.chat(); need(have('Snowgrass'),'the leaf'); s.box('Item','Snow')
+@leg
+def eklemata2():          # the yeti in the hot spring; he throws Ark over the river
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.WEB.clear(); need(s.seek(lambda P:s.map==0x18a and (7,10) in P,to=0x18a,shun=(2,0x172,0x173),frames=120000),'the spring')
+    for _ in range(4):
+        s.go((7,10)); p.run('right',16); p.run('',3); p.run('x',6); p.run('',40); w=s.words() if s.boxed() else ''; s.story(); p.run('',150); s.story()
+        if 'threw' in w: break
+    for _ in range(8): p.run('',60); s.story()
+    s.leave(k=3); s.story(); need(s.map==0x173,'the broken bridge')
+    for _ in range(4): p.run('',60); s.story()
+    for _ in range(4):
+        s.chat()
+        for _ in range(12): p.run('',60); s.story()
+        if s.pos[1]<14: break
+    need(s.pos[1]<14,'over the river')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
