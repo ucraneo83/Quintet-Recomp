@@ -713,6 +713,110 @@ def eklemata2():          # the yeti in the hot spring; he throws Ark over the r
         for _ in range(12): p.run('',60); s.story()
         if s.pos[1]<14: break
     need(s.pos[1]<14,'over the river')
+def clearing(tries=6):          # stones in the way: lift one with ground behind it that he cannot reach yet
+    for _ in range(tries):
+        P=set(s.tree()); c=None
+        for x,y in P:
+            for a,b in ((0,1),(0,-1),(1,0),(-1,0)):
+                t,z=(x+a,y+b),(x+2*a,y+2*b)
+                if s.kind(*t)==6 and s.kind(*z) in(0,8) and z not in P:
+                    v=abs(x-s.pos[0])+abs(y-s.pos[1])
+                    if c is None or v<c[0]: c=(v,(x,y),t,{(0,1):'down',(0,-1):'up',(1,0):'right',(-1,0):'left'}[a,b])
+        if not c: return False
+        _,q,t,d=c; s.go(q); s.heal(); p.run(d,12); p.run('',3); p.run('a',6); p.run('',50)
+        if s.kind(*t)==6: s.bad.clear(); clearing.no=getattr(clearing,'no',set())|{(s.map,t)}; return False
+        u={'down':'up','up':'down','left':'right','right':'left'}[d]; p.run(u,8); p.run('a',6); p.run('',50); s.bad.clear()
+        if len(s.tree())>len(P)+8: return True
+    return False
+def sweep(T=1e9):          # walk through the room so that the sleepers wake; beat what comes
+    import time; t0=time.time(); m=s.map; P=s.tree(); C={(x//5,y//5):(x,y) for x,y in P if x%5==2 and y%5==2 or 1}; Q=list(C.values()); n=0
+    while Q and s.map==m and time.time()-t0<T:
+        q=min(Q,key=lambda q:abs(q[0]-s.pos[0])+abs(q[1]-s.pos[1])); Q.remove(q); s.go(q); s.heal()
+        if s.boxed(): s.story()
+        c=len(s.foes())
+        if c: s.fight(lim=2500); n+=max(0,c-len(s.foes()))
+    return n
+def train(want,k=0,T=300,frames=400000):      # back and forth between two rooms until the level is reached, all by fighting
+    import time; t0=time.time(); f=p.f; LV=lambda:int(p.ram[0x656]); XP=lambda:s.w(0x690)|int(p.ram[0x692])<<16; last=LV(); x=XP(); n=0
+    while LV()<want and time.time()-t0<T and p.f-f<frames:
+        n+=sweep(); s.story(); s.bad.clear()
+        if LV()!=last: last=LV(); print('  LEVEL',last,'exp',XP(),'beaten',n,p.f-f,int(time.time()-t0),'s',flush=True)
+        if not s.leave(k=k): print('  door?',hex(s.map),s.pos)
+        s.story()
+    return LV()>=want
+def darkmorph(frames=30000,box=(56,96,184,168)):
+    m=s.map; T=p.f; last=None; x0,y0,x1,y1=box; gone=0; seen={}
+    while p.f-T<frames and s.map==m:
+        s.heal(); x,y=s.px
+        if s.boxed(): s.text(); continue
+        A=[o for o in s.objects() if 0x8fa000<=o['pc']<0x8fc000 and not o['f']&0x8000]; F=[o for o in A if o['f']&0x200 and not o['f']&0x20 and o['pc']>>4 not in(0x8fb09,0x8fb07)]
+        for o in A: k=(hex(o['pc'])[2:],hex(o['f'])); seen[k]=seen.get(k,0)+1
+        h=[s.w(0x1102a+o['a']) for o in F]
+        if h!=last: print('  hp',h,(x,y),[(hex(o['pc'])[2:],o['x'],o['y']) for o in F],p.f-T,flush=True); last=h
+        gone=0 if A else gone+1
+        if gone>500: break
+        hx,hy=x+8,y+16; c=[o for o in F if abs(o['x']-hx)<46 and abs(o['y']-hy)<18 or abs(o['y']-hy)<46 and abs(o['x']-hx)<18]
+        if c: s.hit(min(c,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy))); continue
+        if F: o=min(F,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy)); tx,ty=o['x']-8,o['y']-16
+        else: tx,ty=x0,y1
+        i='right' if x<min(tx,x1)-8 else 'left' if x>max(tx,x0)+8 else ''; j='down' if y<min(ty,y1)-8 else 'up' if y>max(ty,y0)+8 else ''
+        p.run((i+' '+j).strip(),3)
+    print('SEEN',sorted(seen.items(),key=lambda t:-t[1])[:14]); return s.map!=m or gone>500
+def morph2(frames=60000):       # the winged form: only blows at a run count; between them he is a swarm of bats nobody can hurt
+    m=s.map; T=p.f; last=None; gone=0; stay=(104,136,112,144)
+    while p.f-T<frames and s.map==m:
+        s.heal(); x,y=s.px
+        if s.boxed(): s.text(); continue
+        A=[o for o in s.objects() if 0x8fb400<=o['pc']<0x8fc000]; F=[o for o in A if 0x8fb4e0<=o['pc']<0x8fb5f0 and not o['f']&0x8020 and o['f']&0x200]
+        gone=0 if [o for o in A if o['pc']>>8 in(0x8fb4,0x8fb5,0x8fb7)] else gone+1
+        if gone>300: return True
+        if not F: 
+            a,b,c,d=stay; i=('right' if x<a else 'left' if x>b else '')+' '+('down' if y<c else 'up' if y>d else ''); p.run(i.strip(),3); continue
+        o=F[0]; h=s.w(0x1102a+o['a']); 
+        if h!=last: print('  winged',h,p.f-T,flush=True); last=h
+        dx,dy=o['x']-x-8,o['y']-y-16
+        if abs(dx)<14 or abs(dy)<14:
+            d=('right' if dx>0 else 'left') if abs(dx)>abs(dy) else ('down' if dy>0 else 'up'); r=max(abs(dx),abs(dy))
+            p.run(d,3); p.run('',3); p.run(d,max(4,min(14,(r-36)//3))); p.run(d+' a',4); p.run(d,10); p.run('',4); continue
+        p.run((('right' if dx>0 else 'left') if abs(dx)<abs(dy) else ('down' if dy>0 else 'up')),3)
+    return s.map!=m
+@leg
+def eklemata3():          # over the slope into the avalanche; the night with the mountain goat
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.WEB.clear(); s.seek(lambda P:s.map==0x178,to=0x178,shun=(2,0x172,0x18a),frames=70000); need(s.map==0x178,'the slope')
+    for _ in range(40):
+        if s.map!=0x178: break
+        s.story(lim=600); p.run('down',40); s.heal()
+    need(s.map==0x187,'the ice cave')
+    for i in range(25):
+        s.story(lim=3000); p.run('',80)
+        if not s.busy() and not s.boxed() and i>4: break
+    s.loaded(); t=p.f; i=0
+    while p.f-t<25000 and not s.leave(k=0):          # speak to both until she has broken the ice
+        for lo,hi in ((0x90e600,0x90f000),(0x90f000,0x90f100)):
+            o=next((o for o in s.objects() if lo<=o['pc']<hi and not o['f']&0x8400),None)
+            if o: s.talk(o['a']); s.story()
+            for _ in range(6): p.run('',60); s.story()
+        s.bad.clear()
+    s.story(); need(s.map==0x188,'the foot of the cliff'); s.chat()
+    for _ in range(5): p.run('',60); s.story()
+@leg
+def eklemata4():          # up the cliff, over the filled lake, through the caves, down the holes
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.WEB.clear(); s.leave(k=1); s.story(); need(s.map==0x175,'up the cliff')
+    for _ in range(4):
+        s.go((47,45)); p.run('down',90); p.run('',60)
+        if s.map!=0x175: break
+    s.loaded(); s.story(); need(s.map==0x174,'the filled lake')
+    need(s.seek(lambda P:s.map==0x184,to=0x184,shun=(2,0x172,0x176,0x177,0x178,0x187,0x188,0x175),frames=90000),'the hole'); s.go((4,23)); p.run('down',60)
+    p.run('',150); s.loaded(); s.story(); need(s.map==0x185,'down the hole'); s.leave(k=0); s.story(); need(s.map==0x186,'the lower cave')
+@leg
+def darkmorph_():          # level 15 for the winged form's defence, then the boss
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(train(15,T=1e9),'level 15')
+    for _ in range(3):
+        if s.map==0x185: s.leave(k=0); s.story()
+        clearing(); s.bad.clear(); s.leave(k=1); s.story()
+        if s.map==0x179: break
+    need(s.map==0x179,'outside'); s.fight(lim=1500); s.leave(k=5); s.story(); need(s.map==0x18b,'the peak')
+    darkmorph(); need(morph2(),'the winged form')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
