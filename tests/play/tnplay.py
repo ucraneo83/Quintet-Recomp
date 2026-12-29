@@ -311,6 +311,10 @@ def evegreen():          # the flowers, the Ra Tree's gift
         if s.go(q)!='ok': continue
         p.run('up',20); p.run('',4); p.run('a',5); p.run('',60); s.story(); p.run('',60); s.story()
     need(have('Grass'),"the Ra Tree's pin"); s.leave(to=2); s.story(); need(s.map==2,'out into the green')
+def worldto(m): world(next(i for i,e in enumerate(exits(2)) if e[4]==m)); need(s.map==m,'place %x'%m); p.run('',90); s.story()
+@leg
+def guiana():          # through the Guiana pass and north over the isthmus to GreCliff
+    worldto(0x208); s.fight(lim=3000); s.loot(); need(s.leave(k=0) is True and s.map==2,'west of the pass'); s.story(); worldto(0x147)
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
