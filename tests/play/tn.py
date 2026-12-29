@@ -508,7 +508,7 @@ class TN:
         while time.time()-t0<T:
             if stop(): return True
             if s.auto and getattr(s,'_am',None)!=s.map: s._am=s.map; s.p.save(s.auto)          # so that a long exploration can be taken up again
-            s.aside(); m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors(); (s.pods()+s.fish()) and s.loot(); (m,'chat') in s.pushed or s.map!=m or (s.pushed.add((m,'chat')),s.chat())
+            s.aside(); m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors(); (s.pods()+s.fish()+s.rocks()+s.crush()) and s.loot(); (m,'chat') in s.pushed or s.map!=m or (s.pushed.add((m,'chat')),s.chat())
             if s.map!=m: continue
             c=[]
             for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
@@ -709,7 +709,7 @@ class TN:
             if abs(e)<=1: break
             s.p.run(('left' if j==0 else 'up') if e>0 else ('right' if j==0 else 'down'),1)
         for _ in range(30):
-            if (s.px[i]-a[i]*16)*v>=3: break
+            if (s.px[i]-a[i]*16)*v>=(14 if d=='down' else 3): break
             s.p.run(d,1)
         s.p.run(d+' b',5); y=s.px[i]
         for _ in range(60):
@@ -718,7 +718,7 @@ class TN:
             if (s.px[i]-a[i]*16)*v>=46: break
         s.p.run('',26)
         ok=(s.pos[i]-a[i])*v>=2
-        if not ok: b=s.bad.setdefault(m,{}); b[a,'J'+d]=b.get((a,'J'+d),0)+1; s.p.run('',60)
+        if not ok: b=s.bad.setdefault(m,{}); b[a,'J'+d]=b.get((a,'J'+d),0)+1.5; s.p.run('',60)
         return ok
     def tree(s):
         """every way from here, once per place and moment"""
@@ -1133,6 +1133,137 @@ class TN:
         r=s._page6(*a,**k); w=str(r) if isinstance(r,str) else ''
         if 'obtained' in w: TN.got.add(w.split('obtained')[1].strip(' /!~.»'))
         return r
+    ledges=True          # may he jump up and down the edges of rock steps (kind 3)?
+    _ways7=ways
+    def ways(s):
+        f=s._ways7()
+        if not s.ledges or s.calm: return f
+        def h(c):
+            r=list(f(c)); have={d[-5:] if d[0]!='J' else '' for d,_ in r}
+            for d,(a,b) in D.items():
+                t=(c[0]+a,c[1]+b)
+                if s.kind(*t)==3:
+                    for n in (2,3):
+                        z=(c[0]+a*n,c[1]+b*n)
+                        if s.free(*z): r.append(('L'+d,z)); break
+                        if s.kind(*z)!=3: break
+            return r
+        return h
+    _step7=step
+    def step(s,d):
+        if d[0]!='L': return s._step7(d)
+        d=d[1:]; m=s.map; a=s.pos; i=0 if D[d][0] else 1; j=1-i; s.heal()
+        for _ in range(12):
+            e=s.px[j]-a[j]*16
+            if abs(e)<=1: break
+            s.p.run(('left' if j==0 else 'up') if e>0 else ('right' if j==0 else 'down'),1)
+        s.p.run(d,8); s.p.run(d+' b',6); s.p.run(d,30); s.p.run('',16)
+        if s.map!=m: return None
+        ok=(s.pos[i]-a[i])*D[d][i]>=2
+        if not ok: b=s.bad.setdefault(m,{}); b[a,'L'+d]=b.get((a,'L'+d),0)+1.5
+        return ok
+    ledges=False
+    _foes8=foes
+    def foes(s): return [o for o in s._foes8() if not 0x98cb50<=o['pc']<0x98cb90]          # (boulders that sleep)
+    def rocks(s):
+        """boulders that are monsters: walk against them to wake them, then beat them. A small stone in front is lifted first"""
+        m=s.map; n=0
+        for _ in range(6):
+            c=[]
+            for o in s.objects():
+                if not 0x98cb50<=o['pc']<0x98cb90: continue
+                x,y=o['t']
+                for d,(a,b) in D.items():
+                    for k in (1,2):
+                        for w in (0,-1):          # a boulder is two tiles wide
+                            q=(x-a*k+(w if b else 0),y-b*k)
+                            L=s.path(q)
+                            if L is not None and (m,o['a'],q) not in s.pushed: c.append((len(L),o['a'],q,d))
+            if not c: return n
+            _,a,q,d=min(c); s.pushed.add((m,a,q))
+            if s.go(q)!='ok': continue
+            z=(q[0]+D[d][0],q[1]+D[d][1])
+            if s.kind(*z)==6: s.p.run(d,20); s.p.run('a',5); s.p.run('',60); s.p.run('a',5); s.p.run('',40)
+            s.p.run(d,60); s.p.run('',60); s.text() if s.boxed() else 0
+            if not any(o['a']==a and 0x98cb50<=o['pc']<0x98cb90 for o in s.objects()): s.boss(0x98cb90,0x98cf00,frames=2500); n+=1; s.bad.pop(m,None); s.log('rock monster at',q,'left',len([o for o in s.objects() if 0x98cb50<=o['pc']<0x98cf00]))
+        return n
+    def loaded(s):
+        """wait until the ground of a new room is there (some are unpacked late)"""
+        g=None; q=0
+        for _ in range(60):
+            h=s.ground(); n=np.count_nonzero(np.frombuffer(h,np.uint16)); q=q+1 if h==g and n*12>len(h)//2 else 0; g=h
+            if q>=2: return True
+            s.p.run('',8)
+        return False
+    _leave9=leave
+    def leave(s,*a,**k):
+        r=s._leave9(*a,**k)
+        if r is True: s.loaded()
+        return r
+    _ways9=ways
+    def ways(s):
+        """... and running jumps over pits of three to five tiles, with a run-up of three"""
+        f=s._ways9()
+        if s.calm: return f
+        rf=s.rafts(); hole=lambda t:s.kind(*t)==10 and t not in rf
+        def h(c):
+            r=list(f(c))
+            for d,(a,b) in D.items():
+                rim=s.kind(c[0]+a,c[1]+b)==4 and hole((c[0]+2*a,c[1]+2*b))
+                if rim: r=[z for z in r if z[0]!=d]          # not onto the rim: there is no way back up from it
+                if not (rim or hole((c[0]+a,c[1]+b))) or not all(s.free(c[0]-a*n,c[1]-b*n) for n in (1,2)): continue
+                n=2 if rim else 1
+                while n<7 and hole((c[0]+a*n,c[1]+b*n)): n+=1
+                z=(c[0]+a*n,c[1]+b*n)
+                if 3<=n<=6 and s.free(*z): r.append(('R'+d,(z[0]+a,z[1]+b) if s.free(z[0]+a,z[1]+b) else z))
+            return r
+        return h
+    _step9=step
+    def step(s,d):
+        if d[0]!='R': return s._step9(d)
+        d=d[1:]; m=s.map; a=s.pos; i=0 if D[d][0] else 1; v=D[d][i]; j=1-i; s.heal()
+        for _ in range(12):
+            e=s.px[j]-a[j]*16
+            if abs(e)<=1: break
+            s.p.run(('left' if j==0 else 'up') if e>0 else ('right' if j==0 else 'down'),1)
+        for _ in range(60):          # three tiles back
+            if (s.px[i]-a[i]*16)*v<=(-28 if s.kind(a[0]+D[d][0],a[1]+D[d][1])==4 else -44): break
+            s.p.run(REV[d],1)
+        s.p.run('',10); s.p.run(d,3); s.p.run('',3)
+        for _ in range(60):          # a run-up, off at the edge
+            s.p.run(d,1)
+            if (s.px[i]-a[i]*16)*v>=(6 if s.kind(a[0]+D[d][0],a[1]+D[d][1])==4 else -10): break          # (off before the rim: he must be in the air there)
+        s.p.run(d+' b',6); s.p.run(d,44); s.p.run('',30)
+        if s.map!=m: return None
+        ok=(s.pos[i]-a[i])*v>=3
+        if not ok: b=s.bad.setdefault(m,{}); b[a,'R'+d]=b.get((a,'R'+d),0)+1.5; s.p.run('',40)
+        return ok
+    DARK={0x90aa14}
+    _foes10=foes
+    def foes(s): return [o for o in s._foes10() if o['pc'] not in s.DARK]
+    def crush(s):
+        """dark boulders: the Rock Spear breaks them"""
+        if not any('RocSpear' in g for g in s.got) and not s.rocspear: return 0
+        m=s.map; n=0
+        for _ in range(12):
+            c=[]
+            for o in s.objects():
+                if o['pc'] not in s.DARK or (m,o['a'],o['t']) in s.pushed: continue
+                x,y=o['t']
+                for d,(a,b) in D.items():
+                    for k in (1,2):
+                        for w in ((0,-1) if b else (0,)):
+                            q=(x-a*k+(w if b else 0),y-b*k); L=s.path(q)
+                            if L is not None: c.append((len(L),o['a'],(x,y),q,d))
+            if not c: return n
+            _,a,t,q,d=min(c); s.pushed.add((m,a,t))
+            if s.go(q)!='ok': continue
+            for _ in range(8):
+                s.p.run(d,12); s.p.run('a',4); s.p.run('',24)
+                if not any(o['a']==a and o['t']==t and o['pc'] in s.DARK for o in s.objects()): n+=1; break
+            s.bad.pop(m,None); s.log('dark boulder',t,'%x'%m,'left',sum(o['pc'] in s.DARK for o in s.objects()))
+        return n
+    rocspear=False
     SOIL={}
     TREK=1e9
 def chestlist(m):
