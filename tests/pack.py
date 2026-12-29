@@ -29,6 +29,12 @@ G=dict(
   check=['The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?','Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)','Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?','CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?','Only if you use a music pack: does every place play its track, do sound effects still play, and does the music change properly when you enter a house, a boss room or a story scene?','Steam Deck: the picture must fill the whole screen, without black bars above and below.','Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 30% unless you chose another value yourself.','Stick: walk straight and then turn into a diagonal, in all directions. Is it easy now, or still too tight? And does a straight walk stay straight?','Walk through towns, forests and dungeons and watch the left and right ends of the picture: the landscape must go on there, without cuts and without figures in black areas.','Play from the start to the first tower and beat its boss.','Go to the world map (underworld and later the surface) and walk a full round.','Open every menu, the box and the shops: is anything cut off or in the wrong place?','Try the "Original 50 Hz speed" mod too. Is the music right at both speeds?','Save, close the game, continue.'],
   tested=['All 829 maps with an entrance visited at 60 pictures a second in 1280x800 widescreen and compared with an emulator at three moments: no crash. In 6 of 2487 comparisons one of the two had just gone through a door and the other had not.','The same 829 maps at the original 50 Hz: no crash, always the same map as the emulator, 1730 of 2487 pictures identical.','Save states loaded at 11 moments of a map change: no freeze.'],
   open=['At the end of a map or room the side is black.','Rooms one screen wide keep black sides.','Sound was never checked by ear.']))
+# nothing personal in a package: compilers write the folder of their sources into a program, tar the owner of a file
+USER=os.environ['USER'].lower().encode(); ACCOUNT=b'ucraneo83'          # the account this project is published under may appear
+def neutral(b):
+    h=os.path.expanduser('~').encode()+b'/'; return b.replace(h,b'/'+b'-'*(len(h)-2)+b'/')          # same length, so nothing moves
+def nobody(t): t.uid=t.gid=0; t.uname=t.gname=''; return t
+def personal(b): return USER in b.lower().replace(ACCOUNT,b'') or USER.decode().encode('utf-16-le') in b.lower()
 def lines(L,p='- '): return '\r\n'.join(p+x for x in L)
 for n,g in ((a,b) for a,b in G.items() if os.environ.get("ONLY","") in a):
     S=f"{H}/{g['src']}"; romcrc=crc(f"{H}/roms/{g['rom'][2]}"); L=f"{S}/build-rc/{g['exe']}"; W=f"{S}/build-win/{g['exe']}.exe"
@@ -42,7 +48,7 @@ for n,g in ((a,b) for a,b in G.items() if os.environ.get("ONLY","") in a):
             if os.path.isdir(f'{S}/{b}/{y}'): shutil.copytree(f'{S}/{b}/{y}',f'{d}/{y}')
         assert g['ver'].encode()+b'\0' in open(f'{S}/{b}/{x}','rb').read(), (n,plat,'is not version',g['ver'])
         shutil.copy(f'{S}/{b}/{x}',d); 
-        if plat=='Windows': shutil.copy(f'{S}/{b}/SDL2.dll',d)
+        if plat=='Windows': open(d+'/SDL2.dll','wb').write(neutral(open(f'{S}/{b}/SDL2.dll','rb').read()))
         else:
             subprocess.run(['strip',f'{d}/{x}']); os.chmod(f'{d}/{x}',0o755)
             need=subprocess.run(['objdump','-T',f'{d}/{x}'],capture_output=True,text=True,check=True).stdout; late=[l.split()[-1]+' '+m for l in need.splitlines() for m in re.findall(r'GLIBC_([0-9.]+)',l) if tuple(map(int,m.split('.')))>(2,35)]
@@ -58,7 +64,7 @@ for n,g in ((a,b) for a,b in G.items() if os.environ.get("ONLY","") in a):
                     for q in fs: f.write(f'{rt}/{q}',os.path.relpath(f'{rt}/{q}',TMP))
         else:
             z=f'{OUT}/{n}-SteamDeck.tar.gz'
-            with tarfile.open(z,'w:gz') as f: f.add(d,arcname=os.path.basename(d))
+            with tarfile.open(z,'w:gz') as f: f.add(d,arcname=os.path.basename(d),filter=nobody)
         print(os.path.basename(z),round(os.path.getsize(z)/1e6,1),'MB')
     open(f'{OUT}/{n}-README.txt','w',newline='').write(readme.replace(crc(L),LC)); open(f'{OUT}/{n}-TESTING.md','w',newline='').write(test)
 # nothing from a ROM may be inside
@@ -68,6 +74,7 @@ for rt,_,fs in os.walk(TMP):
     for q in fs:
         b=open(f'{rt}/{q}','rb').read()
         if q.lower().endswith(('.sfc','.smc','.srm','.sav')): print('GAME FILE',rt,q); hit+=1
+        assert not personal(b) and not personal(q.encode()),('user name in',rt,q)
         for k,r in roms.items():
             for o in range(0x8000,len(r)-64,0x4000):
                 w=r[o:o+48]
