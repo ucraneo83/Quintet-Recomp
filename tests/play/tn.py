@@ -1419,6 +1419,18 @@ class TN:
             if not i and not j: i='right' if x<(x0+x1)//2-16 else 'left' if x>(x0+x1)//2+16 else ''
             s.p.run((i+' '+j).strip(),3)
         return s.map!=m
+    _stepbush=step
+    def step(s,d):
+        """into a hole in the bushes (kind 13 from the side or from below): face it, A, then on"""
+        x,y=s.pos; m=s.map; r=s._stepbush(d)
+        if r is not False or d not in D or s.pos!=(x,y) or s.kind(x,y)==13 or s.kind(x+D[d][0],y+D[d][1])!=13: return r
+        s.p.run(d,6); s.p.run('',3); s.p.run('a',8)
+        for _ in range(20):
+            s.p.run(d,4)
+            if s.map!=m: return None
+            if s.pos==(x+D[d][0],y+D[d][1]): s.bad.get(m,{}).pop(((x,y),d),None); return True
+            if s.boxed(): s.text()
+        return False
     SOIL={}
     TREK=1e9
 def chestlist(m):
