@@ -1293,6 +1293,64 @@ class TN:
             if not Q() or s.map!=m: break
             s.heal(); s.p.run(d,1); s.p.run('a',3); s.p.run('',7)
         s.p.run('',20); s.bad.pop(m,None); n=sum(o['pc']==0x90a909 for o in s.objects()); s.log('Quaker',t,'left',len(Q()),'bridges',n,s.pos); return s.map==m and not Q() and n>0
+    _free12=free
+    def free(s,x,y):
+        if s.kind(x,y)!=4: return s._free12(x,y)
+        for n in range(1,7):          # a rim: he slides down it. Free unless an abyss lies below
+            q=s.kind(x,y+n)
+            if q!=4: return q!=10 and s._free12(x,y)
+        return s._free12(x,y)
+    def travel(s,goal,skip=(),T=1e9,lim=60):
+        """from room to room to the map goal: the reachable door whose room is nearest to it by the floor plan, doors already tried cost more"""
+        import time; T0=time.time(); back={}
+        for m in range(0x40,0x300):
+            for e in exits(m):
+                if e[4]>0 and e[4] not in skip: back.setdefault(e[4],set()).add(m)
+        dist={goal:0}; q=[goal]
+        for m in q:
+            for n in back.get(m,()):
+                if n not in dist and n not in skip: dist[n]=dist[m]+1; q.append(n)
+        used={}
+        for _ in range(lim):
+            if s.map==goal: return True
+            if time.time()-T0>T: break
+            m=s.map; s.story(); s.fight(lim=900); s.bad.pop(m,None)
+            if s.map!=m: continue
+            s.crush(); s.rocks(); c=[]
+            for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
+                if t in skip or w*h>200 or t not in dist: continue
+                if any(s.path((x+a,y+b)) is not None for a in range(w) for b in range(h)): c.append((dist[t]+3*used.get((m,i),0),i,t))
+            if not c: s.log('travel: nothing reachable in %x'%m,s.pos); s.patrol(gap=6); used[m]=used.get(m,0)+1
+            if not c and used[m]>4: return False
+            if not c: continue
+            _,i,t=min(c); r=s.leave(k=i); s.story(); used[m,i]=used.get((m,i),0)+(1 if s.map!=m else 2); s.log('travel %x -> %x'%(m,s.map),r,s.pos)
+        return s.map==goal
+    _ways13=ways
+    def ways(s):
+        """... and along slanting corners (kind 3): pushing against one makes him slide past it"""
+        f=s._ways13()
+        def h(c):
+            r=list(f(c))
+            for d,(a,b) in D.items():
+                if s.kind(c[0]+a,c[1]+b)!=3: continue
+                for v in (1,-1):
+                    z=(c[0]+a+(v if b else 0),c[1]+b+(v if a else 0))
+                    if s.free(*z) and not s.free((z[0] if b else c[0]),(c[1] if b else z[1])) or s.free(*z): r.append((('S+' if v>0 else 'S-')+d,z))
+            return r
+        return h
+    _step13=step
+    def step(s,d):
+        if d[0]!='S': return s._step13(d)
+        v=1 if d[1]=='+' else -1; e=d[2:]; m=s.map; a=s.pos; s.heal(); q=s.px; still=0
+        for _ in range(30):
+            s.p.run(e,2)
+            if s.map!=m: return None
+            if s.pos!=a and (s.pos[0]!=a[0] and s.pos[1]!=a[1]): break
+            still=still+1 if s.px==q else 0; q=s.px
+            if still>6: break
+        z=(a[0]+(D[e][0] or v),a[1]+(D[e][1] or v)); ok=s.pos==z
+        if not ok: b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+1.5
+        return ok
     SOIL={}
     TREK=1e9
 def chestlist(m):

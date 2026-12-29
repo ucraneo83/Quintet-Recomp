@@ -323,7 +323,7 @@ def via(*K):          # doors by their number and the room behind
         need(s.map==m,'to %x by door %d, now in %x at %s'%(m,k,s.map,s.pos))
 @leg
 def grecliff1():          # boulders that are monsters; swimming to the cave of the Rock Spear
-    TN.open_=TN.open_-{4}; to(0x14e,0x14f); s.fight(lim=4000)
+    to(0x14e,0x14f); s.fight(lim=4000)
     for _ in range(4):
         s.blocks(); s.rocks()
         if s.path((5,29)) is not None: break
@@ -331,35 +331,16 @@ def grecliff1():          # boulders that are monsters; swimming to the cave of 
     s.box('Weapon','Roc'); TN.rocspear=True; s.crush(); via((0,0x159),(1,0x158),(0,0x14b))
 @leg
 def grecliff2():          # through the dark boulders to the shaft; down its arms
-    TN.swim=TN.rocspear=True; TN.open_=TN.open_-{4}; via((2,0x150),(2,0x152),(0,0x148),(4,0x149),(6,0x154))
+    TN.swim=TN.rocspear=True; via((2,0x150),(2,0x152),(0,0x148),(4,0x149),(6,0x154))
     for i in range(6):
         if s.path((6,29)) is not None and not [b for b in s.boxes() if b[0]>14]: break
         s.go((19,9+i%2)); p.run('left',10); p.run('a',4); p.run('',30); s.bad.clear()
     via((0,0x149),(1,0x148))
-    r0=p.run          # the way in is left at once, so the direction must be held from the first moment on
-    class In(Exception): pass
-    def run(b='',n=1,*a,**k):
-        r=r0(b,n,*a,**k)
-        if s.map==0x15a: raise In()
-        return r
-    def fall_(k,d,ok,what):
-        for _ in range(8):
-            p.run=run
-            try: s.leave(k=k)
-            except In: pass
-            finally: p.run=r0
-            for _ in range(500):
-                if s.map!=0x15a: break
-                p.run(d,6)
-            p.run('',200); s.loaded()
-            if ok(): return
-            if s.map!=0x148 or not(s.pos[1]<62): break
-        need(ok(),what+', now %x %s'%(s.map,s.pos))
-    fall_(1,'left',lambda:s.map==0x148 and 60<s.pos[1]<72,'the left arm'); s.loot(); s.fight(lim=1500)
-    fall_(2,'right',lambda:s.map==0x148 and s.pos[1]>80,'the bottom of the shaft')
+    chute(0x15a,1,'left',lambda:s.map==0x148 and 60<s.pos[1]<72,'the left arm'); s.loot(); s.fight(lim=1500)
+    chute(0x15a,2,'right',lambda:s.map==0x148 and s.pos[1]>80,'the bottom of the shaft')
 @leg
 def grecliff3():          # the bridge cave: four Quakers before they can shake; the flashing nest
-    TN.swim=TN.rocspear=True; TN.open_=TN.open_-{4}; via((0,0x146),(0,0x145),(1,0x155),(1,0x156))
+    TN.swim=TN.rocspear=True; via((0,0x146),(0,0x145),(1,0x155),(1,0x156))
     need(s.storm((24,9),'left',190,(8,9)),'the first Quaker'); need(s.storm((2,17),'right',122,(10,17)),'the second Quaker'); need(s.storm((9,26),'right',222,(16,26)),'the third Quaker'); need(s.storm((14,34),'left',88,(3,34)),'the fourth Quaker')
     s.calm=True; s.go((22,41)); s.calm=False; via((0,0x145))
     for x in (16,15,17,14):
@@ -367,6 +348,36 @@ def grecliff3():          # the bridge cave: four Quakers before they can shake;
     for x in (12,13,11,14):
         if s.pos[1]<=28 or s.hop((x,30),'up'): break
     s.go((8,25)); p.run('up',6); p.run('a',5); p.run('',60); s.story(); s.go((8,24)); p.run('a',5); p.run('',60); s.story(); need(have('Claws'),'the Sharp Claws'); TN.CLAWS=True
+def chute(m,k,d,ok,what,tries=6):          # into a shaft by door k of this map; the direction held from the first moment decides which arm he falls into
+    r0=p.run; home=s.map
+    class In(Exception): pass
+    def run(b='',n=1,*a,**q):
+        r=r0(b,n,*a,**q)
+        if s.map==m: raise In()
+        return r
+    for _ in range(tries):
+        s.fight(lim=1500); s.bad.clear(); p.run=run
+        try: s.leave(k=k)
+        except In: pass
+        finally: p.run=r0
+        for _ in range(500):
+            if s.map!=m: break
+            p.run(d,6)
+        p.run('',200); s.loaded(); s.bad.clear()
+        if ok(): return
+    need(ok(),what+', now %x %s'%(s.map,s.pos))
+@leg
+def grecliff4():          # with the claws up the walls: the summit, the peak with its shaft, the way to the Dark Twins
+    TN.swim=TN.rocspear=TN.CLAWS=True; s.fight(lim=2000); s.loot()
+    for q in ((19,8),(19,12),(16,17)): s.go(q); s.bad.clear()
+    via((0,0x146),(1,0x148),(6,0x149),(4,0x152),(3,0x153)); need(s.travel(0x14a),'the peak'); s.loot(); chute(0x15b,1,'left',lambda:s.map==0x14b and s.path((46,37)) is not None,'the left arm'); via((4,0x14c),(1,0x14d))
+@leg
+def twins():          # the Dark Twins; the birds return
+    need(s.boss(0x8f8f00,0x8f9f00,60000),'the Dark Twins')
+    for _ in range(40):
+        if s.map==0x4c and not s.busy(): break
+        s.story(lim=3000); p.run('',100)
+    need(s.map==0x4c,'Sanctuar'); s.loaded()
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
