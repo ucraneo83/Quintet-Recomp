@@ -1504,6 +1504,34 @@ def sylvain8():          # the dolls' song, Simon says, Bloody Mary; Columbus
         if o: s.talk(o['a'])
         quiet(6,40)
     need(s.map==0x396,"at Dr Emilio's")
+def lie(q,d):          # beside the pillow, then onto it
+    s.bad.clear(); s.go(q); p.run(d,14); p.run('up',8); p.run('',40); return s.busy()
+@leg
+def litz2():          # the nurse's fever medicine; a night at the inn: Lady Fyda asks for an escort for the princess
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0x396,0x395),'the waiting room'); s.chat(); s.story(); need(have('Fever'),'the medicine'); need(way(0x395,0x38e,0x392),'the inn'); s.chat(); s.story(); s.bad.clear(); s.leave(k=2); p.run('',10); s.loaded(); s.story(); need(s.map==0x391,'the room')
+    for q in ((15,39),(15,40),(15,38)):
+        if lie(q,'right') or s.boxed(): break
+    quiet(6,40); need(way(0x391,0x392,0x38e),'the morning'); s.bad.clear(); s.go((24,22)); s.leave(to=2); p.run('down',20); s.loaded(); far(29,100); slide((456,1606)) if s.map==2 else 0; hold('left',lambda:False,60); arrive(); need(s.map==0x3a9,'the port')
+    for _ in range(3):
+        if s.map==0x3ac: break
+        s.chat(); s.story(); quiet(3,12)
+    need(s.map==0x3ac,'on board')
+@leg
+def ship():          # Elle is silent; sleep; the ghosts of the ship; land
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.chat(); s.story(); quiet(3,12); s.bad.clear(); need(way(0x3ac,0x41c),'the cabin'); need(way(0x41c,0x41d),'the store'); s.loot(); s.story(); need(way(0x41d,0x41c),'back')
+    for q,d in (((5,5),'right'),((5,5),'left'),((3,5),'right')):
+        if lie(q,d): break
+    quiet(5,40); s.bad.clear(); s.leave(k=0); p.run('',20); s.loaded(); s.story(); quiet(3,14); need(s.map==0x3ad,'a scream on deck'); guarded(); s.bad.clear(); s.go((36,21)); s.story(); quiet(2,8); G=lambda:[o for o in s.objects() if o['pc']>>16==0x8e]
+    for _ in range(80):
+        if s.map!=0x3ad or not G(): break
+        s.fight(lim=500); s.story(lim=400)
+        if not 27<=s.pos[0]<=37: s.bad.clear(); s.go((33,20))
+    need(not G(),'the ghosts are gone'); quiet(3,14); s.bad.clear(); s.go((32,20)); o=next((o for o in s.objects() if o['pc']>>16==0x8b and not o['f']&0x8000),None)
+    if o: s.talk(o['a'])
+    s.story(); quiet(3,14); s.bad.clear(); s.leave(k=0); s.loaded(); s.story(); need(s.map==0x41c,'to bed again'); quiet(2,8)
+    for q,d in (((5,5),'left'),((3,5),'right')):
+        if s.busy() or lie(q,d): break
+    quiet(8,40); s.bad.clear(); s.leave(k=0); p.run('',20); s.loaded(); s.story(); need(s.map==0x3aa,'the new world'); s.chat(); s.story(); quiet(2,8); need(have('Royal'),"the princess's letter")
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
