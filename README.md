@@ -2,15 +2,15 @@
 
 Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and the Steam Deck. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
 
-**There are no games here.** You need your own ROMs. The programs contain no game code and no game data; they read everything from your file.
+**There are no games here.** You need your own ROMs. The programs contain no code and no data from the games, and none translated from them either: they read your file and run the game's own code from it, step by step, as an emulator does. (The framework, snesrecomp, can also translate a game into a program beforehand; the packages here are built with that switched off.)
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc18 | USA |
-| Illusion of Gaia | 1.1.0-rc15 | USA |
-| Terranigma | 0.2.0-rc14, 60 pictures a second (50 as an option) | Europe, English |
+| Soul Blazer | 1.2.0-rc20 | USA |
+| Illusion of Gaia | 1.1.0-rc17 | USA |
+| Terranigma | 0.2.0-rc16, 60 pictures a second (50 as an option) | Europe, English |
 
-These are release candidates: every map was visited by script and compared with an emulator, but nobody has finished a full playthrough yet.
+These are release candidates. Every map was visited by script and compared with an emulator. Soul Blazer and Illusion of Gaia were also played by script from New Game to the end, with the hero's health refilled; Terranigma not yet. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only.
 
 ## Play
 

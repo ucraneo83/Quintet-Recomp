@@ -224,3 +224,8 @@ Also: a simulated controller can now be attached to the real launchers and games
 - By script from New Game, so far in the reference emulator, not yet on the port. Chapters 1 and 2 and chapter 3 up to the boat replay by themselves in stages from saved points (`tests/play/tnplay.py`, last good stage `mermaid`): among them Loire's election, Sylvain Castle, the voyage, the bridge over the Colorado, Liotto and the Mermaid Tower.
 - The hero's level decides whether a weapon works at all: at level 18 nothing does more than 4 damage in the castle, at 20 the silver pike does 38 to 60. The stage `train20` therefore fights in Louran up to level 20.
 - Test aid as before: the hero's health is refilled; everything else is really played. The stops on the way were the script's.
+
+## No game code in the packages: checked (2026-12-29)
+
+- The packages are built with `SNESRECOMP_INTERPRETER_ONLY=ON`. None of the translated files (`src/gen/`) is compiled in any of the six builds, and the programs hold no function made from a game routine.
+- `tests/rombytes.py` compares every position of every file in the six packages of release 24 with the ROMs, in pieces of 24 bytes: no match. Seven counting tables (21 22 23 ...) that SDL2.dll and Terranigma both have are left out. Releases before 24 were not compared.
