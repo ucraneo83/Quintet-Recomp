@@ -1433,7 +1433,7 @@ class TN:
         return False
     def carriers(s):
         """monsters that carry something, most of all a soul (7F:1018+a script, 7F:101C+a its number)"""
-        r=s.p.ram; return [o for o in s.objects() if int(r[0x1101a+o['a']]) and o['f']&0x200]
+        r=s.p.ram; return [o for o in s.objects() if int(r[0x1101a+o['a']]) and o['f']&0x200 and not s.flag(0x700+int(r[0x1101c+o['a']]))]
     def flag(s,n): return bool(int(s.p.ram[0x6c0+((n&0xfff)>>3)])>>(n&7)&1)
     WEB={}          # (room, part of it) -> {door: (room, part) it leads to, None: not tried, False: shut}
     def here(s):
@@ -1452,25 +1452,27 @@ class TN:
         return 9
     def seek(s,goal,to=None,shun=(2,),frames=200000,fight=2500,loot=False):
         """through a maze of rooms until goal(tiles he can reach here): by the known doors to the nearest one not yet tried; with to= (a room) those that lead nearer to it first"""
-        T=s.p.f; shut={}
+        T=s.p.f; shut={}; been=set(); used={}
         while s.p.f-T<frames:
             s.story()
             if fight: s.reap(); s.fight(lim=fight); s.story()
             n,P=s.here()
+            been.add(n)
             if goal(P): return True
             if loot: s.loot(); s.story()
             Q=[(n,())]; seen={n}; way=None
             for c,w in Q:          # breadth first over what is known
                 for k,z in s.WEB.get(c,{}).items():
-                    if exits(c[0])[k][4] in shun: continue
+                    if exits(c[0])[k][4] in shun or used.get((c,k),0)>4: continue
                     if z is None:
                         v=len(w)+(2.5*s.far(exits(c[0])[k][4],to,shun) if to else 0)
                         if way is None or v<cost: way,cost=w+(k,),v
                     elif z and z not in seen: seen.add(z); Q.append((z,w+(k,)))
-                    if z and to and z[0]==to and (way is None or cost>len(w)): way,cost=w+(k,),len(w)
+                    if z and to and z[0]==to and z not in been and (way is None or cost>len(w)): way,cost=w+(k,),len(w)
             if not way: s.log('no door left untried; parts',len(seen),n); return False
             k=way[0]; m=s.map; s.bad.pop(m,None); r=s.leave(k=k)
-            if r is True or s.map!=m: s.story(); z,_=s.here(); s.WEB[n][k]=z; s.log('%x door %d -> %x %s'%(m,k,s.map,s.pos),'steps to go',len(way)-1)
+            used[n,k]=used.get((n,k),0)+1
+            if r is True or s.map!=m: s.aside(9); s.story(); z,_=s.here(); s.WEB[n][k]=z; s.log('%x door %d -> %x %s'%(m,k,s.map,s.pos),'steps to go',len(way)-1)
             else:
                 shut[n,k]=shut.get((n,k),0)+1; s.log('%x door %d: %s'%(m,k,r))
                 if shut[n,k]>1: s.WEB[n][k]=False
@@ -1493,8 +1495,9 @@ class TN:
                     continue
                 R=s.reach(); w=lambda q:abs(q[0]*16+8-o['x'])+abs(q[1]*16+16-o['y'])+(40 if abs(q[0]*16+8-o['x'])<14 and abs(q[1]*16+16-o['y'])<14 else 0)
                 q=min(R,key=w)
+                f=s.p.f
                 if q!=s.pos: s.go(q)
-                else: s.p.run('',4)
+                if s.p.f==f: s.p.run('',4)
             else: no.add(a)
         return n
     SOIL={}

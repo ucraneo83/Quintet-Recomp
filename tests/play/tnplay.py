@@ -448,6 +448,78 @@ def windvale():          # three stones into the chasm; back to the king: he may
 @leg
 def safarium():          # on the wind to the land of the animals: empty
     TN.CLAWS=TN.swim=TN.rocspear=True; s.go((35,28)); need(person(33,32,37,34),'the gull'); flight(0x53)
+def storm_master(lim=60000,log=False):          # he opens his arms only for one who stands more than 48 pixels off; then in, one thrust, out again
+    HP=lambda o:s.w(0x1102a+o['a']); t0=p.f; last=None; op=None; m=s.map
+    while p.f-t0<lim and s.map==m:
+        s.heal()
+        if s.boxed(): s.text(); continue
+        O=[o for o in s.objects() if 0x8f9300<=o['pc']<0x8f9590 or 0x8f9700<=o['pc']<0x8fa000 and o['f']&0x200 and not o['f']&0x8000]
+        if not O: p.run('',6); continue
+        o=min(O,key=lambda o:(o['pc']>=0x8f9590,abs(o['x']-128))); h=HP(o); opened=not o['f']&0x20
+        if log and (h!=last or opened!=op): print(p.f-t0,'hp',h,'OPEN' if opened else 'shut',hex(o['pc'])[4:],(o['x'],o['y']),s.px,s.hp,flush=True)
+        last=h; op=opened; hx,hy=s.px[0]+8,s.px[1]+16; dx,dy=o['x']-hx,o['y']-hy
+        if opened:
+            if abs(dx)>10: p.run(('right' if dx>0 else 'left')+(' up' if dy<-44 else ''),2)
+            elif dy<-46: p.run('up',2)
+            elif dy>-14: p.run('down',3)
+            else: s.hit(o)
+        else:          # stand off, to the side
+            gx,gy=(196 if hx>=128 else 60),196; b=('right' if gx-hx>6 else 'left' if gx-hx<-6 else '')+' '+('down' if gy-hy>6 else 'up' if gy-hy<-6 else '')
+            p.run(b.strip(),2)
+    return s.map!=m
+def storm_head(lim=60000,log=False):          # the flying head: under it, a thrust when it swoops, a jump and a thrust when it is a little higher
+    t0=p.f; last=None; m=s.map; gone=0
+    while p.f-t0<lim and s.map==m and gone<60:
+        s.heal()
+        if s.boxed(): s.text(); continue
+        O=[o for o in s.objects() if 0x8f9950<=o['pc']<0x8f9d00 and s.w(0x1102a+o['a'])>0]
+        if not O: gone+=1; p.run('',6); continue
+        gone=0; o=O[0]; h=s.w(0x1102a+o['a'])
+        if log and h!=last: print(p.f-t0,'hp',h,hex(o['pc'])[4:],(o['x'],o['y']),hex(o['f']),s.px,s.hp,flush=True)
+        last=h; hx,hy=s.px[0]+8,s.px[1]+16; dx,dy=o['x']-hx,o['y']-hy
+        if abs(dx)<26 and -56<dy<30 or abs(dy)<20 and abs(dx)<46: s.hit(o)
+        elif abs(dx)<26 and -104<dy<=-56: p.run('up',2); p.run('up b',5); p.run('up',5); p.run('up a',4); p.run('',22)
+        else:
+            gy=184; b=('right' if dx>8 and hx<200 else 'left' if dx<-8 and hx>56 else '')+' '+('down' if gy-hy>6 else 'up' if gy-hy<-6 else ''); p.run(b.strip(),2)
+    return s.map!=m or gone>=60
+def near(m,x,y,d=3): return lambda P:s.map==m and any((x+a,y+b) in P for a in range(-d,d+1) for b in range(-d,d+1))
+def soul(n,m,x,y,**k):          # the monster that carries soul n: room, place
+    if s.flag(n): return
+    for _ in range(3):
+        s.seek(lambda P:s.flag(n) or near(m,x,y)(P),to=m,frames=90000,**k); s.reap(); s.story()
+        if s.flag(n): return
+        s.fight(lim=4000)
+    need(s.flag(n),'soul %x in %x'%(n,m))
+def altar(m,**k):
+    need(s.seek(lambda P:s.map==m,to=m,frames=90000,**k),'the altar %x'%m)
+    for _ in range(6): p.run('',100); s.story()
+    s.leave(k=0); s.story(); s.WEB.clear()
+def stumps(d):          # room 167: one stump into the river, over it, the other out of the way
+    need(s.seek(near(0x167,37,43,1) if d=='right' else near(0x167,54,45,1),to=0x167,frames=90000),'the stumps'); s.go((37,43) if d=='right' else (47,43)); s.story()
+    for _ in range(6): p.run(d,50)
+    p.run('',30); s.story(); s.WEB.clear(); need((s.pos[0]>42)==(d=='right'),'over the stumps')
+@leg
+def zue1():          # the jungle: four souls, then the first altar gives rain
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=0); s.story(); world(40); need(s.map==0x15e,'Zue'); s.WEB.clear()
+    soul(0x707,0x161,6,55); soul(0x708,0x162,22,37); soul(0x709,0x163,52,42); soul(0x70a,0x164,57,21); altar(0x16c)
+@leg
+def zue2():
+    TN.CLAWS=TN.swim=TN.rocspear=True
+    soul(0x70b,0x165,6,61); soul(0x70c,0x166,9,9); soul(0x70e,0x167,19,41); soul(0x70d,0x167,40,12); altar(0x16d)
+@leg
+def zue3():          # over the stumps to the eastern bank and back
+    TN.CLAWS=TN.swim=TN.rocspear=True
+    soul(0x70f,0x168,11,3); stumps('right'); s.reap(); s.fight(lim=2500); need(s.leave(k=4) is True,'the eastern bank'); s.story()
+    soul(0x710,0x168,51,6,shun=(2,0x167)); soul(0x711,0x16a,52,23,shun=(2,0x167)); soul(0x712,0x16b,46,54,shun=(2,0x167)); stumps('left'); altar(0x16e)
+@leg
+def zue4():          # down the river to the Storm Master
+    TN.CLAWS=TN.swim=TN.rocspear=True; stumps('right'); need(s.leave(k=4) is True,'the eastern bank'); s.story()
+    need(s.seek(lambda P:s.map==0x16f,to=0x16f,shun=(2,0x167),frames=90000),'the fourth altar'); p.save('altar4')
+    s.go((8,8)); p.run('up',60); s.story(lim=1500); need(storm_master(),'the Storm Master'); p.run('',100); need(storm_head(),'his head')
+    for _ in range(50):
+        if s.map==0x53 and not s.busy(): break
+        s.story(lim=3000); p.run('',100)
+    need(s.map==0x53,'Safarium, alive again'); s.loaded()
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
