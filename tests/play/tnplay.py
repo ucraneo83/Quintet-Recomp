@@ -413,6 +413,38 @@ def twins():          # the Dark Twins; the birds return
         if s.map==0x4c and not s.busy(): break
         s.story(lim=3000); p.run('',100)
     need(s.map==0x4c,'Sanctuar'); s.loaded()
+def person(*box,tries=6):          # speak to whoever stands in this part of the room (x0,y0,x1,y1)
+    x0,y0,x1,y1=box; n=s.map
+    for _ in range(tries):
+        c=[o for o in s.objects() if x0<=o['t'][0]<=x1 and y0<=o['t'][1]<=y1 and not o['f']&0x8400]
+        for o in c:
+            if s.talk(o['a']): s.story(); return True
+            if s.map!=n: return True
+        s.bad.clear(); p.run('',60)
+    return False
+def flight(*ms,lim=9000):          # a bird carries him: wait until he stands in one of these rooms
+    t=p.f
+    while p.f-t<lim and not(s.map in ms and not s.busy()): s.story(lim=1500); p.run('',60)
+    need(s.map in ms,'the flight to %s'%[hex(m) for m in ms]); s.loaded(); s.story()
+def stone(x,y):          # pick up a stone
+    for d,(a,b) in {'up':(0,-1),'down':(0,1),'left':(-1,0),'right':(1,0)}.items():
+        q=(x-a,y-b)
+        if s.path(q) is None or s.go(q)!='ok': continue
+        p.run(d,12); p.run('',3); p.run('a',6); p.run('',50); s.bad.clear()
+        if s.kind(x,y)!=6: return True
+    return False
+def king():          # the king of the birds, on top of his pillar
+    s.leave(to=0x4d) if s.map==0x4c else None; s.story(); need(s.map==0x4d,'the nest')
+    if s.kind(35,28)==6 and stone(35,28): p.run('down',6); p.run('a',6); p.run('',50); s.bad.clear()
+    need(s.go((35,9))=='ok','up the pillar'); need(person(34,2,38,7),'the king')
+@leg
+def sanctuar():          # the king sends him to the cave of the winds; a gull flies him there
+    TN.CLAWS=TN.swim=TN.rocspear=True; king(); s.go((35,28)); need(person(33,32,37,34),'the gull'); flight(0x50)
+@leg
+def windvale():          # three stones into the chasm; back to the king: he may fly now
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=0); s.story(); need(s.map==0x51,'the cave')
+    for q in ((6,7),(12,7),(11,8)): need(stone(*q),'the stone at %s'%(q,)); s.go((8,6)); p.run('up',12); p.run('a',6); p.run('',150); s.story()
+    s.leave(to=0x50); s.story(); need(person(2,6,6,10),'the gull'); flight(0x4c,0x4d); king()
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
