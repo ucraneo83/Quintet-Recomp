@@ -1,4 +1,5 @@
 # Terranigma from New Game on, played by script (emulator or port). usage: tnplay.py emu|port [first leg] [last leg]
+import os
 import sys
 from tn import *
 LEGS=[]
@@ -1006,6 +1007,162 @@ def taklama():          # the nomads know the way: triangle stones, the snake, t
         runto(*q)
         if s.map!=0x206: break
     p.run('',60); s.loaded(); s.story(); need(s.map==2 and s.pos[0]<86,'the way west')
+def slide(*Q,n=400):          # over the map through exact places (px), one axis after the other; sideways where a corner blocks
+    for x,y in Q:
+        t=p.f; still=0
+        while p.f-t<n and s.map==2:
+            a,b=s.px; dx,dy=x-a,y-b
+            if abs(dx)<=3 and abs(dy)<=3: break
+            h='right' if dx>0 else 'left'; v='down' if dy>0 else 'up'; d=(h if abs(dx)>3 else v) if still%2 else (v if abs(dy)>3 else h); p.run(d,3)
+            if s.px==(a,b):
+                still+=1
+                if still>5: p.run({'up':'left','down':'right','left':'down','right':'up'}[d],4)
+    return s.map!=2
+def kway(Q,fight=1200,loot=True):          # rooms by the number of the door: [(room, door), ...]
+    for i,(m,k) in enumerate(Q):
+        if s.map!=m: print('  not in',hex(m),'but',hex(s.map),s.pos); return False
+        s.story(); s.fight(lim=fight); b=s.boxes()
+        if loot and b: s.loot()
+        for t_ in range(6):
+            s.bad.clear() if t_ in(0,3) else 0; r=s.leave(k=k); p.run('',20); s.loaded(); s.story()
+            if s.map!=m or (Q[i+1][0] if i+1<len(Q) else None)==m and r is True: break
+            s.fight(lim=1500)
+        print('  ',hex(m),'door',k,'->',hex(s.map),s.pos,'boxes were',b,sorted(s.got)[-3:],p.f,flush=True)
+        if s.map==m: return False
+    return True
+def soil():          # what earlier runs learned about the ground of the surface, if it is there
+    import json
+    TN.TREK=20; f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tnsoil.json')
+    if os.path.exists(f) and 2 not in s.SOIL: a,b=json.load(open(f)); s.SOIL[2]=(set(a),{int(k):v for k,v in b.items()})
+WALL={}
+def far(x,y,n=3):          # over the world map to a cell, planned
+    soil()
+    for _ in range(n):
+        r=s.trek((x*16+8,y*16+8),wall=WALL,cell=8)
+        if r is not None or s.map!=2: return r is not None
+    return False
+def hold(d,ok,n=400,k=2):          # a direction held until ok
+    t=p.f
+    while s.map==2 and not ok() and p.f-t<n: p.run(d,k)
+def arrive(): p.run('',60); s.loaded(); s.story()
+def surface():          # out of a town or a castle
+    s.bad.clear(); s.leave(to=2); p.run('',30); s.loaded(); s.story(); need(s.map==2,'out on the surface')
+def gate3(q,d,more=50,then=''):          # out through the edge near q, the direction held on: let go, and the game draws him into the nearest cell, which may be the entrance
+    m=s.map; s.go(q); t=p.f
+    while s.map==m and p.f-t<300: p.run(d,2)
+    t=p.f
+    while s.busy() and p.f-t<200: p.run(d,2)
+    p.run(d,more)
+    for b in then.split(): p.run(b,16)
+    return s.map==2
+def castle():          # from the gate of Loire's town: to the right first, then up over the castle's bridge
+    hold('right',lambda:s.px[0]>=640); p.run('',12); hold('up',lambda:False,600); arrive(); need(s.map==0x9c,"Loire's castle")
+def north():          # from the castle over its bridge, through the gap in the hedge, over the bridge in the north
+    hold('down',lambda:s.px[1]>=1432,200,1); p.run('',12); p.run('right',90); need(far(53,76),'the northern bridge'); slide((848,1216),(848,1150)); need(s.px[1]<1170,'over the northern bridge')
+def toloire(town=False):          # from the north: over the bridge, along the hedge in column 43, over the castle's bridge, or left into the town
+    if s.px[1]<1190: far(53,72); slide((848,1160),(848,1232))
+    far(43,82); slide((688,s.px[1])); hold('down',lambda:s.px[1]>=1436); p.run('',8); hold('left',lambda:s.px[0]<=650,300); p.run('',10)
+    hold('left' if town else 'up',lambda:False,250,1 if town else 2); arrive(); need(s.map==(0xbe if town else 0x9c),'back in Loire')
+def quiet(n=12,lim=60):          # let a scene run to its end
+    k=0
+    for _ in range(lim):
+        b=s.boxed() or s.busy(); s.story(lim=2500); p.run('',40); k=0 if b else k+1
+        if k>n: break
+def sleep_inn():          # the pillow in room 2 of Bounty's inn
+    need(way(0xc3,0xc4,0xc6),'room 2'); s.go((30,54)); p.run('right',10); p.run('up',6); quiet(); s.loaded(); need(way(0xc6,0xc4,0xc3),'down again')
+def chemist():
+    for _ in range(4):
+        o=next((o for o in s.objects() if o['pc']>>8 in range(0x8ad3,0x8ad9)),None)
+        if o and s.talk(o['a']): s.story(); return True
+        p.run('left',20); p.run('',20)
+    return False
+TN.ANSWER=dict(TN.ANSWER,**{'about another':'down'})          # one flower is enough
+@leg
+def loire1():          # through the Balkans and the gap in the hedge to the town; Bounty's bill, Lady Fyda; a night at the inn
+    TN.CLAWS=TN.swim=TN.rocspear=True; soil(); e=exits(2)[67]
+    for _ in range(4):
+        if s.trek((e[0]*16+8,e[1]*16+8),wall=WALL,cell=8) is not None or s.map!=2: break
+    s.loaded(); s.story(); need(s.map==0x2d5,'the Balkans'); surface(); slide((760,1420),(752,1457)); hold('left',lambda:s.px[0]<=650,300); p.run('',8); hold('left',lambda:s.px[0]<=622,300,1); p.run('',80); s.loaded(); s.story(); need(s.map==0xbe,'Loire')
+    s.chat(); s.story(); need(way(0xbe,0xc3),"Bounty's inn"); quiet(); s.chat(); s.story(); sleep_inn(); need(s.flag(0x5f),'the night')
+@leg
+def loire2():          # the suitors: Royd, the king, Elle who does not speak, the butler's rules
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xc3,0xbe),'out of the inn'); surface(); castle(); need(way(0x9c,0x9d,0xac,0xab),'upstairs'); s.chat(); s.story(); need(way(0xab,0xa9),'the waiting room'); s.chat(); s.story(); need(way(0xa9,0xab,0xa8),'the audience'); s.chat(); s.story()
+    for _ in range(4):
+        o=next(o for o in s.objects() if o['pc']>>8==0x94a6); s.go((13,8)); hold2=0
+        while abs(s.px[0]+8-o['x'])>1 and hold2<60: p.run('right' if s.px[0]+8<o['x'] else 'left',1); hold2+=1
+        p.run('up',40); p.run('',4); p.run('a',5); p.run('',30); s.story(); quiet(3,12)
+        if s.flag(0x61): break
+    b=next(o for o in s.objects() if o['pc']>>8==0x94a0); s.talk(b['a']); s.story(); need(s.flag(0x61) and s.flag(0x63),'the rules')
+@leg
+def loire3():          # Molly; the mushroom under the trees; the chemist's potion
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xa8,0xab,0xac,0x9d,0x9c),'out of the castle'); surface(); north(); e=exits(2)[14]
+    for _ in range(3):
+        if s.trek((e[0]*16+8,e[1]*16+8),wall=WALL,cell=8) is not None or s.map!=2: break
+    s.loaded(); s.story(); need(s.map==0x73,"Molly's hut"); surface(); p.run('down',24); e=exits(2)[56]
+    for _ in range(3):
+        if s.trek((e[0]*16+8,e[1]*16+8),wall=WALL,cell=8) is not None or s.map!=2: break
+    for y in (976,968,984,960):
+        if s.map!=2: break
+        slide((948,y),n=80); hold('left',lambda:s.px[0]<=916,60,1); p.run('',20)
+    arrive(); need(s.map==0x2ca,'the Mush Woods'); s.loot(); need(have('Mush'),'the mushroom'); surface(); slide((902,966),(902,1016)); toloire(True); s.box('Item','Mush'); need(way(0xbe,0xc3),'the inn')
+    for _ in range(6):
+        chemist()
+        if have('otion'): break
+        if s.flag(0x5e) or _%2: sleep_inn()
+    need(have('otion'),'the sleeping potion')
+@leg
+def loire4():          # the pot in the castle's kitchen; White Wind; the statue; the Protect Bell
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(way(0xc3,0xbe),'out of the inn'); surface(); castle(); s.box('Item','otion'); need(way(0x9c,0x9d,0x9f,0xa4),'the kitchen')
+    for i in range(12):
+        s.go((51+i%3,23)); p.run('up',14); p.run('',3); p.run('x',5); p.run('',40)
+        if s.boxed() or s.busy(): break
+    quiet(10,40); need(s.flag(0x65) and s.map==2,'dinner is ready')
+    for d in ('down','up','down'):
+        if s.map!=2: break
+        p.run(d,40); p.run('',30)
+    arrive(); need(s.map==0x9c,'the sleeping castle'); need(way(0x9c,0x9d,0x9e,0xa3,0xad),'the dungeon'); s.chat(); s.story(); s.chat(); s.story(); need(have('Jail'),'the key'); s.box('Item','Jail')
+    for q in ((22,10),(21,10),(23,10)):
+        s.go(q); p.run('up',12); p.run('',3); p.run('x',5); p.run('',50); b=s.boxed() or s.busy(); s.story()
+        if b: break
+    quiet(8,30); need(s.flag(0x66),'White Wind is free'); need(way(0xad,0xa3,0x9e,0x9d,0xa0,0xa1,0xaf,0xb5,0xb1,0xb4),'the throne room'); [p.run('up',10) for _ in range(6)]; p.run('',10); need(way(0xb4,0xb3),"the king's bedroom"); s.chat(); push((29,21),'left',7); s.bad.clear(); s.go((28,21))
+    for _ in range(8):
+        if s.map!=0xb3 or s.step('up') is None: break
+    arrive(); need(s.map==0xb7,'behind the statue'); need(way(0xb7,0xb8,0xb9),'the treasury'); s.loot(); need(have('Bell'),'the Protect Bell')
+    need(way(0xb9,0xb8,0xb7,0xb3,0xb4),'back to the throne room'); s.go((48,11)); p.run('left',60); p.run('',10); s.bad.clear(); need(way(0xb4,0xb1,0xb5,0xaf,0xa1,0xa0,0x9d,0x9c),'out of the castle'); surface()
+@leg
+def norfest1():          # with the bell through the forest; something follows him: Meilin
+    TN.CLAWS=TN.swim=TN.rocspear=True; north(); far(43,73)
+    for i in range(60):
+        if s.map!=2 or s.px[0]<=657: break
+        q=s.px; p.run('left',4)
+        if s.px==q: p.run('down',4)
+    p.run('',10); hold('up',lambda:False,80); arrive(); need(s.map==0x1a2,'Norfest'); s.box('Item','Bell'); s.chat(); s.story(); need(way(0x1a2,0x194),'into the forest'); s.fight(lim=2500); s.loot(); s.box('Armor','Ring')
+    need(kway([(0x194,1),(0x190,0),(0x191,3),(0x192,3),(0x193,3),(0x195,1)]),'the bell shows the way'); s.fight(lim=2500); s.go((6,29)); p.run('down',40); arrive(); need(kway([(0x197,1),(0x198,1),(0x199,1),(0x19a,1),(0x19b,1)]),'around the lake'); s.fight(lim=2000); s.loot(); need(have('Whistle'),'the Dog Whistle'); need(kway([(0x19a,2)]),'back into the forest'); s.fight(lim=2000)
+    s.bad.clear(); s.go((13,42)); s.story(lim=3000); p.run('',30); s.story(lim=2000); t=p.f; near=lambda o:abs(o['x']-s.px[0])+abs(o['y']-s.px[1])
+    for q in ((13,36),(13,31),(13,28)):          # the scream: bats
+        s.bad.clear(); s.go(q); s.story(lim=1500)
+        if [o for o in s.foes() if o['pc']>>16==0x91]: break
+    n=0
+    while p.f-t<12000 and n<12:
+        s.heal(); s.story(lim=2000); A=[o for o in s.objects() if o['pc']>>12==0x918 and o['f']&0x200 and not o['f']&0x8000]
+        if not A: n+=1; p.run('',30); continue
+        n=0; o=min(A,key=near); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-16
+        if abs(dx)<46 and abs(dy)<46: s.hit(o)
+        else: p.run('up' if dy<0 else 'down',8)
+    s.go((13,28)); s.go((13,26)); quiet(10,30); s.box('Item','Whistle')
+@leg
+def storkolm():          # the other side of the lake; the wolves; the portrait
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(kway([(0x19b,2),(0x196,1),(0x195,3),(0x19c,1),(0x19d,1),(0x19e,1),(0x19f,1)]),'Storkolm'); t=p.f; n=0
+    while p.f-t<12000 and s.map==0x1f4 and n<40:          # the whistle at the first free moment
+        s.heal()
+        if s.boxed(): s.text(); n=0; continue
+        if s.busy(): p.run('a',3); p.run('',9); p.run('x',4); p.run('',8); n=0; continue
+        p.run('x',4); p.run('',16); n+=1
+    quiet(3,20); need(s.map==0x1f4,'the wolves are gone'); s.bad.clear(); s.leave(k=1); arrive(); need(way(0x1f7,0x1f6,0x1f5),"the Elder's house"); s.loot(); s.story(); need(have('ortrait'),'the portrait'); need(way(0x1f5,0x1f6,0x1f7,0x1f4),'out again')
+    s.bad.clear(); s.leave(k=0); quiet(3,20); need(s.map==0x1a2,'parted at the edge of the forest')
+@leg
+def loire5():          # the mirage of her parents; Elle speaks; the king's secret; the dream
+    TN.CLAWS=TN.swim=TN.rocspear=True; need(gate3((8,12),'down',14,'right right'),'out of Norfest'); toloire(); need(way(0x9c,0x9d,0xac,0xab),'upstairs'); s.story(); s.chat(); s.story(); need(way(0xab,0xa8),'the audience'); b=next(o for o in s.objects() if o['pc']>>8==0x94a4); s.talk(b['a']); quiet(12,160); need(s.map==0xc6,'morning at the inn')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
