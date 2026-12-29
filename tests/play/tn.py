@@ -973,6 +973,27 @@ class TN:
                 good.add(K(r)); act[o,b]=r
                 if r!=q: break
         s.log('trek: out of time at',s.px); return None
+    def shove(s,q,d,to,n=40):
+        """push a boulder: from tile q in direction d until he himself has come to row (or column) to"""
+        if s.go(q)!='ok': s.log('shove: cannot get to',q); return False
+        ax=0 if d in('left','right') else 1; v=D[d][ax]
+        for _ in range(n):
+            if (s.pos[ax]-to)*v>=0: break
+            s.p.run(d,16)
+        s.p.run('',30); s.bad.pop(s.map,None); s.log('shoved',d,'from',q,'now',s.pos); return (s.pos[ax]-to)*v>=0
+    ANSWER={"let's go":'down'}          # questions where the first answer is not the right one
+    _page3=page
+    def page(s,*a,**k):
+        w=None
+        for _ in range(40):          # until the page is complete
+            z=str(s.words()); s.p.run('',6)
+            if z==w: break
+            w=z
+        for q,b in s.ANSWER.items():
+            if q in (w or '') and s.boxed():
+                for x in b.split(): s.p.run(x,4); s.p.run('',14)
+                s.log('answer',repr(w)); break
+        return s._page3(*a,**k)
     SOIL={}
     TREK=1e9
 def chestlist(m):

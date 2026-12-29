@@ -218,6 +218,52 @@ def tower5():          # Australia: the Shadowkeeper
     for _ in range(14):
         if s.map in(3,10,0xb): break
         s.story(lim=6000); p.run('',100)
+def rises():          # behind the door: a land rises, back in the Underworld
+    for _ in range(14):
+        if s.map==3: return
+        s.story(lim=3000); p.run('',100)
+    need(s.map==3,'back in the Underworld')
+@leg
+def elder():          # the Elder shows the way to the Hole
+    if s.map==3: world(0)
+    need(s.map==10,'Crysta'); to(0xd,0xc,0xb); s.chat(); s.story(); to(0xc,0xd,10)
+def crysta_out(): s.go((31,60)); s.leave(to=3); s.story(); need(s.map==3,'out of Crysta')
+@leg
+def mu():          # optional: four boulders
+    crysta_out(); world(6); need(s.map==0x12a,'Mu')
+    need(s.shove((77,26),'up',19) and s.shove((72,18),'up',15) and s.shove((76,14),'up',11) and s.shove((71,11),'left',69),'the boulders'); s.go((70,8)); p.run('up',20); p.run('a',5); p.run('',60); s.story(); p.run('up',40); p.run('',100); rises()
+@leg
+def polynesia():          # optional: pots at the lights on the island
+    world(7); need(s.map==0x12b,'Polynesia')
+    for y in (54,50,46,43,40,37,34,32,29,26,23,22):
+        for k in range(6):
+            if s.pos[1]<=y: break
+            s.fight(lim=2500,only=lambda o:o['t'][1]>21); s.bad.clear(); s.go((7,y))
+    need(s.pos[1]<23,'through the passage'); W=lambda:[o for o in s.objects() if 0x998400<=o['pc']<0x998500 and 0<o['t'][1]<22]
+    for q,f in [((x,y),f) for y in (19,15,11,18,14,10) for x,f in ((13,'right'),(2,'left'))]:
+        if not W(): break
+        s.go(q); p.run(f,8); p.run('',4); p.run('a',6); p.run('',50); left=q[0]<8; s.heal(); x=3 if left else 12
+        for i in range(120):
+            w=W()
+            if not w: break
+            o=min(w,key=lambda o:abs(o['y']-16-s.px[1])); d=o['y']-20-s.px[1]
+            if s.pos[0]!=x: s.go((x,s.pos[1]))
+            if abs(d)<=7 and abs(o['x']-s.px[0])<100: break
+            p.run('down' if d>0 else 'up',3)
+        p.run('right' if left else 'left',2); p.run('a',6); p.run('',60)
+    need(not W(),'the lights'); p.run('',120); s.story(); s.go((8,7)); p.run('up',60); p.run('',100); rises()
+@leg
+def hole():          # farewell to Elle, the Elder, down through the Hole: chapter 2
+    def ask():
+        s.go((20,10)); o=[o['a'] for o in s.objects() if o['pc']>>16==0x90]; need(o,'the Elder at the Hole'); s.talk(o[0])
+        for _ in range(4): s.story(lim=3000); p.run('',90)
+    world(8); need(s.map==0x127,'the Hole'); ask(); s.go((16,28))
+    for _ in range(6):
+        if s.map==3: break
+        p.run('down',40)
+    p.run('',60); s.story(); world(0); to(0x13); s.leave(to=0x14); s.story(); s.chat(); s.story(); to(10); crysta_out(); world(8); ask(); s.go((16,11)); p.run('down',60); p.run('',200)
+    for _ in range(16): s.story(lim=3000); p.run('',100)
+    need(s.map==0x128,'the surface')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0

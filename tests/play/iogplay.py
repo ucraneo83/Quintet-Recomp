@@ -681,19 +681,24 @@ def ankor2():          # the garden maze, the ball of light, the Earthquaker
     p.run('',400); need((8,20) in s.reach(),'the passage'); need(s.leave(k=1) is True,'Dark Space'); s.story(); s.go((4,10)); p.run('up',12); p.run('',90); s.text(); s.story(); need(p.w(0xaa2)&0x40,'Earthquaker'); s.darkspace(None,1); through(0); need(s.scene==0xb7,'back in the hall')
 @leg
 def ankor3():          # an earthquake, the Black Glasses, the glowing hall
-    def quake():
-        s.rush((10,20),2500); y=s.px[1]
+    G=lambda:[a for a in s.actors() if a['hp'] and a['t'][0]<14 and 12<a['t'][1]<28]
+    def quake():          # off the ledge, striking in the fall: the earthquake freezes both; the near one first, then the stone guard
+        s.heal(); s.rush((10,20),2500); y=s.px[1]
         for _ in range(60):
             p.run('down',1)
             if s.px[1]>y+20: break
-        p.run('down a',6); p.run('',50); t=p.f; F=lambda:[a for a in s.actors() if a['hp'] and a['t'][0]<14 and a['t'][1]>14]
-        while p.f-t<900 and F():
-            s.heal()
-            if s.hit(): continue
-            o=min(F(),key=lambda a:abs(a['t'][0]-s.pos[0])+abs(a['t'][1]-s.pos[1])); x,y=o['t']; q=next((z for z in ((x+1,y),(x-1,y),(x,y+1)) if s.path(z) is not None),None)
-            if q is None: p.run('',10)
-            else: s.rush(q,60)
-    gone(0,quake,lambda:s.path((4,3)) is not None,'the guard',n=5); through(1); jewels(); s.loot(); through(1); through(4); need(s.scene==0xba,'the second garden'); through(1); through(2)
+        p.run('down a',6); p.run('',50); t1=p.f; n=0
+        while p.f-t1<900 and n<400 and G():
+            n+=1; f0=p.f; s.heal(); F=[a for a in G() if a['t'][1]>14]
+            if not F: break
+            o=min(F,key=lambda a:abs(a['t'][0]-s.pos[0])+abs(a['t'][1]-s.pos[1]))
+            if not s.hit():
+                q=next((z for z in ((o['t'][0]+1,o['t'][1]),(o['t'][0]-1,o['t'][1]),(o['t'][0],o['t'][1]+1)) if s.path(z) is not None),None)
+                if q is None: p.run('',10)
+                else: s.rush(q,60)
+            if p.f==f0: p.run('',4)
+    s.rush((8,24),6000); gone(0,quake,lambda:not G(),'the guard',n=5)
+    through(1); jewels(); s.loot(); through(1); through(4); need(s.scene==0xba,'the second garden'); through(1); through(2)
     s.clear(lim=3000,only=lambda a:a['t'][0]>50 and a['t'][1]<24); p.run('',60); s.chat(rounds=1); s.story(); need(28 in s.items(),'Black Glasses'); through(2); through(3); s.heal(); s.use(28); p.run('',60); s.clear(lim=2500); through(3)
     need(s.leave(k=0) is True,'Dark Space'); s.story(); s.darkspace(None,0); need(s.form==0,'Will')
 @leg
