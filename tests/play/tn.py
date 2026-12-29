@@ -1492,7 +1492,7 @@ class TN:
             a=c[0]['a']; T=s.p.f; k=c[0]['t']; idle=0
             while s.map==m and s.p.f-T<lim and idle<30:
                 o=next((o for o in s.carriers() if o['a']==a),None); s.heal()
-                if o is None: s.p.run('',200); s.story(); n+=1; s.log('soul at',k,'%x'%m,s.p.f-T); break
+                if o is None: [(s.heal(),s.p.run('',20)) for _ in range(10)]; s.story(); n+=1; s.log('soul at',k,'%x'%m,s.p.f-T); break
                 if s.boxed(): s.text(); continue
                 hx,hy=s.px[0]+8,s.px[1]+16; dx,dy=o['x']-hx,o['y']-hy
                 if abs(dx)<44 and abs(dy)<16 or abs(dy)<48 and abs(dx)<16:
