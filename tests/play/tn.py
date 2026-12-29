@@ -20,7 +20,7 @@ def exits(m):
         L.append((R[o],R[o+1],R[o+2],R[o+3],t,rw(o+8),rw(o+10))); o+=12
     return L
 class TN:
-    open_={0,1,4,8,11,13}          # kinds of ground he can walk on; more are learnt by walking
+    open_={0,1,4,8,9,11,13,14}          # kinds of ground he can walk on; more are learnt by walking
     def __init__(s,p): s.p=p; s.bad={}; s.echo=False; s.wall={}
     def log(s,*a): print('   ',*a,flush=True) if s.echo else None
     def w(s,a): return int(s.p.ram[a])|int(s.p.ram[a+1])<<8
@@ -33,7 +33,11 @@ class TN:
         if not(0<=x<W and 0<=y<H_): return 0xffff
         return s.w(s.w(0x832)+(y*W+x)*2)
     def kind(s,x,y): c=s.cell(x,y); return 63 if c==0xffff else c>>10&31
-    def free(s,x,y): return s.kind(x,y) in s.open_ and (x,y) not in s.wall.get(s.map,())
+    def free(s,x,y): return (s.kind(x,y) in s.open_ or s.kind(x,y)==12 and (x,y) in s.stairs()) and (x,y) not in s.wall.get(s.map,())
+    def stairs(s):          # kind 12 is a staircase right at an exit, otherwise deep water
+        m=s.map
+        if getattr(s,'_st',(None,))[0]!=m: s._st=(m,{(x+a,y+b) for x,y,w,h,*_ in exits(m) for a in range(w) for b in range(-3,h+3)})
+        return s._st[1]
     def objects(s):
         L=[]; a=0x1000; seen=set()
         for a in range(0x1040,0x2000,0x40):
@@ -41,11 +45,11 @@ class TN:
             if s.w(a+0x2a) or s.w(a+0x2c): L.append(dict(a=a,x=s.w(a),y=s.w(a+2),t=((s.w(a))>>4,(s.w(a+2)-1)>>4),f=s.w(a+4),g=s.w(a+6),pc=b<<16|pc,h=s.w(a+0x26)))
         return L
     def grid(s,x0=0,y0=0,x1=None,y1=None):
-        W,H_=s.size; me=s.pos; O={o['t'] for o in s.objects() if not o['f']&0x8000 or 1}; E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) for a in range(w) for b in range(h)}
+        W,H_=s.size; me=s.pos; O={o['t'] for o in s.objects() if not o['f']&0x8000 or 1}; E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}
         for y in range(y0,min(y1 or H_,H_)):
             print('%3d '%y+''.join('@' if (x,y)==me else '>' if (x,y) in E else 'o' if (x,y) in O and s.free(x,y) else '.' if s.kind(x,y)==0 else '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[min(s.kind(x,y),61)] for x in range(x0,min(x1 or W,W))))
     def path(s,dst,near=False,block=()):
-        me=s.pos; goal={dst} if not near else {(dst[0]+a,dst[1]+b) for a,b in D.values()}; bad=s.bad.get(s.map,{}); E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) for a in range(w) for b in range(h)}-goal
+        me=s.pos; goal={dst} if not near else {(dst[0]+a,dst[1]+b) for a,b in D.values()}; bad=s.bad.get(s.map,{}); E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}-goal
         P={me:None}; q=[me]
         for c in q:
             if c in goal:
@@ -320,7 +324,7 @@ class TN:
         return False
     def busy(s):
         """does the hero not obey? (tries a few steps, never towards an exit)"""
-        X={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) for a in range(w) for b in range(h)}; me=s.pos
+        X={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}; me=s.pos
         for d in ('up','left','right','down'):
             if any((me[0]+D[d][0]*k,me[1]+D[d][1]*k) in X for k in (1,2)): continue
             q=s.px; m=s.map; s.p.run(d,5)
@@ -328,7 +332,7 @@ class TN:
         return True
     def folk(s):
         """who can be spoken to: not marks on doormats, not his own shadow"""
-        X={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) for a in range(w) for b in range(h)}
+        X={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}
         return [o for o in s.objects() if not o['f']&0xc400 and o['pc'] not in(0x84a917,) and o['t'] not in X and s.reach_near(o['t'])]
     def chat(s,until=None):
         m=s.map; seen=set(); n=0
@@ -453,7 +457,7 @@ class TN:
         import time; t0=time.time(); used={}; shut={}
         while time.time()-t0<T:
             if stop(): return True
-            m=s.map; s.seen.add(m); n=s.fight(lim=6000); s.story()
+            m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors()
             if s.map!=m: continue
             c=[]
             for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
@@ -496,3 +500,486 @@ class TN:
                 if s.boxed() or len(s.caption())>4: s.story(); n+=1; break
         return n
     SOUL={0x90f8bb}
+    def dungeon(s,stop=lambda:False,skip=(),T=45):
+        """fight through a dungeon: clear the room, then by an exit not yet used, else by the least used one, until stop(). At a shut gate: patrol until it opens"""
+        import time; t0=time.time(); used={}
+        while time.time()-t0<T:
+            if stop(): return True
+            m=s.map; s.seen.add(m); n=s.fight(lim=9000); s.story(); s.loot(); s.guardners(); s.statues(); s.switches(); s.blocks() and (s.fight(lim=9000),s.switches()); s.doors()
+            if s.map!=m: continue
+            c=[]
+            for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
+                if t in skip or w*h>200: continue
+                L=[s.path((x+a,y+b)) for a in range(w) for b in range(h)]; L=[len(z) for z in L if z is not None]
+                if L: c.append((used.get((m,i),0),t in s.seen,min(L),i,t))
+            if not c or min(z[0] for z in c)>0:          # the bold chance: down into the abyss
+                for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
+                    if w*h>200 and t not in skip and used.get((m,i),0)<4:
+                        used[m,i]=used.get((m,i),0)+1
+                        if s.plunge(i) is True: s.story(); break
+                if s.map!=m: continue
+            if not c: s.log('no exit',hex(m),s.pos); s.patrol(); s.souls(); s.story(); used[m]=used.get(m,0)+1; 
+            if not c and used[m]>3: return False
+            if not c: continue
+            u,_,l,i,t=min(c); r=s.leave(k=i) if exits(m)[i][2]*exits(m)[i][3]<20 else s.plunge(i)
+            for g in (8,6,5,4):
+                if s.map!=m: break
+                a=s.patrol(gap=g); s.p.run('',120); b=s.souls(); s.story(); s.p.run('',200); s.bad.pop(m,None); r=s.leave(k=i); s.log('gate %x: %d fights, %d souls'%(m,a,b),r)
+            used[m,i]=used.get((m,i),0)+(1 if s.map!=m else 3); s.log('%x: exit %d to %x: %s'%(m,i,t,r),s.pos,'hp',s.hp)
+            if s.map!=m:
+                for j,e in enumerate(exits(s.map)):
+                    if e[4]==m and abs(e[0]-s.pos[0])+abs(e[1]-s.pos[1])<6: used[s.map,j]=used.get((s.map,j),0)+1
+            s.story()
+        return stop()
+    def trek(s,goal,lim=60000,wall=None,cell=16):
+        """over the world map to a place (px) without knowing the ground: plan, walk, note what blocks, plan again. Entrances on the way are avoided. -> the way walked"""
+        import heapq
+        m=s.map; wall=set() if wall is None else wall; t0=s.p.f; way=[s.px]; gx,gy=goal[0]//cell,goal[1]//cell; N=1024//cell; slid={}
+        hot=set(); warm=set(); a=s.px
+        for e in exits(m):
+            if e[0]*16-8<=goal[0]<=(e[0]+e[2])*16+8 and e[1]*16-8<=goal[1]<=(e[1]+e[3])*16+8: continue
+            z=lambda r:{(x,y) for x in range((e[0]*16-r)//cell,((e[0]+e[2])*16+r-1)//cell+1) for y in range((e[1]*16-r)//cell,((e[1]+e[3])*16+r-1)//cell+1)}
+            hot|=z(2); warm|=z(14)
+        import time; T0=time.time()
+        G=(np.asarray(s.p.vram[:0x4000]).astype(np.uint16)&0xff).reshape(128,128); K=lambda q:int(G[q[1]*cell//8%128,q[0]*cell//8%128])<<8|int(G[(q[1]*cell//8+1)%128,(q[0]*cell//8+1)%128])
+        good,evil=s.SOIL.setdefault(m,(set(),{})); again=0
+        for u,v in wall: evil[K(v)]=evil.get(K(v),0)+1
+        def soil(q):
+            k=K(q); return 0 if k in good else 25 if evil.get(k,0)>1 else 2
+        while s.p.f-t0<lim and time.time()-T0<s.TREK:
+            c=(s.px[0]//cell,s.px[1]//cell); good.add(K(c))
+            if abs(c[0]-gx)<=1 and abs(c[1]-gy)<=1: return way
+            Q=[(0,0,c,None)]; came={}; n=0
+            while Q:
+                f,g,q,b=heapq.heappop(Q)
+                if q in came: continue
+                came[q]=b
+                if q==(gx,gy): break
+                for d in D.values():
+                    r=((q[0]+d[0])%N,(q[1]+d[1])%N)
+                    if r in came or r in hot or (q,r) in wall: continue
+                    h=sum(min(abs(u-v),N-abs(u-v)) for u,v in zip(r,(gx,gy)))
+                    near_=sum(((r[0]+i,r[1]+j),r) in wall or (r,(r[0]+i,r[1]+j)) in wall for i,j in D.values())
+                    n+=1; near_+=20*(r in warm)+3*soil(r); heapq.heappush(Q,(g+1+near_*.3+h,g+1+near_*.3,r,q))
+            if (gx,gy) not in came:
+                again=again+1
+                if again>4: s.log('no way over the map to',goal,'from',s.px); return None
+                wall.clear(); slid.clear(); continue          # some of the notes must be wrong: once more from scratch
+            L=[(gx,gy)]
+            while came[L[-1]] is not None: L.append(came[L[-1]])
+            for q in L[::-1][1:]:
+                o=(s.px[0]//cell,s.px[1]//cell)
+                if o==q: continue
+                d=((q[0]-o[0]+N//2)%N-N//2,(q[1]-o[1]+N//2)%N-N//2)
+                if d not in D.values(): break
+                b=next(k for k,v in D.items() if v==d); still=0; e=s.px
+                while (s.px[0]//cell,s.px[1]//cell)==o and still<8:
+                    s.p.run(b,3); still=still+1 if s.px==e else 0; e=s.px
+                    if s.map!=m: s.p.run('',120); s.story(); return way
+                if (s.px[0]//cell,s.px[1]//cell)!=q:
+                    slid[o,q]=slid.get((o,q),0)+(3 if still>=8 else 1)
+                    if slid[o,q]>=3: wall|={(o,q)}; evil[K(q)]=evil.get(K(q),0)+1
+                    break
+                way.append(s.px); good.add(K(q))
+        s.log('trek: out of time at',s.px); return None
+    def fight(s,lim=12000,only=None):
+        """beat what can be reached; returns how many are left"""
+        t=s.p.f; m=s.map; tired={}
+        while s.p.f-t<lim and s.map==m:
+            s.heal()
+            if s.boxed(): s.text(); continue
+            F=[o for o in s.foes() if tired.get(o['a'],0)<90 and (only is None or only(o))]
+            if not F: break
+            hx,hy=s.w(0x1000),s.w(0x1002); done=False
+            for o in sorted(F,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy))[:4]:
+                dx,dy=o['x']-hx,o['y']-hy
+                if abs(dx)<100 and abs(dy)<100 and tired.get(o['a'],0)%8>3:          # one that hovers about: straight after it
+                    if abs(dx)<40 and abs(dy)<40 and min(abs(dx),abs(dy))<14: s.hit(o)
+                    else: s.p.run(('right' if dx>0 else 'left') if abs(dx)>=14 and (abs(dx)<abs(dy) or abs(dy)<14) else ('down' if dy>0 else 'up'),6)
+                    tired[o['a']]=tired.get(o['a'],0)+.5; done=True; break
+                r=s.near(o)
+                if r is None: continue
+                done=True
+                if r: s.hit(o); tired[o['a']]=tired.get(o['a'],0)+1
+                else: tired[o['a']]=tired.get(o['a'],0)+.1
+                break
+            if not done: s.p.run('',10); tired={**tired,**{o['a']:tired.get(o['a'],0)+3 for o in F}}
+        return len(s.foes())
+    STATUE={0x909847:('right',-2),0x9098b6:('left',1),0x90992a:('left',2),0x909994:('right',-2)}
+    def statues(s):
+        """statues with a jewel that hold back a waterfall: push for a second"""
+        n=0
+        for o in s.objects():
+            if o['pc'] in s.STATUE:
+                d,k=s.STATUE[o['pc']]; q=(o['t'][0]+k,o['t'][1])
+                if s.go(q)=='ok': s.p.run(d,110); s.p.run('',200); s.story(); n+=1; s.log('statue pushed at',o['t'])
+        return n
+    SWITCH={0x9099cb,0x9099f5,0x909a1f,0x909a49,0x909a73,0x909a9d}
+    def switches(s):
+        """floor switches not yet stepped on"""
+        n=0
+        for o in s.objects():
+            if o['pc'] in s.SWITCH:
+                x,y=o['t']
+                for q in ((x,y+1),(x,y+2),(x,y)):
+                    if s.go(q)!='ok': continue
+                    s.p.run('up',30); s.p.run('',6); s.p.run('a',5); s.p.run('',120); s.story(); n+=1; s.log('switch',o['t'],hex(o['pc']),any(z['pc']==o['pc'] for z in s.objects()) and 'not moved' or 'thrown'); break
+        return n
+    BLOCK={0x90fa1d}
+    def blocks(s):
+        """blocks in the way: push one when ground not yet reachable lies behind it"""
+        n=0
+        for _ in range(6):
+            R_=s.reach(); c=None
+            for o in s.objects():
+                if o['pc'] not in s.BLOCK or (s.map,o['t']) in s.pushed: continue
+                x,y=o['t']
+                for d,(a,b) in D.items():
+                    for q in ((x-a,y-b),(x-2*a,y-2*b)):
+                        z=[(x+a*k,y+b*k) for k in (1,2,3)]
+                        if q in R_ and z[0] not in R_ and s.free(*z[0]) or q in R_ and z[1] not in R_ and s.free(*z[1]): c=c or (o['t'],q,d)
+            if not c: return n
+            t,q,d=c; s.pushed.add((s.map,t)); a=s.go(q); s.p.run(d,110); s.p.run('',60); s.story(); n+=1; s.log('block pushed at',t,d,a,s.pos,'now',len(s.reach()),'tiles')
+        return n
+    pushed=set()
+    # -- abysses: jumps over two tiles, and rafts that slide into the middle
+    RAFT={0x909f0c:-64,0x909f33:64,0x909f27:0,0x909f4e:0,0x909f1b:0}
+    def rafts(s):
+        """tile -> place of the raft (px) once it has come"""
+        A=[o for o in s.objects() if o['pc']>>8==0x909f and o['pc']&0xff<0x5f]
+        if not A: return {}
+        T={}; c=[o['x']+s.RAFT[o['pc']] for o in A if o['pc'] in s.RAFT]
+        for o in A:
+            x=o['x']+s.RAFT[o['pc']] if o['pc'] in s.RAFT else max(set(c),key=c.count) if c else o['x']
+            T[x>>4,o['y']>>4]=(o['a'],x)
+        return T
+    _path0=path; _step0=step
+    def ways(s):
+        """a function: tile -> the steps from it, with jumps and rafts"""
+        rf=s.rafts(); hole=lambda t:s.kind(*t)==10 and t not in rf
+        fr=lambda t:s.free(*t) or t in rf
+        def f(c):
+            for d,(a,b) in D.items():
+                t=(c[0]+a,c[1]+b)
+                if fr(t): yield d,t
+                elif hole(t) and c not in rf:
+                    for n in (2,3):
+                        z=(c[0]+a*n,c[1]+b*n)
+                        if s.free(*z) and s.free(c[0]-a,c[1]-b) and (n==3 or s.free(z[0]+a,z[1]+b)): yield 'J'+d,(z[0]+a*(3-n),z[1]+b*(3-n)); break
+                        if not hole(z): break
+        return f
+    def reach(s):
+        me=s.pos; P={me}; q=[me]; f=s.ways()
+        for c in q:
+            for d,t in f(c):
+                if t not in P: P.add(t); q.append(t)
+        return P
+    def path(s,dst,near=False,block=()):
+        L=s._path0(dst,near,block)
+        if L is not None: return L
+        me=s.pos; goal={dst} if not near else {(dst[0]+a,dst[1]+b) for a,b in D.values()}; bad=s.bad.get(s.map,{}); E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}-goal
+        P={me:None}; q=[me]; f=s.ways()
+        for c in q:
+            if c in goal:
+                L=[]
+                while P[c]: d,c0=P[c]; L.append(d); c=c0
+                return L[::-1]
+            y=list(f(c))+([(d,(c[0]+a,c[1]+b)) for d,(a,b) in D.items() if (c[0]+a,c[1]+b) in goal] if not near else [])
+            for d,t in y:
+                if t in P or t in block or t in E or bad.get((c,d),0)>2: continue
+                P[t]=(d,c); q.append(t)
+        return None
+    def step(s,d):
+        if d[0]!='J':
+            a=s.pos; t=(a[0]+D[d][0],a[1]+D[d][1]); rf=s.rafts() if s.kind(*t)==10 else {}
+            if t in rf:          # wait for the raft
+                for _ in range(80):
+                    x=s.w(rf[t][0])
+                    if abs(x-t[0]*16)<=6: break
+                    s.p.run('',4)
+                else: b=s.bad.setdefault(s.map,{}); b[a,d]=b.get((a,d),0)+1; return False
+            return s._step0(d)
+        d=d[1:]; m=s.map; a=s.pos; i=0 if D[d][0] else 1; v=D[d][i]; j=1-i
+        for _ in range(12):          # in the middle of the tile, across
+            e=s.px[j]-a[j]*16
+            if abs(e)<=1: break
+            s.p.run(('left' if j==0 else 'up') if e>0 else ('right' if j==0 else 'down'),1)
+        for _ in range(30):
+            if (s.px[i]-a[i]*16)*v>=3: break
+            s.p.run(d,1)
+        s.p.run(d+' b',5); y=s.px[i]
+        for _ in range(60):
+            s.p.run(d,1)
+            if s.map!=m: return None
+            if (s.px[i]-a[i]*16)*v>=46: break
+        s.p.run('',26)
+        ok=(s.pos[i]-a[i])*v>=2
+        if not ok: b=s.bad.setdefault(m,{}); b[a,'J'+d]=b.get((a,'J'+d),0)+1; s.p.run('',60)
+        return ok
+    def tree(s):
+        """every way from here, once per place and moment"""
+        bad=s.bad.get(s.map,{}); key=(s.map,s.pos,s.p.f,sum(bad.values()),s.calm)
+        if getattr(s,'_tr',(None,))[0]==key: return s._tr[1]
+        me=s.pos; E={(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)}
+        P={me:None}; q=[me]; f=s.ways()
+        for c in q:
+            for d,t in f(c):
+                if t in P or t in E or bad.get((c,d),0)>2: continue
+                P[t]=(d,c); q.append(t)
+        s._tr=(key,P); return P
+    def path(s,dst,near=False,block=()):
+        if block: return s._path0(dst,near,block)
+        P=s.tree(); goal=[dst] if not near else [(dst[0]+a,dst[1]+b) for a,b in D.values()]; best=None; bad=s.bad.get(s.map,{})
+        def back(c):
+            L=[]
+            while P[c]: d,c0=P[c]; L.append(d); c=c0
+            return L[::-1]
+        for g in goal:
+            if g in P: L=back(g)
+            elif near: continue
+            else:
+                C=[(back((g[0]-a,g[1]-b)),d) for d,(a,b) in D.items() if (g[0]-a,g[1]-b) in P and bad.get(((g[0]-a,g[1]-b),d),0)<=2]
+                if not C: continue
+                L,d=min(C,key=lambda z:len(z[0])); L=L+[d]
+            if best is None or len(L)<len(best): best=L
+        return best
+    CHESTS={0x84dd7e}
+    def loot(s):
+        """open every chest within reach"""
+        n=0
+        for o in s.objects():
+            if o['pc'] in s.CHESTS and (s.map,o['t']) not in s.pushed:
+                q=(o['t'][0],o['t'][1]+1); m=s.map
+                if s.path(q) is None or s.go(q)!='ok' or s.map!=m: continue
+                s.p.run('up',6); s.p.run('',4); s.p.run('a',5); s.p.run('',60); s.story(); s.p.run('',60); s.story(); n+=1; s.pushed.add((s.map,o['t'])); s.log('chest',o['t'],hex(s.map))
+        W,H_=s.size; m=s.map
+        for x,y in s.boxes():
+            if (m,(x,y)) in s.pushed: continue
+            for q,d in (((x,y+1),'up'),((x-1,y),'right'),((x+1,y),'left'),((x,y-1),'down')):
+                if s.path(q) is None or s.go(q)!='ok' or s.map!=m: continue
+                s.p.run(d,6); s.p.run('',4); s.p.run('a',5); s.p.run('',60); s.story(); s.p.run('',60); s.story(); n+=1; s.pushed.add((m,(x,y))); s.log('box',(x,y),'%x'%m); break
+        return n
+    _ways1=ways
+    def ground(s): W,H_=s.size; a=s.w(0x832); return bytes(s.p.ram[a:a+W*H_*2])
+    calm=False          # True: no jumps over an abyss
+    def ways(s):
+        """a function: tile -> the steps from it; worked out again only when the ground has changed"""
+        key=(s.map,s.ground(),tuple(sorted(s.rafts())),len(s.wall.get(s.map,())),s.calm)
+        if getattr(s,'_wy',(None,))[0]!=key: s._wy=(key,{})
+        M=s._wy[1]; f=s._ways1()
+        def h(c):
+            r=M.get(c)
+            if r is None: r=M[c]=[z for z in f(c) if not(s.calm and z[0][0]=='J')]
+            return r
+        return h
+    def planks(s,sw,goal,mark=0x90f940):
+        """planks that a switch each sets going and stops again: stop them where they make a bridge. sw: the column to stand in; goal: the lower edges (px), in the order of the switches from above"""
+        for k,o in enumerate(sorted((o for o in s.objects() if o['pc']==mark and abs(o['t'][0]-sw)<=1),key=lambda o:o['y'])):
+            P=lambda:sorted([o for o in s.objects() if 0x909d00<=o['pc']<0x909e40],key=lambda o:o['x']); a=P()[k]['a']; y=lambda:s.w(a+2)
+            if y()==goal[k]: continue
+            s.go((sw,o['t'][1])); s.p.run('right' if o['t'][0]>sw else 'left',6); s.p.run('',4); s.p.run('a',5); s.p.run('',6)
+            for n in range(12):
+                for _ in range(900):
+                    if abs(y()-goal[k])<=3: break
+                    s.p.run('',1)
+                s.p.run('a',5); s.p.run('',30)
+                if y()==goal[k]: break
+                s.p.run('a',5); s.p.run('',6+n)
+            s.log('plank',k,'at',y(),'wanted',goal[k])
+            if y()!=goal[k]: return False
+        return True
+    _fight2=fight
+    def fight(s,lim=12000,only=None):
+        s.calm=True
+        try: return s._fight2(lim,only)
+        finally: s.calm=False
+    def guardners(s):
+        """gargoyles hidden in the wall that suck him in: the jumping thrust from below"""
+        m=s.map; n=0; G=lambda:[o for o in s.objects() if 0x998e00<=o['pc']<0x998ee0]
+        for _ in range(4):
+            c=[o for o in G() if s.path((o['x']>>4,(o['y']>>4)+1)) is not None]
+            if not c or s.map!=m: return n
+            x,y=c[0]['x'],c[0]['y']; q=(x>>4,(y>>4)+1)
+            for k in range(24):
+                s.heal()
+                if s.map!=m or not any(o['x']==x and o['y']==y for o in G()): break
+                if s.go(q)!='ok': break
+                s.p.run('up',2); s.p.run('b',8); s.p.run('up a',5); s.p.run('',40)
+            n+=1; s.log('Guardner',(x>>4,y>>4),'hits',k,'left',len(G()),hex(s.map))
+        return n
+    def foes(s): return [o for o in s.objects() if o['f']&0x200 and not o['f']&0x8000 and o['pc']>>8!=0x90f9]          # (90f9: spears out of the wall)
+    def doors(s):
+        """go up to doors that open by themselves"""
+        m=s.map
+        for i,(x,y,w,h,t,*_) in enumerate(exits(m)):
+            if w*h>200 or t<0 or s.near_door.get((m,i),0)>2 or any(s.path((x+a,y+b)) is not None for a in range(w) for b in range(h)): continue
+            c=[(k,q) for k in (1,2,3) for a in range(w) for q in ((x+a,y+h-1+k),(x+a,y-k)) if s.free(*q) and s.path(q) is not None]
+            if not c: continue
+            s.near_door[m,i]=s.near_door.get((m,i),0)+1; s.go(min(c)[1]); s.p.run('',90); s.story(); s.log('up to the door',i,'%x'%t,s.pos,any(s.path((x+a,y+b)) is not None for a in range(w) for b in range(h)))
+    near_door={}
+    SWITCH=SWITCH|{0x90f940}
+    TREK=1e9
+    def plunge(s,k):
+        """jump down into the abyss that is exit k"""
+        x,y,w,h,*_=exits(s.map)[k]; m=s.map; P=s.tree(); b=None
+        def far(c):
+            n=0
+            while P[c]: c=P[c][1]; n+=1
+            return n
+        for q in P:
+            for d,(i,j) in D.items():
+                z=[(q[0]+i*n,q[1]+j*n) for n in (1,2,3)]; k_=[s.kind(*c) for c in z]
+                if x<=z[1][0]<x+w and y<=z[1][1]<y+h and k_[1]==10 and (k_[0]==10 or k_[2]==10 and s.free(*z[0])): b=min(b or (999,),(far(q),q,d))
+        if not b:          # no room south of it: in along the lower edge from the side, then up
+            for q,d in (((x,y+h-1),'right'),((x+w-1,y+h-1),'left')):
+                if w*h>200 or s.path(q) is None or s.go(q)!='ok': continue
+                s.p.run(d,16)
+                for _ in range(12):
+                    s.p.run('up',10)
+                    if s.map!=m: break
+                s.p.run('',120)
+                if s.map!=m: s.log('jumped down from %x at %s into %x'%(m,q,s.map),s.pos); return True
+            return 'noway'
+        if s.go(b[1])!='ok': return 'noway'
+        for _ in range(12):
+            s.p.run(b[2],10)
+            if s.map!=m: break
+        s.p.run('',120)
+        if s.map!=m: s.log('jumped down from %x at %s into %x'%(m,b[1],s.map),s.pos); return True
+        return False
+    def pit(s,k):
+        """over the low fence into a pit that is exit k"""
+        x,y,w,h,*_=exits(s.map)[k]; m=s.map
+        for n in range(3):
+            if n: s.bad.pop(m,None)
+            c=[(len(L),q,d) for q,d in ((q,d) for j in range(h) for q,d in (((x-1,y+j),'right'),((x+w,y+j),'left'))) if (L:=s.path(q)) is not None and s.free(q[0]+D[d][0]*2,q[1])]
+            if not c: return 'noway'
+            _,q,d=min(c)
+            if s.go(q)!='ok': continue
+            s.p.run(d,6); s.p.run(d+' b',5); s.p.run(d,26); s.p.run('',20)
+            for b in ('down',''): s.p.run(b,60)
+            s.p.run('',120)
+            if s.map!=m: s.story(); s.log('into pit %d of %x -> %x'%(k,m,s.map),s.pos); return True
+        return False
+    _tree1=tree
+    def tree(s):
+        P=s._tree1()
+        if len(P)<12 and s.bad.get(s.map):          # he was held fast somewhere: the notes about blocked steps are wrong
+            s.bad.pop(s.map); P=s._tree1()
+        return P
+    _step2=step
+    def step(s,d):
+        a=s.pos
+        if d in('left','right') and s.kind(a[0]+D[d][0],a[1])==9:          # a tightrope: get on a little higher, then across in one go
+            m=s.map
+            if s.kind(*a)!=9:
+                for _ in range(12):
+                    e=s.px[1]-(a[1]*16-5)
+                    if abs(e)<=1: break
+                    s.p.run('up' if e>0 else 'down',1)
+            x=a[0]
+            while s.kind(x+D[d][0],a[1])==9: x+=D[d][0]
+            x+=D[d][0]; t0=s.p.f; q=s.px; still=0
+            while s.p.f-t0<400:
+                s.p.run(d,2)
+                if s.map!=m: return None
+                if (s.pos[0]-x)*D[d][0]>=0: s.p.run('',4); return True
+                still=still+1 if s.px==q else 0; q=s.px
+                if still>10: break
+            s.p.run('',40); b=s.bad.setdefault(m,{}); b[a,d]=b.get((a,d),0)+.7; return False
+        return s._step2(d)
+    def boxes(s):
+        """closed chests: cells of the map with the top bit set"""
+        W,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W); return [(int(x),int(y)) for y,x in np.argwhere(g>=0x8000)]
+    def boxes(s):
+        """what lies about in this room: sparkles (cells of the map with the top bit set) and the chests of the game's own list"""
+        W,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W); return [(int(x),int(y)) for y,x in np.argwhere(g>=0x8000)]+[c[:2] for c in chestlist(s.map)]
+    def visit(s,house,T=1e9):
+        """from the map he is on into a house and through its rooms, speaking to everybody; back out again"""
+        import time; t0=time.time(); m=s.map
+        if s.leave(to=house) is not True: return False
+        s.story(); seen={m}; way=[m]
+        while time.time()-t0<T:
+            r=s.map
+            if r==m: return True
+            if r not in seen: seen.add(r); s.log('-- room %x'%r,s.pos,[o['t'] for o in s.folk()]); s.chat(); s.story()
+            if s.map!=r: continue
+            c=[e[4] for e in exits(r) if e[4]>=0 and e[4] not in seen and e[4]>3]
+            for t in c:
+                if s.leave(to=t) is True: s.story(); way.append(r); break
+                seen.add(t)
+            else:
+                b=way.pop() if way else m
+                if s.leave(to=b) is not True: return False
+                s.story()
+        return False
+    _page1=page
+    def page(s,*a,**k):
+        w=str(s.words())
+        if 'quantity' in w or 'brim' in w:          # a shop: out with B
+            for _ in range(8):
+                s.p.run('b',5); s.p.run('',40)
+                if not s.boxed(): break
+            s.log('(shop)'); return True
+        return s._page1(*a,**k)
+    def trek(s,goal,lim=60000,wall=None,cell=16):
+        """over the world map to a place (px) without knowing the ground: plan, walk, learn where each key really leads (blocked, or sliding off sideways), plan again. Entrances on the way are avoided. wall: a dict that keeps what was learnt. -> the way walked"""
+        import heapq,time
+        T0=time.time(); m=s.map; act=wall if isinstance(wall,dict) else {}; t0=s.p.f; N=1024//cell; way=[s.px]; gx,gy=goal[0]//cell,goal[1]//cell; hot=set(); warm=set()
+        for e in exits(m):
+            if e[0]*16-8<=goal[0]<=(e[0]+e[2])*16+8 and e[1]*16-8<=goal[1]<=(e[1]+e[3])*16+8: continue
+            z=lambda r:{(x%N,y%N) for x in range((e[0]*16-r)//cell,((e[0]+e[2])*16+r-1)//cell+1) for y in range((e[1]*16-r)//cell,((e[1]+e[3])*16+r-1)//cell+1)}
+            hot|=z(2); warm|=z(14)
+        G=(np.asarray(s.p.vram[:0x4000]).astype(np.uint16)&0xff).reshape(128,128); K=lambda q:int(G[q[1]*cell//8%128,q[0]*cell//8%128])<<8|int(G[(q[1]*cell//8+1)%128,(q[0]*cell//8+1)%128])
+        good,evil=s.SOIL.setdefault(m,(set(),{})); at=lambda:(s.px[0]//cell%N,s.px[1]//cell%N); tries={}; again=0
+        soil=lambda q:0 if K(q) in good else 12 if evil.get(K(q),0)>1 else 1.5
+        dist=lambda r:sum(min(abs(u-v),N-abs(u-v)) for u,v in zip(r,(gx,gy)))
+        while s.p.f-t0<lim and time.time()-T0<s.TREK:
+            c=at(); good.add(K(c))
+            if dist(c)<=1 and abs(s.px[0]-goal[0])<14 and abs(s.px[1]-goal[1])<22: return way
+            Q=[(dist(c),0,c,None)]; came={}; end=None
+            while Q:
+                f,g,q,b=heapq.heappop(Q)
+                if q in came: continue
+                came[q]=b
+                if q==(gx,gy): end=q; break
+                for b_,d in D.items():
+                    r=act.get((q,b_),0)
+                    if r is None: continue
+                    if r==0: r=((q[0]+d[0])%N,(q[1]+d[1])%N); g1=g+1+soil(r)
+                    else: g1=g+1
+                    if r in came or r in hot: continue
+                    heapq.heappush(Q,(g1+20*(r in warm)+dist(r),g1+20*(r in warm),r,(q,b_)))
+            if end is None:
+                again+=1
+                if again>6: s.log('no way over the map to',goal,'from',s.px); return None
+                for k in [k for k,v in act.items() if v is None or abs(k[0][0]-c[0])+abs(k[0][1]-c[1])<6]: act.pop(k)
+                for b in D: s.p.run(b,5)
+                continue
+            L=[]; q=end
+            while came[q] is not None: L.append((came[q],q)); q=came[q][0]
+            if not L: s.p.run('up',4); s.p.run('down' if s.px[1]<goal[1] else 'up',6); s.p.run('right' if s.px[0]<goal[0] else 'left',6); continue
+            for (o,b),q in L[::-1]:
+                if at()!=o: break
+                e=s.px; still=0
+                while at()==o and still<7:
+                    s.p.run(b,3); still=still+1 if s.px==e else 0; e=s.px
+                    if s.map!=m: s.p.run('',120); s.story(); return way
+                r=at(); way.append(s.px)
+                if r==o:
+                    k=(o,b); tries[k]=tries.get(k,0)+1
+                    if tries[k]>1 or True: act[k]=None; z=((o[0]+D[b][0])%N,(o[1]+D[b][1])%N); evil[K(z)]=evil.get(K(z),0)+1
+                    break
+                good.add(K(r)); act[o,b]=r
+                if r!=q: break
+        s.log('trek: out of time at',s.px); return None
+    SOIL={}
+    TREK=1e9
+def chestlist(m):
+    """the chests of a map: (x, y, contents, number)"""
+    a=0x190000+rw(0x19d859+2*m); L=[]
+    while R[a]!=0xff and len(L)<16:
+        x,y,k=int(R[a]),int(R[a+1]),int(R[a+2]); a+=3
+        if k&0x80: a+=2
+        L.append((x,y,rw(a),rw(a+2))); a+=4
+    return L

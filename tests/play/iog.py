@@ -590,7 +590,7 @@ class IOG:
             for _ in range(5): s.p.run('a up',3); s.p.run('up',5)
             s.p.run('up',10); s.p.run('',40); s.heal()
         return up()
-    def sprint(s,at,strike,legs):
+    def sprint(s,at,strike,legs,rest=20):
         """strike a timed button from a tile, then run: (direction, pixel to reach) one after another"""
         s.go(at); s.p.run(strike,3); s.p.run('a '+strike,4); s.p.run('',10)
         for d,lim in legs:
@@ -598,7 +598,7 @@ class IOG:
             for _ in range(140):
                 s.p.run(d,1); v=s.px[ax]
                 if (v<=lim if d in('up','left') else v>=lim): break
-        s.p.run('',20); return s.pos
+        s.p.run('',rest); return s.pos
     HOLE={0x80d16f:'up',0x80d1b8:'down',0x80d0d4:'left',0x80d11c:'right'}          # low passages, for the Psycho Slider
     def slide(s,d,near=None):
         """run and slide through the low passage in direction d (the one nearest to tile near)"""
@@ -616,7 +616,7 @@ class IOG:
                     s.p.run(d,1); w=s.px[ax]+(16 if ax else 8)
                     if abs(w-v)<=lead: break
                 s.p.run('a '+d,3); s.p.run(d,10); s.p.run('',150); s.settle()
-                if s.scene!=m or (s.pos[ax]-(y if ax else x))*(b if ax else a)>1: s.log('slid',d,'at',(x,y),'->','%02x'%s.scene,s.pos,'lead',lead); return True
+                if s.scene!=m or (s.pos[ax]-(y if ax else x))*(b if ax else a)>1 or abs(s.pos[0]-x)+abs(s.pos[1]-y)>12: s.log('slid',d,'at',(x,y),'->','%02x'%s.scene,s.pos,'lead',lead); return True
         return False
     def spin(s,at,d,to=None,n=160):
         """the Spin Dash: charge, L and R in turn with Attack held, then off at full speed in direction d. to(): stop holding the direction"""

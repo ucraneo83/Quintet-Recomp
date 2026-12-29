@@ -61,18 +61,163 @@ def spear():          # the Elder, his two chests, the spear, out into the Under
     to(0x20,0xe,0xc,0xd); s.story(); to(0xc,0xb); s.chat()
     for q in ((11,9),(11,7),(11,7)): press(q,'up'); s.story()
     equip('left',('down','down','left','a','a')); to(0xc,0xd,10,3); need(s.map==3,'the Underworld')
-@leg
-def tower1():          # Eurasia
-    need(s.sail([(528,560),(536,600),(536,690),(440,707),(387,790),(300,800),(216,812)]),'the way southwest')
+GROUND={}          # what the feeler has learnt of a world map's ground
+def world(k):
+    """over the world map to entrance k"""
+    m=s.map; e=exits(m)[k]
     for _ in range(4):
-        if s.map!=3: break
-        p.run('up',60); p.run('',150)
-    s.story(); need(s.map==0x100,'the first tower'); tower(range(0x100,0x107),0x105,(3,0x100)); s.fight(); s.go((32,21)); s.story(); p.run('up',12); p.run('a',5); p.run('',50); s.story(); p.run('',240); s.story(); s.fight(); s.story(); p.run('',240); s.story()
-    s.go((32,20)); p.run('up',60); p.run('',150)
+        if s.trek((e[0]*16+8,e[1]*16+8),wall=GROUND.setdefault(m,{})) is not None:
+            for b in ('up','','left','right','down'):
+                if s.map!=m: break
+                p.run(b,30); p.run('',60)
+        if s.map!=m: s.story(); return
+        s.story()
+    raise Fail('over the world to entrance %d, now %s'%(k,s.px))
+def climb(k,maps,last):
+    """an Underworld tower: in and up"""
+    climb0(k,maps,last); s.fight()
+def climb0(k,maps,last): world(k); need(s.map==maps[0],'tower %x'%maps[0]); tower(maps,last,(3,maps[0]))
+def guardian(top):
+    """his test, the gate behind him, a continent rises"""
+    s.go(top); s.story(); p.run('up',12); p.run('a',5); p.run('',50)
+    for _ in range(3):
+        s.story(); p.run('',240); s.story()
+        if s.map>=0x100: s.fight()
+    if s.map>=0x100: s.go((top[0],top[1]-1)); p.run('up',60); p.run('',150)
     for _ in range(12):
         if s.map==3: break
         s.story(lim=6000); p.run('',100)
-    need(s.map==3,'Eurasia')
+    need(s.map==3,'back in the Underworld')
+@leg
+def tower1(): climb(1,range(0x100,0x107),0x105); guardian((32,21))          # Eurasia
+@leg
+def tower2():          # South America: statues, switches, blocks; at the top a pot thrown at a switch on an island
+    climb(2,range(0x107,0x10e),0x10c)
+    for q in ((16,31),(16,35),(16,27)):
+        if not any(o['pc']==0x909ad3 for o in s.objects()): break
+        s.go(q); p.run('right',8); p.run('',4); p.run('a',6); p.run('',50); s.go((19,31)); p.run('right',8); p.run('',4); p.run('a',6); p.run('',140)
+    need(s.path((24,16)) is not None,'the bridge to the Guardian'); guardian((24,16))
+def rise():          # through the gate behind the Guardian: a continent rises
+    for _ in range(14):
+        if s.map==3: break
+        s.story(lim=6000); p.run('',100)
+    need(s.map==3,'back in the Underworld')
+@leg
+def tower3():          # Africa: rafts, planks, two Guardners, two switches, three wizards of whom one is real
+    climb0(3,range(0x10e,0x115),0x110); s.story()
+    for _ in range(3):
+        s.calm=True; s.fight(only=lambda o:o['t'][0]<8 or o['t'][1]>31)
+        if s.planks(17,(624,640,656,672)) and s.go((28,41))=='ok': break
+        s.calm=False
+        if s.map!=0x110: s.dungeon(lambda:s.map==0x110,skip={3,0x10e},T=1e9)
+    s.calm=False; need(s.map==0x110 and s.path((25,10)) is not None,'over the planks')
+    for _ in range(8):
+        if s.map==0x113: break
+        s.dungeon(lambda:s.map in(0x113,0x10f,0x114),skip={3,0x10e,0x10f,0x110} if s.map>0x110 else {3,0x10e,0x10f},T=1e9)
+        if s.map in(0x10f,0x114): s.dungeon(lambda:s.map==0x110,skip={3,0x10e},T=1e9)
+    need(s.map==0x113,'the top'); s.go((24,24))
+    for i in range(5): s.story(lim=1200); p.run('',60)
+    O=lambda:[o for o in s.objects() if 0x999200<=o['pc']<0x999500 or o['pc']>>8==0x85e1]
+    for k in range(90):          # the real one is always behind him: look south, then strike north
+        if s.map!=0x113 or not O() or s.boxed(): break
+        s.heal(); s.go((24,26)); p.run('down',2); p.run('',12)
+        for b,n in ([('up',3),('',3),('up',8),('up b',6),('up a',4)] if k%2 else [('up b',6),('up',6),('up a',4)]): p.run(b,n)
+        p.run('',36)
+    need(s.map==0x113 and not O(),'the wizards'); s.story(); p.run('',120); s.story(); s.go((24,9)); p.run('up',60); p.run('',150); rise()
+def huballs(n=700):          # the dancing troupe: knock them out of the line one after another
+    for _ in range(n):
+        if s.map!=0x11b: return
+        s.heal(); s.text() if s.boxed() else 0; hx,hy=s.w(0x1000),s.w(0x1002)
+        c=[o for o in s.objects() if (o['f']&0x200 and 0x999800<=o['pc']<0x999a00 or o['pc']>>8==0x85e1) and 0<o['x']<260 and 0<o['y']<260]
+        if not c: p.run('',20); s.voice(); continue
+        o=min(c,key=lambda o:abs(o['x']-hx)+abs(o['y']-hy)); dx,dy=o['x']-hx,o['y']-hy
+        if abs(dx)<44 and abs(dy)<12 or abs(dy)<44 and abs(dx)<12: s.hit(o)
+        else: p.run(('right' if dx>0 else 'left') if abs(dx)>=12 and (abs(dx)<abs(dy) or abs(dy)<12) else ('down' if dy>0 else 'up'),5)
+def down(want):          # over the edge until the room below is reached
+    for _ in range(5):
+        if s.map==want: return
+        k=next((i for i,e in enumerate(exits(s.map)) if e[2]*e[3]>200),None); need(k is not None,'an abyss in %x'%s.map); s.plunge(k); s.story()
+    need(s.map==want,'down to %x'%want)
+def shaft(k):          # from the room with four pits into pit k
+    for _ in range(8):
+        if s.map==0x116: s.story(); return
+        if s.map!=0x117: down(0x117)
+        s.fight(lim=5000)
+        if s.map==0x117: s.guardners()
+        if s.map==0x117: s.plunge(k)
+    need(s.map==0x116,'pit %d'%k)
+@leg
+def tower4():          # North America: down into the pits, up on the left for the treasures, up on the right to the Guardian; the Crystal Thread
+    world(4); need(s.map==0x115,'tower 4'); to(0x118); s.go((23,45)); p.run('up',8); p.run('a',5); p.run('',60)
+    for _ in range(3): s.story(); p.run('',60)
+    s.fight(); down(0x117); s.fight(); s.loot()
+    for _ in range(6):
+        shaft(4); s.bad.clear(); s.go((14,46))
+        if s.leave(k=1) is True: break
+    to(0x118 if s.map==0x117 else 0x117); 
+    if s.map!=0x118: s.leave(k=3)
+    need(s.map==0x118,'the left stair'); to(0x119); s.loot(); down(0x118); down(0x117)
+    for _ in range(6):
+        shaft(7); s.bad.clear(); s.fight(lim=4000)
+        if s.map==0x116 and s.leave(k=0) is True: break
+    need(s.leave(k=2) is True and s.map==0x118,'the right stair'); s.story(); to(0x119,0x11a); s.guardners(); s.fight(); s.loot(); need((0x11a,(13,8)) in s.pushed,'the Crystal Thread')
+    s.go((24,34)); p.run('up',10)
+    for _ in range(4): s.story(lim=1500); p.run('',60)
+    for _ in range(4):
+        huballs(); s.story(); 
+        if s.map!=0x11b: break
+    if s.map==0x11a: s.go((24,33)); p.run('up',60); p.run('',150)
+    rise()
+def key(b,w=60): p.run(b,5); p.run('',w)
+def bed(): s.go((20,6)); p.run('left',20); p.run('',6); p.run('a',5); p.run('',80); [(s.story(lim=2500),p.run('',120)) for _ in range(4)]
+@leg
+def cape():          # Elle weaves the Crystal Thread into a cape: two nights
+    world(0); need(s.map==10,'Crysta'); to(0x13,0x14); s.chat(); s.story(); s.chat(); to(0x13,10,0xd,0xc,0x10,0xf); bed()
+    to(0x10,0xc,0xd,10,0x13,0x14); s.chat(); s.story(); to(0x13,10,0xd,0xc,0x10,0xf); bed()
+    to(0x10,0xc,0xd,10,0x13,0x14); s.chat(); s.story()
+    key('select',220); key('b'); key('right'); key('a',200)
+    for b in 'down down right right down down left'.split(): key(b)
+    key('a',90); key('a',90); key('b'); key('select',220); need(p.b(0x65b)==6,"Elle's cape on")
+@leg
+def tower5():          # Australia: the Shadowkeeper
+    to(0x13,10); s.go((31,60)); s.leave(to=3); s.story(); world(5); need(s.map==0x11c,'tower 5'); s.go((16,57)); p.run('up',20); p.run('a',5); p.run('',60); s.story(); s.near_door.clear()
+    for _ in range(3):
+        if s.map!=0x11c: break
+        s.doors(); s.leave(to=0x11d); s.story()
+    s.seen={3,0x11c}; s.dungeon(lambda:s.map in(0x122,0x121,3),skip={3,0x11c},T=1e9); need(s.map in(0x121,0x122),'the top')
+    if s.map==0x121: s.leave(k=2)
+    need(s.map==0x122,'the last Guardian'); s.story(); p.run('',60); s.story()
+    for _ in range(14):
+        if s.map!=0x122: break
+        p.run('up',20); s.story() if s.boxed() else 0
+    p.run('',150); need(s.map==0x123,'the Shadowkeeper')
+    for _ in range(80):
+        y=s.px[1]; p.run('up',16)
+        if s.boxed() or s.px[1]==y: break
+    s.story(lim=2500); p.run('',60); s.story(lim=1500)
+    claw=lambda:[o for o in s.objects() if o['pc']>>8 in(0x99a5,0x99a6) and o['f']&0x200]; off=[(20,44),(0,44),(28,60),(10,30),(-20,44),(-10,50)]
+    for k in range(3000):          # the claws, from below
+        if s.map!=0x123: break
+        s.heal(); c=claw()
+        if s.boxed(): s.text(); continue
+        if not c: break
+        ox,oy=off[(k//130)%6]; tx,ty=c[0]['x']+ox,c[0]['y']+oy; hx,hy=s.px[0]+8,s.px[1]+16
+        if abs(tx-hx)>6: p.run('right' if tx>hx else 'left',min(6,abs(tx-hx)//2+1))
+        if abs(ty-hy)>8: p.run('down' if ty>hy else 'up',min(6,abs(ty-hy)//2+1))
+        p.run('up',2); p.run('a',3); p.run('',7)
+    for k in range(3000):          # then the head: run up to it
+        if s.map!=0x123: break
+        s.heal()
+        if s.boxed(): s.text(); continue
+        hx,hy=s.px[0]+8,s.px[1]+16
+        if abs(hx-128)>5: p.run('right' if hx<128 else 'left',4)
+        if hy>238: p.run('up',3); p.run('',2); p.run('up',18)
+        p.run('up',2)
+        for _ in range(3): p.run('a',3); p.run('',6)
+    need(s.map!=0x123,'the Shadowkeeper beaten')
+    for _ in range(14):
+        if s.map in(3,10,0xb): break
+        s.story(lim=6000); p.run('',100)
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0

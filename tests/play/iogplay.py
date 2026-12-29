@@ -451,7 +451,13 @@ def reading():          # riddle rooms: a press too many counts as an answer
         else: p.run('',3); q+=1
 @leg
 def ishtar():          # caves, the wind tunnel, four riddles, Kara in the picture
-    s.inner=s.inner|{0x6d,0x6e,0x6f}; s.used={(0x6d,1):50}; s.roam(lambda:s.scene==0x70,scenes={0x6d,0x6e,0x6f,0x70},n=60,lim=2500); need(s.scene==0x70,'the cracked wall')
+    s.inner=s.inner|{0x6d,0x6e,0x6f}; s.used={(0x6d,1):50}; s.roam(lambda:s.scene==0x6e,scenes={0x6d,0x6e},n=60,lim=2500); need(s.scene==0x6e,'the second cave')
+    for _ in range(12):
+        if s.scene==0x6f: break
+        s.roam(lambda:s.scene==0x6f or s.pos[0]>=33 and s.pos[1]>=38,scenes={0x6e,0x6f},n=25,lim=2500)
+        if s.scene==0x6e and s.leave(k=1) is True: break
+        p.run('',90)
+    need(s.scene==0x6f,'the third cave'); s.story(); s.roam(lambda:s.scene==0x70,scenes={0x6f,0x70},n=30,lim=2500); need(s.scene==0x70,'the cracked wall')
     s.go((23,8)); s.talk((23,7)); s.story(); through(3); s.clear(lim=4000); need(s.slide('up',(38,23)),'side room'); s.story(); s.loot(); need(s.slide('down',(10,45)),'back'); s.story(); through(5)
     def wind(row=12,xe=724,lim=5000):          # only a runner gets on against it
         p.run('left',60); t=p.f
@@ -489,7 +495,7 @@ def ishtar():          # caves, the wind tunnel, four riddles, Kara in the pictu
             dx,dy=tx-c[0],ty-c[1]; p.run('right' if dx>3 else 'left' if dx<-3 else 'down' if dy>0 else 'up',1)
         p.run('',10); p.tap(s.ok,4,40); reading(); out(2*k+1)
     through(16); s.loot(); need(20 in s.items(),'Magic Dust'); s.chat(rounds=1); need(door(to=0x73),'hall'); s.story(); through(3); s.go((8,9)); s.use(20,'up'); p.run('',900); s.story(); s.bump((8,8),'up'); s.story(); p.run('',600); s.story(until=lambda:s.scene==0x6a); s.story(); need(s.scene==0x6a,'Kara is back')
-    s.chat(rounds=2,until=lambda:s.scene==0xfe); p.run('',600); s.story(until=lambda:s.scene==0xfe); need(s.scene==0xfe,'on the road')
+    s.chat(rounds=2,until=lambda:s.scene in(0xfe,0x79)); p.run('',600); s.story(until=lambda:s.scene in(0xfe,0x79)); need(s.scene in(0xfe,0x79),'on the road')
 @leg
 def watermia1():          # the lotus town: Luke's house, Lance's father, the letter
     s.story(until=lambda:s.scene!=0xfe); s.story(); need(s.scene==0x79,"Luke's house"); s.chat(); through(0); through(1); need(s.scene==0x7a,"Lance's house"); s.chat(rounds=2); s.leave(k=0); s.story()
@@ -508,19 +514,24 @@ def wall2():          # four ramps at a run, down the holes, the Spin Dash
     s.go((114,12)); through(1); need(s.scene==0x86,'part four')
     for q in ((25,8),(23,40),(20,56)): drop(q)
     need(s.leave(k=2) is True,'Dark Space'); s.story(); s.go((4,10)); p.run('up',12); p.run('',90); s.text(); s.story(); need(p.w(0xaa2)&4,'Spin Dash'); s.darkspace(None,0)
-    drop((20,73)); nooks((23,86)); through(0); need(s.scene==0x85,'back in part three')
+    if s.pos[1]<73: drop((20,73))
+    nooks((23,86)); through(0); need(s.scene==0x85,'back in part three')
 @leg
 def wall3():          # west over two ramps, against the clock past the spears, to Freedan and back
     s.go((120,11)); gone(0,lambda:s.spin((116,11),'left',to=lambda:s.px[0]<97*16),lambda:82<s.pos[0]<98,'two ramps west'); nooks((90,8)); s.clear(lim=6000)
     need((98,28) in s.reach(),'the boxed button'); nooks((64,24)); s.clear(lim=6000)
-    gone(0,lambda:s.sprint((55,44),'up',[('left',740),('up',658),('right',57*16)]),lambda:s.pos[0]>=54 and s.pos[1]<43,'the middle spear',n=6)
+    mid=lambda:gone(0,lambda:s.sprint((55,44),'up',[('left',740),('up',658),('right',57*16)]),lambda:s.pos[0]>=54 and s.pos[1]<43,'the middle spear',n=6)
+    mid()
+    import itertools; R_=itertools.cycle((6,9,4,12,2,8))
     def west():          # the upper switch lowers the west spear, the lower one the middle spear
-        s.heal(); s.sprint((58,40),'right',[('down',664),('left',884)]); p.run('down',3); p.run('a down',4); p.run('',8); p.run('left',3); p.run('',3)
+        s.heal()
+        if s.path((58,40)) is None: mid(); p.run('',23)
+        s.sprint((58,40),'right',[('down',664),('left',884)],rest=next(R_)); p.run('down',3); p.run('a down',4); p.run('',8); p.run('left',3); p.run('',3)
         for _ in range(140):
             p.run('left up' if s.px[1]>658 else 'left',1)
             if s.px[0]<=680: break
         p.run('',20)
-    gone(0,west,lambda:s.pos[0]<44,'both spears',n=6)
+    gone(0,west,lambda:s.pos[0]<44,'both spears',n=12)
     need(s.spears('left',[26,19],42),'the spears that move'); s.clear(lim=8000); need(s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,1); need(s.form==1,'Freedan')
     p.run('down',14); p.run('right',50); p.run('',10); need(s.spears('right',[19,26],42),'back past the spears')
     gone(0,lambda:s.sprint((41,41),'down',[('right',740)]),lambda:s.pos[0]>=45,'the west spear',n=6); nooks((64,40))
@@ -565,7 +576,7 @@ def glass():          # Lance and Lilly, the lotus leaf, Russian Glass, four Kru
         while p.f-t<6000:
             p.run('',10)
             if s.free(76,46) and s.free(76,45): break
-        p.run('up',24); to(1224,720); y=0
+        p.run('up',24); to(1224,720); p.run('down',4); y=0
         for i in range(200):
             p.run('',10)
             if s.px[1]==y and i>20: break
@@ -611,7 +622,7 @@ def kress2():          # a chain of four leaps to the third drops; the Teapot
     except Fail: pour((47,18),'left')
     through(3); through(1); s.loot(); need(25 in s.items(),'Teapot'); through(0); through(0); through(0); need(s.scene==0xa2,'area two')
     s.used={}; need(s.roam(lambda:(0xa2,24,54) in s.looted,scenes={0xa2,0xa3},n=8,clear=False,skip={(0xa2,0),(0xa2,1),(0xa2,4),(0xa2,5)}),'red jewel')
-    s.used={}; need(s.roam(lambda:s.scene==0xa1,scenes={0xa1,0xa2,0xa3},n=8,clear=False,skip={(0xa2,1),(0xa2,2),(0xa2,4),(0xa2,5),(0xa3,0)}),'area one'); need(s.ramp((16,11)),'the leaf east'); through(0); s.go((45,27)); p.run('right',60); need(s.travel('Euro'),'Euro')
+    s.used={}; need(s.roam(lambda:s.scene==0xa1,scenes={0xa1,0xa2,0xa3},n=30,clear=False,skip={(0xa2,1),(0xa2,4),(0xa2,5),(0xa3,0)}),'area one'); need(s.ramp((16,11)),'the leaf east'); through(0); s.go((45,27)); p.run('right',60); need(s.travel('Euro'),'Euro')
 @leg
 def teapot():          # Neil's parents; Hamlet comes back
     s.inner=s.inner|{0x95}; need(s.leave(to=0x95),'the mansion'); s.story(); nooks((38,22)); s.story(); s.go((41,9)); s.use(25,'down'); p.run('',300); s.story(); s.chat(rounds=1); s.story(); need(s.scene==0x96,'the next morning'); s.chat(rounds=1); p.run('',300); s.story()
@@ -651,7 +662,8 @@ def ankor1():          # the outer halls: a steep stair, the stone mouth, the ba
     need(s.slide('down',(8,13)) and s.slide('down',(7,29)),'two cracks'); s.clear(lim=2500,only=lambda a:37<a['t'][1]<72); need(s.ramp((7,74)),'the ramp'); fall(s.pos); through(1); through(2); need(s.scene==0xb6,'the garden')
 @leg
 def ankor2():          # the garden maze, the ball of light, the Earthquaker
-    need(s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,1); need(s.form==1,'Freedan')
+    gone(0,lambda:s.rush((67,51),12000),lambda:s.pos==(67,51) or s.scene==0xe6,'through the garden to the Dark Space',n=4)
+    need(s.scene==0xe6 or s.leave(k=2) is True,'Dark Space'); s.story(); s.darkspace(None,1); need(s.form==1,'Freedan')
     gone(0,lambda:s.rush((48,12),12000),lambda:s.pos==(48,12),'the hedge maze'); through(1); through(3); need(s.scene==0xb8,'the northeast wing')
     HD=lambda:[a for a in s.actors() if 0x8bc020<=a['pc']<0x8bc0f0 and a['hp'] and a['t'][1]<62]
     for i in range(90):          # the heads that roll in the lanes on either side
