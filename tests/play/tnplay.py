@@ -1290,6 +1290,24 @@ def sylvain2():          # the king's rooms; the statue wants its soul back; the
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); into(0x1e4,1500); into(0x1e2,300); into(0x1e3); s.loot(); s.story(); need(way(0x1e3,0x1e2,0x1e5,0x1d8),'back to the hall'); s.bad.clear(); need(s.leave(k=3) is True,'the upper door'); arrive()
     s.go((54,16)); s.story(); s.go((54,15)); quiet(3,12); p.run('up',30); quiet(3,12); need(knight(),'the statue'); quiet(4,20)
     s.bad.clear(); need(s.leave(k=0) is True and s.map==0x1d8,'back to the hall'); arrive(); s.bad.clear(); need(s.leave(k=4) is True,'the lower door'); arrive(); into(0x1df,600)
+@leg
+def sylvain3():          # past the lizard to the guards' store: a second knight and the Tower Key; then up to Yomi's machine
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded()
+    for q in ((30,41),(20,41),(12,41),(8,40)): s.bad.clear(); s.go(q); s.story(lim=200); uncurse()
+    s.bad.clear(); s.go((8,37)); p.run('up',90); p.run('',30); s.loaded(); need(s.map==0x1de,"the guards' room")
+    for _ in range(12):
+        if s.map!=0x1de: break
+        s.bad.clear(); s.go((8,20)); s.story(lim=200)
+        if s.pos[1]<=21: p.run('up',130); p.run('',60); s.loaded()
+    need(s.map==0x1dd,'the store'); need(knight(20000),'the second knight'); s.loot(); s.story(); need(have('ower'),'the Tower Key')
+    for _ in range(12):          # he does not let one stand in the doorway: straight through
+        if s.map==0x1df: break
+        if s.map==0x1dd: s.bad.clear(); s.go((8,11)); p.run('down',70); p.run('',30); s.loaded()
+        for _ in range(14):
+            if s.map!=0x1de: break
+            p.run('down',12); s.story(lim=60)
+            if s.pos[1]>26: p.run('down',60); p.run('',30); s.loaded()
+    need(s.map==0x1df,'out again'); uncurse(); into(0x1e8,1500); into(0x1e9,1500)
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
