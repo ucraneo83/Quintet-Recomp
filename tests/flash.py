@@ -3,7 +3,7 @@
 # python3 flash.py test [frames]      published / new off / new on / new maximum on the same input
 import os,sys,csv,shutil
 from qt import H,G,run,seed
-OLD=H+'/rc22bin'; N=int(sys.argv[2]) if len(sys.argv)>2 else 5000
+OLD=H+'/rc22bin'; N=int(sys.argv[2]) if len(sys.argv)>2 else 5000          # OLD: the published programs before the option existed
 def go(g,tag,old=0,flash=None,script=None,files=None):
     bd,ex,_=G[g]; log=f'{H}/runs/flash_{g}_{tag}.csv'; f=dict(files or {}); cur=f'{H}/{bd}/build-rc/{ex}'
     if flash is not None: f['sb_menu.ini' if g=='sb' else 'menu.ini']='flash=%d\nflashmax=%d\n'%(flash>0,flash>1)
@@ -26,6 +26,10 @@ def flashes(R):          # pairs of opposite steps of 10 % of the range within a
 # scenes with flashes: turbo leaves pictures out in two of the games, so only the way there runs fast
 SCENE={'sb':'turbo on\nwait 600\nturbo off\nwait 900\nquit\n','tn':'turbo on\nwait 3350\nturbo off\nwait 1300\nquit\n'}
 def longrun(): return open('/tmp/quintet-work/win/run/iog.txt').read()
+def stretch(A,B):          # the longest run of pictures the filter changed: in ordinary play a scene change must be over quickly
+    n=m=0
+    for a,b in zip(A,B): n=n+1 if a[1]!=b[1] else 0; m=max(m,n)
+    return m
 step=lambda R:max((abs(b[2]-a[2]) for a,b in zip(R,R[1:])),default=0)
 def strobe(g,w=0):          # a flicker over the whole screen made on purpose: black and white into the colours the game sends to the screen, then calm
     a={'iog':0x10a00,'sb':0x10000,'tn':0x10600}[g]
@@ -44,6 +48,8 @@ if __name__=='__main__':
         Z=strobe(g,N) if sys.argv[1]=='strobe' else {}; A={t:go(g,t,**k,**Z) for t,k in (('old',dict(old=1)),('off',{}),('on',dict(flash=1)),('max',dict(flash=2)))}
         same=[x[:2] for x in A['old']]==[x[:2] for x in A['off']] and len(A['old'])>100
         for t in A: ch=sum(a[1]!=b[1] for a,b in zip(A['off'],A[t])); print(g,t,len(A[t]),'pictures, changed',ch,'| flashes',len(flashes(A[t])),'most in a second',rate(A[t]),'| largest step %.0f'%step(A[t]),flush=True)
+        if sys.argv[1]=='test':          # ordinary play, no flicker in it
+            m=stretch(A['off'],A['on']); ok=same and m<=20; bad+=not ok; print(g,'off = published:',same,'| longest stretch changed: standard',m,'maximum',stretch(A['off'],A['max']),'ok' if ok else 'BAD',flush=True); continue
         calm=[a[1]==b[1] for a,b in zip(A['off'],A['on'])][-60:]
         ok=same and rate(A['old'])>3 and rate(A['on'])<=3 and not flashes(A['max']) and all(calm); bad+=not ok; print(g,'off = published:',same,'| flicker there without it:',rate(A['old'])>3,'| gone with it:',rate(A['on'])<=3,'| calm pictures untouched:',all(calm),flush=True)
     sys.exit(bad)

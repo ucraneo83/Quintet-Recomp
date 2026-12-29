@@ -1,4 +1,4 @@
-# Terranigma 0.2.0-rc15: what to test
+# Terranigma 0.2.0-rc16: what to test
 
 ## Please try
 

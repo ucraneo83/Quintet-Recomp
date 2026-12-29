@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 17, 1.1.0-rc17, 2026-12-29: Windows E9A4D595, Linux/Steam Deck 8C9225F4
+    New: only for REDUCED FLASHING when it is switched on: ordinary scene changes no longer fade for up to half a second. With the option off nothing has changed since build 16.
   Build 16, 1.1.0-rc16, 2026-12-29: Windows 18CDAF92, Linux/Steam Deck 27F37D42
     New: the launcher and the settings menu have the colours of the title screen. New page ACCESSIBILITY in the settings menu: REDUCED FLASHING, off by default, calms flashing of the whole picture; at MAXIMUM also single flashes and fades. Small flashes stay, it is no guarantee. With the option off the game's picture is the same as in build 15.
   Build 15, 1.1.0-rc15, 2026-12-29: Windows D8D26DFB, Linux/Steam Deck AD2D2735

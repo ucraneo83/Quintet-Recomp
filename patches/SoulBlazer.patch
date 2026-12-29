@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..6a626e4 100644
+index e25d8d9..0c4a38b 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc19
++1.2.0-rc20
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -2396,64 +2396,87 @@ index 11695f5..a6c6879 100644
  // with a surgical, comment-preserving in-place update. Called after the GUI
 diff --git a/snesrecomp/runner/src/desktop/flash_flicker.h b/snesrecomp/runner/src/desktop/flash_flicker.h
 new file mode 100644
-index 0000000..fab44b9
+index 0000000..e33df70
 --- /dev/null
 +++ b/snesrecomp/runner/src/desktop/flash_flicker.h
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,78 @@
 +/*
 + * Is the whole picture flickering? A helper in front of recomp-ui's flash guard (recomp_flash_guard.h).
 + *
 + * The guard limits how far the average colour moves from one shown frame to the next. What the player sees of a
 + * flicker is that step times the frames each half lasts: at 12 of 255 and four frames a half (7.5 flashes a second)
 + * 47 of 255 are left, almost twice the 10 % from which WCAG 2.3.1 counts a flash. So while the picture goes to and
-+ * fro, the host gives the guard a much smaller step (kFlickerStep); 2 of 255 keeps even three flashes a second
-+ * (ten frames a half) below that line. A cut, a fade or a single flash is no flicker and changes nothing here.
++ * fro, the guard gets a much smaller step (kFlickerStep); 2 of 255 keeps even three flashes a second (ten frames
++ * a half) below that line. A cut, a single flash or a door (dark and bright again) is no flicker: it takes the
++ * fourth big turn, each within kFlickerGap frames of the one before. A turn is big when the colour goes back by
++ * kFlickerSwing; a dip on the way up is none.
++ * The guard also never forgets the direction of the last big change, so a lasting cut much later was taken for a
++ * flash and faded. After kCalmFrames untouched frames it starts afresh (found by the MGS and U.N. Squadron projects;
++ * the remedy is U.N. Squadron's).
++ * tests/flash_unit.c measures all this without a game. It lowers a risk, it is no guarantee.
 + *
 + * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0.
 + */
 +#pragma once
 +#include <stddef.h>
 +#include <stdint.h>
++#include "recomp_flash_guard.h"
 +
-+enum { kFlickerStep = 2, kFlickerSwing = 20, kFlickerSlack = 6, kFlickerGap = 30, kFlickerHold = 45 };
++enum { kFlickerStep = 2, kFlickerSwing = 20, kFlickerGap = 30, kFlickerHold = 45, kFlickerTurns = 4, kCalmFrames = 45 };
 +
 +typedef struct FlashFlicker {
-+  int valid, hold, since;            /* frames the flicker still counts; frames since the last big turn */
-+  int low[3], high[3], dir[3];       /* per colour: the range since the last turn, and where it is going */
++  int valid, hold;                   /* frames the flicker still counts */
++  int calm;                          /* frames the guard has left alone */
++  /* Per colour, for the colours of one flash often turn a few frames apart: */
++  int low[3], high[3], dir[3];       /* the range since the last turn, and where it is going */
++  int since[3], turns[3];            /* frames since the last big turn; big turns in a row */
 +} FlashFlicker;
 +
 +/* One frame as the game drew it, BGRA. Returns non-zero while the picture flickers. */
 +static inline int FlashFlicker_Frame(FlashFlicker *f, const uint8_t *px, int w, int h, size_t pitch) {
 +  uint64_t sum[3] = { 0, 0, 0 };
 +  long n = 0;
-+  int turn = 0;
 +  for (int y = 0; y < h; y += 2)
 +    for (int x = 0; x < w; x += 2, n++) {
 +      const uint8_t *p = px + (size_t)y * pitch + (size_t)x * 4;
 +      sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
 +    }
 +  if (!n) return 0;
++  if (f->hold > 0) f->hold--;
 +  for (int c = 0; c < 3; c++) {
++    int turn = 0;
 +    const int v = (int)(sum[c] / (uint64_t)n);
 +    if (!f->valid) { f->low[c] = f->high[c] = v; f->dir[c] = 0; continue; }
 +    if (v > f->high[c]) f->high[c] = v;
 +    if (v < f->low[c]) f->low[c] = v;
-+    if (f->dir[c] >= 0 && v <= f->high[c] - kFlickerSlack) {        /* it was rising and comes back down */
-+      if (f->dir[c] && f->high[c] - f->low[c] >= kFlickerSwing) turn = 1;
++    if (f->dir[c] >= 0 && v <= f->high[c] - kFlickerSwing) {        /* it was rising and comes back down */
++      turn = f->dir[c] != 0;
 +      f->dir[c] = -1; f->low[c] = v;
-+    } else if (f->dir[c] <= 0 && v >= f->low[c] + kFlickerSlack) {
-+      if (f->dir[c] && f->high[c] - f->low[c] >= kFlickerSwing) turn = 1;
++    } else if (f->dir[c] <= 0 && v >= f->low[c] + kFlickerSwing) {
++      turn = f->dir[c] != 0;
 +      f->dir[c] = 1; f->high[c] = v;
++    }
++    if (f->since[c] < 1000) f->since[c]++;
++    if (turn) {
++      f->turns[c] = f->turns[c] && f->since[c] <= kFlickerGap ? f->turns[c] + 1 : 1;
++      if (f->turns[c] >= kFlickerTurns) f->hold = kFlickerHold;
++      f->since[c] = 0;
 +    }
 +  }
 +  f->valid = 1;
-+  if (f->hold > 0) f->hold--;
-+  if (f->since < 1000) f->since++;
-+  if (turn) {
-+    if (f->since <= kFlickerGap) f->hold = kFlickerHold;            /* the second turn within half a second */
-+    f->since = 0;
-+  }
 +  return f->hold > 0;
++}
++
++/* The guard with all of that, for one frame, in place. limit: the step chosen by the player. */
++static inline int FlashFlicker_Apply(FlashFlicker *f, RecompFlashGuard *g, int limit, uint8_t *px, int w, int h, size_t pitch) {
++  recomp_flash_guard_set_limit(g, FlashFlicker_Frame(f, px, w, h, pitch) ? kFlickerStep : limit);
++  if (recomp_flash_guard_apply(g, px, w, h, pitch)) { f->calm = 0; return 1; }
++  if (++f->calm >= kCalmFrames) {
++    f->calm = 0;
++    recomp_flash_guard_reset(g);
++    (void)recomp_flash_guard_apply(g, px, w, h, pitch);            /* it keeps this frame, so the next flash is still caught */
++  }
++  return 0;
 +}
 diff --git a/snesrecomp/runner/src/desktop/glsl_shader.c b/snesrecomp/runner/src/desktop/glsl_shader.c
 index 54f2464..f047bb0 100644
@@ -2518,7 +2541,7 @@ index 10fe0b5..944e533 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..95d3301 100644
+index 280c1b5..98c3267 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -2555,7 +2578,7 @@ index 280c1b5..95d3301 100644
  }
  
  int snesrecomp_get_fullscreen(void)
-@@ -611,6 +617,36 @@ static RecompFrameBlend *g_blend;
+@@ -611,6 +617,35 @@ static RecompFrameBlend *g_blend;
  /* The simulated frame whose picture the blend is currently keeping. */
  static unsigned g_blend_frame;
  #endif
@@ -2583,8 +2606,7 @@ index 280c1b5..95d3301 100644
 +    for (int y = 0; y < h; y++) memcpy(pixels + (size_t)y * (size_t)pitch, g_frozen_frame + (size_t)y * (size_t)w * 4, (size_t)w * 4);
 +    return;
 +  }
-+  recomp_flash_guard_set_limit(g_flash, FlashFlicker_Frame(&g_flicker, pixels, w, h, (size_t)pitch) ? kFlickerStep : g_flash_limit);
-+  recomp_flash_guard_apply(g_flash, pixels, w, h, (size_t)pitch);
++  FlashFlicker_Apply(&g_flicker, g_flash, g_flash_limit, pixels, w, h, (size_t)pitch);
 +  g_flash_frame = g_present_frame;
 +  g_flash_kept = true;
 +}
@@ -2592,7 +2614,7 @@ index 280c1b5..95d3301 100644
  static void FrameBlendConfigure(void) {
  #if defined(SNESRECOMP_HOST_HAS_BLEND)
    if (g_config.frame_blend && !g_blend) g_blend = recomp_frame_blend_create();
-@@ -633,6 +669,9 @@ static void GameReset(void) {
+@@ -633,6 +668,9 @@ static void GameReset(void) {
    if (g_blend) recomp_frame_blend_reset(g_blend);   /* never blend across a jump */
    g_blend_frame = 0;
  #endif
@@ -2602,7 +2624,7 @@ index 280c1b5..95d3301 100644
    g_reset_clock = true;
  }
  
-@@ -644,6 +683,55 @@ static void ConsoleReset(void) {
+@@ -644,6 +682,55 @@ static void ConsoleReset(void) {
    GameReset();
  }
  
@@ -2658,7 +2680,7 @@ index 280c1b5..95d3301 100644
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
   * behaviour of a build that never had this control. "opengl" is the
-@@ -1544,6 +1632,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1544,6 +1631,7 @@ static void DrawPpuFrameWithPerf(void) {
    const bool blending = g_config.frame_blend && g_blend &&
                          frame_bytes <= (size_t)kPpuMaxFrameWidth * 4u * 240u;
    staged |= blending;
@@ -2666,7 +2688,7 @@ index 280c1b5..95d3301 100644
  #endif
    if (staged) {
      pixel_buffer = g_frame_stage;
-@@ -1587,6 +1676,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1587,6 +1675,7 @@ static void DrawPpuFrameWithPerf(void) {
      }
    }
  #endif
@@ -2674,7 +2696,7 @@ index 280c1b5..95d3301 100644
    /* Keep a copy of what was just presented. An overlay freezes the guest, and
     * the backdrop behind it has to come from somewhere that is NOT another
     * call to the game's draw_ppu_frame -- that runs guest code, so calling it
-@@ -1607,7 +1697,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1607,7 +1696,7 @@ static void DrawPpuFrameWithPerf(void) {
    }
    const SnesHdFrame *hd = NULL;
    SnesHdView hd_view;
@@ -2683,7 +2705,7 @@ index 280c1b5..95d3301 100644
      hd = g_game->hd_frame ? g_game->hd_frame() :
           !g_custom_frame ? SnesHdCaptureFrame(g_hd_capture) : NULL;
    }
-@@ -2324,6 +2414,7 @@ static void RunGameMenuLoop(bool *running) {
+@@ -2324,6 +2413,7 @@ static void RunGameMenuLoop(bool *running) {
    }
    g_game_menu_active = false;
    g_overlay_modal = false;
@@ -2691,7 +2713,7 @@ index 280c1b5..95d3301 100644
    ResetAudioTimeline();
    SetAudioPaused(g_paused);
    OverlayNoteClosed();
-@@ -2638,6 +2729,70 @@ static void dump_cpu_state(void) {
+@@ -2638,6 +2728,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -2762,7 +2784,7 @@ index 280c1b5..95d3301 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3484,6 +3639,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3484,6 +3638,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -2770,7 +2792,7 @@ index 280c1b5..95d3301 100644
  #ifdef __ANDROID__
    /* All relative I/O (config.ini, rom.cfg, saves/, last_run_report.json)
     * lands in the app's external files dir, which is adb-pushable. */
-@@ -3612,6 +3768,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3612,6 +3767,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -2782,7 +2804,7 @@ index 280c1b5..95d3301 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -3642,7 +3803,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3642,7 +3802,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -2791,7 +2813,7 @@ index 280c1b5..95d3301 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -3922,6 +4083,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3922,6 +4082,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -2799,7 +2821,7 @@ index 280c1b5..95d3301 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4278,15 +4440,23 @@ error_reading:;
+@@ -4278,15 +4439,23 @@ error_reading:;
        if (HandleDeviceEvent(&event))
          continue;
        switch (event.type) {
@@ -2825,7 +2847,7 @@ index 280c1b5..95d3301 100644
            g_paused = 0; blur_paused = 0;
          }
          break;
-@@ -4329,8 +4499,14 @@ error_reading:;
+@@ -4329,8 +4498,14 @@ error_reading:;
          break;
        }
      }
@@ -2840,7 +2862,7 @@ index 280c1b5..95d3301 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4647,6 +4823,7 @@ error_reading:;
+@@ -4647,6 +4822,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -2848,7 +2870,7 @@ index 280c1b5..95d3301 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +4985,7 @@ error_reading:;
+@@ -4808,6 +4984,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -2856,7 +2878,7 @@ index 280c1b5..95d3301 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5041,8 +5219,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5041,8 +5218,8 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -2867,7 +2889,7 @@ index 280c1b5..95d3301 100644
      if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
      return;
    }
-@@ -5280,6 +5458,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
+@@ -5280,6 +5457,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
  }
  int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
  
@@ -2893,7 +2915,7 @@ index 280c1b5..95d3301 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5288,46 +5485,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5288,46 +5484,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  

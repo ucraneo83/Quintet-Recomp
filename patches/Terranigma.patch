@@ -33,12 +33,12 @@ index 380b811..2ba1195 100644
  # Generate & rebuild from inside the launcher: pick ROM -> recompile locally
  # -> cmake --build -> relaunch. The implementation is the framework's; this
 diff --git a/VERSION b/VERSION
-index 6e8bf73..1bb153c 100644
+index 6e8bf73..d72b23b 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc15
++0.2.0-rc16
 \ No newline at end of file
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
