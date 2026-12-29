@@ -940,6 +940,9 @@ class TN:
                 if not s.boxed(): break
             s.log('(shop)'); return True
         return s._page1(*a,**k)
+    def earth(s):          # the map of the surface as it lies in the game's own file
+        if not hasattr(TN,'_earth'): import os; TN._earth=np.frombuffer(open(os.path.expanduser('~/quintet/roms/tn_eu.sfc'),'rb').read()[0x190000:0x1a0000],np.uint8).reshape(256,256)
+        return TN._earth
     def trek(s,goal,lim=60000,wall=None,cell=16):
         """over the world map to a place (px) without knowing the ground: plan, walk, learn where each key really leads (blocked, or sliding off sideways), plan again. Entrances on the way are avoided. wall: a dict that keeps what was learnt. -> the way walked"""
         import heapq,time
@@ -947,11 +950,11 @@ class TN:
         for e in exits(m):
             if e[0]*16-8<=goal[0]<=(e[0]+e[2])*16+8 and e[1]*16-8<=goal[1]<=(e[1]+e[3])*16+8: continue
             z=lambda r:{(x%N,y%N) for x in range((e[0]*16-r)//cell,((e[0]+e[2])*16+r-1)//cell+1) for y in range((e[1]*16-r)//cell,((e[1]+e[3])*16+r-1)//cell+1)}
-            hot|=z(8 if cell<16 else 2); warm|=z(24 if cell<16 else 14)
+            hot|=z(14 if cell<16 else 2); warm|=z(30 if cell<16 else 14)
         G=(np.asarray(s.p.vram[:0x4000]).astype(np.uint16)&0xff).reshape(128,128); K=lambda q:int(G[q[1]*cell//8%128,q[0]*cell//8%128])<<8|int(G[(q[1]*cell//8+1)%128,(q[0]*cell//8+1)%128])
-        if m==2: K=lambda q:-1          # the picture of the surface is loaded piece by piece: no key to the ground
+        if m==2: B=s.earth(); K=lambda q:int(B[q[1]*cell//16%256,q[0]*cell//16%256])*4+(q[1]*cell//8%2*2+q[0]*cell//8%2 if cell<16 else 0)          # the surface: 256 x 256 cells of 16 pixels, one byte each
         good,evil=s.SOIL.setdefault(m,(set(),{})); at=lambda:(s.px[0]//cell%N,s.px[1]//cell%N); tries={}; again=0
-        soil=lambda q:.5 if m==2 else 0 if K(q) in good else 12 if evil.get(K(q),0)>1 else 1.5
+        soil=lambda q:0 if K(q) in good else 12 if evil.get(K(q),0)>1 else 1.5
         dist=lambda r:sum(min(abs(u-v),N-abs(u-v)) for u,v in zip(r,(gx,gy)))
         while s.p.f-t0<lim and time.time()-T0<s.TREK:
             c=at(); good.add(K(c))
