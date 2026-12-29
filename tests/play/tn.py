@@ -941,7 +941,7 @@ class TN:
             s.log('(shop)'); return True
         return s._page1(*a,**k)
     def earth(s):          # the map of the surface as it lies in the game's own file
-        if not hasattr(TN,'_earth'): import os; TN._earth=np.frombuffer(open(os.path.expanduser('~/quintet/roms/tn_eu.sfc'),'rb').read()[0x190000:0x1a0000],np.uint8).reshape(256,256)
+        if not hasattr(TN,'_earth'): import os; r=open(os.path.expanduser('~/quintet/roms/tn_eu.sfc'),'rb').read(); TN._earth=np.frombuffer(r[0x190000:0x198000]+r[0x1b8000:0x1c0000],np.uint8).reshape(256,256)          # the north, the south
         return TN._earth
     def trek(s,goal,lim=60000,wall=None,cell=16):
         """over the world map to a place (px) without knowing the ground: plan, walk, learn where each key really leads (blocked, or sliding off sideways), plan again. Entrances on the way are avoided. wall: a dict that keeps what was learnt. -> the way walked"""

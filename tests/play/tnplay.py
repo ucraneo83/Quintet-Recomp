@@ -1119,7 +1119,7 @@ def chemist():
         if o and s.talk(o['a']): s.story(); return True
         p.run('left',20); p.run('',20)
     return False
-TN.ANSWER=dict(TN.ANSWER,**{'about another':'down'})          # one flower is enough
+TN.ANSWER=dict(TN.ANSWER,**{'about another':'down','get older':'down','Be more aware':'down'})          # one flower is enough; out of the inn of Nirlake
 @leg
 def loire1():          # through the Balkans and the gap in the hedge to the town; Bounty's bill, Lady Fyda; a night at the inn
     TN.CLAWS=TN.swim=TN.rocspear=True; soil(); e=exits(2)[67]
@@ -1532,6 +1532,171 @@ def ship():          # Elle is silent; sleep; the ghosts of the ship; land
     for q,d in (((5,5),'left'),((3,5),'right')):
         if s.busy() or lie(q,d): break
     quiet(8,40); s.bad.clear(); s.leave(k=0); p.run('',20); s.loaded(); s.story(); need(s.map==0x3aa,'the new world'); s.chat(); s.story(); quiet(2,8); need(have('Royal'),"the princess's letter")
+LOGID=0x5e
+def slime(q,lim=3000):          # the big one splits into four small ones; those carry the logs
+    big=lambda:[o for o in s.objects() if 0x98e100<=o['pc']<0x98e220 and 0<s.w(0x1102a+o['a'])<200 and abs(o['t'][0]-q[0])<8 and abs(o['t'][1]-q[1]+2)<8]; small=lambda:[o for o in s.objects() if 0x98e2d0<=o['pc']<0x98e350]
+    t=p.f; idle=0
+    while p.f-t<lim and idle<12:
+        if s.boxed() or s.caption().strip(): s.story(lim=200)
+        S_=small()
+        if S_:
+            idle=0; o=min(S_,key=lambda o:abs(o['x']-s.px[0]-8)+abs(o['y']-s.px[1]-16)); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-4
+            if abs(dx)<26 and abs(dy)<26: s.hit(o)
+            else: p.run((('right ' if dx>8 else 'left ' if dx<-8 else '')+('down' if dy>8 else 'up' if dy<-8 else '')).strip(),4)
+        elif [o for o in s.objects() if 0x85e380<=o['pc']<0x85e500]:          # what fell lies there for a while
+            idle=0; o=next(o for o in s.objects() if 0x85e380<=o['pc']<0x85e500); dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-4; b=(('right ' if dx>3 else 'left ' if dx<-3 else '')+('down' if dy>3 else 'up' if dy<-3 else '')).strip(); z=s.px; p.run(b,3)
+            if s.px==z: p.run({0:'left',1:'up',2:'right',3:'down'}[p.f//3%4],8)
+        elif big(): idle=0; s.fight(lim=60)
+        else: idle+=1; p.run('',8)
+def regumin():          # out of the forest and in again: the creatures are back in their stumps
+    s.bad.clear(); s.leave(k=0); p.run('',10); t=p.f
+    while s.map==2 and p.f-t<1500:
+        slide((3074,1280)); 
+        for d in ('down','up','left','right'):
+            if s.map!=2: break
+            p.run(d,3)
+    s.loaded(); s.story(lim=300); return s.map==0x2d2
+def lognum():          # how many he carries: the bag is a list of (thing, number)
+    return next((int(p.ram[a+1]) for a in range(0x18000,0x18080,2) if p.ram[a]==LOGID),0)
+def logs(n,visits=150,save=None):          # Gumin: about one small creature in fifty has a log; the stump near the entrance is the quickest
+    for v in range(visits):
+        if lognum()>=n: return True
+        s.bad.clear(); s.go((12,20)); slime((12,20))
+        if v%5==0: print('  visit',v,'logs',lognum(),p.f,flush=True); save and p.save(save)
+        if not regumin(): return False
+    return lognum()>=n
+@leg
+def freedom():          # the pub's Magirock; Perel and his board; the four friends: Anita is looking for Will
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.bad.clear(); need(way(0x3aa,0x41b),'the pub'); s.loot(); s.story(); need(way(0x41b,0x3aa),'out'); s.bad.clear(); s.go((40,3)); s.leave(k=0); p.run('up',20); s.loaded(); far(203,102); hold('up',lambda:False,120); arrive(); need(s.map==0x34b,'Freedom')
+    for _ in range(12):          # neither the drinks nor the lottery
+        if s.flag(0x9a): break
+        o=next((o for o in s.folk() if 0x8b9100<=o['pc']<0x8b9400),None)
+        if o: s.bad.clear(); s.talk(o['a']); s.story()
+        quiet(3,10)
+    need(s.flag(0x9a),'Perel'); need(way(0x34b,0x34c),"Eddy's machine"); s.chat(); s.story(); need(way(0x34c,0x34b,0x34d),"Bell's favour"); s.chat(); s.story(); need(way(0x34d,0x34b,0x34e),'the friends'); s.story(); quiet(3,12); s.chat(); s.story(); need(way(0x34e,0x34b),'out')
+@leg
+def nirlake():          # Amanda has somebody else; Will's shop: his diary, Anita, the Tin Sheet
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.bad.clear(); s.leave(k=9); p.run('down',20); s.loaded(); far(202,95); far(198,93); hold('up',lambda:False,120); arrive(); need(s.map==0x3ae,'Nirlake'); s.chat(); s.story()
+    need(way(0x3ae,0x3b7),'Amanda'); s.chat(); s.story(); need(way(0x3b7,0x3ae,0x3af,0x3b9),"Will's shop"); s.chat(); s.story(); s.loot(); s.story(); quiet(2,8); need(have('Tin Sheet'),'the Tin Sheet'); need(way(0x3b9,0x3af,0x3ae),'back')
+@leg
+def gumin():          # nine logs for a bridge
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(to=2); s.loaded(); p.run('down',12); slide((3150,1492),(3130,1482)); far(193,81); t=p.f
+    while s.map==2 and p.f-t<3000:
+        slide((3074,1280))
+        for d in ('down','up','left','right'):
+            if s.map!=2: break
+            p.run(d,3)
+    arrive(); need(s.map==0x2d2,'Gumin'); need(logs(9,250),'nine logs')
+turnin=[0]
+def fish(lim=30000,log=False):          # the big fish of the Mermaid Tower; his two companions cannot be hurt
+    f=p.f; m=s.map; big=lambda:next((o for o in s.objects() if o['pc']>>8 in range(0x8eec,0x8eef) and 0<s.w(0x1102a+o['a'])<1000),None); gone=0; hl=None
+    while p.f-f<lim:
+        if s.map!=m: return False
+        if s.boxed(): s.text(); continue
+        o=big()
+        if o is None:
+            gone+=1; p.run('',10)
+            if gone>40: return True
+            continue
+        gone=0; h=s.w(0x1102a+o['a'])
+        if log and h!=hl: print('  hp',h,s.px,(o['x'],o['y']),hex(o['pc']),hex(o['f']),p.f-f,flush=True)
+        hl=h
+        if s.px[1]<80: p.run('down',6); continue
+        dx,dy=o['x']-s.px[0]-8,o['y']-s.px[1]-4
+        if abs(dx)<44 and abs(dy)<28 or abs(dx)<24 and abs(dy)<44: s.hit(o); continue
+        # he flees from a face and comes to a back: turn away from him and wait; not at the wall
+        x,y=s.px
+        if not(120<x<400 and 110<y<330) and turnin[0]<=0: turnin[0]=30
+        if turnin[0]>0: turnin[0]-=1; p.run((('right ' if x<200 else 'left ' if x>320 else '')+('down' if y<170 else 'up' if y>280 else '')).strip(),3); continue
+        d=('left' if dx>0 else 'right') if abs(dx)>abs(dy) else ('up' if dy>0 else 'down'); p.run(d,1); p.run('',5)
+    return False
+from collections import deque
+def pg(x,y,n=200):
+    t=p.f; st=0
+    while p.f-t<n:
+        a,b=s.px; dx,dy=x-a,y-b
+        if abs(dx)<=3 and abs(dy)<=3: return True
+        d='right' if dx>3 else 'left' if dx<-3 else 'down' if dy>3 else 'up'
+        p.run(d,2); st=st+1 if s.px==(a,b) else 0
+        if st>12: return False
+    return False
+def floorway(goal,ok=lambda v:0x20<=(v&0xfff)<=0x2f):          # over the tiles that are floor, for a room whose hole swallows him
+    W_,H_=s.size; g=np.frombuffer(s.ground(),dtype=np.uint16).reshape(H_,W_); free=lambda x,y:0<=x<W_ and 0<=y<H_ and ok(int(g[y,x]))
+    x0,y0=s.pos; st=min(((x,y) for y in range(H_) for x in range(W_) if free(x,y)),key=lambda q:abs(q[0]-x0)+abs(q[1]-y0)); Q=deque([st]); came={st:None}
+    while Q:
+        q=Q.popleft()
+        if q==goal: break
+        for d in ((1,0),(-1,0),(0,1),(0,-1)):
+            r=(q[0]+d[0],q[1]+d[1])
+            if r not in came and free(*r): came[r]=q; Q.append(r)
+    if goal not in came: return None
+    w=[]; q=goal
+    while q: w.append(q); q=came[q]
+    return w[::-1]
+def shore(*Q):          # over the surface by way of these cells
+    soil(); TN.TREK=45
+    for q in Q:
+        if s.map!=2: return
+        s.trek((q[0]*16+8,q[1]*16+8),wall=WALL,cell=8)
+def colorado_in():
+    slide((3112,1735),(3104,1714))
+    for d in ('up','down','left','right','up'):
+        if s.map!=2: break
+        p.run(d,4)
+    arrive(); need(s.map==0x78,'the Colorado')
+@leg
+def colorado():          # nine logs, a bridge with a Magirock in its middle
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.bad.clear(); s.leave(k=0); s.loaded(); p.run('down',20); far(195,109)
+    if s.map==2: colorado_in()
+    else: arrive()
+    need(s.map==0x78,'the Colorado'); s.box('Item','Log')
+    for _ in range(4):
+        if not lognum(): break
+        o=next(iter(s.folk()),None)
+        if o: s.bad.clear(); s.talk(o['a']); s.story(); quiet(2,8)
+    need(not lognum(),'he has the logs'); s.leave(k=0); s.loaded(); p.run('right',24); colorado_in(); s.bad.clear(); s.loot(); s.story(); s.bad.clear(); s.go((3,8)); need(s.leave(k=1) is True,'over the bridge'); s.loaded(); p.run('left',10)
+@leg
+def liotto():          # along the shore, through Guiana to the town of carnival; Meilin on the hill; a night; whom he saw there
+    TN.CLAWS=TN.swim=TN.rocspear=True; shore((189,114),(188,118),(188,121),(192,122),(192,126),(197,128),(199,131),(202,132)); arrive(); need(s.map==0x208,'Guiana'); s.bad.clear(); s.leave(k=1); s.loaded(); p.run('right',8); shore((218,141),(221,146),(221,153)); hold('down',lambda:False,160); arrive(); need(s.map==0x3bc,'Liotto')
+    for _ in range(4):
+        o=next((o for o in s.folk() if o['pc']>>8==0x96dd),None)
+        if not o: break
+        s.bad.clear(); s.talk(o['a']); s.story(); quiet(2,8)
+    s.bad.clear(); need(way(0x3bc,0x3bd),'the hill'); s.story(); quiet(3,14); s.bad.clear(); s.leave(k=0); p.run('',10); s.loaded(); need(way(0x3bc,0x3c1),'the inn'); s.chat(); s.story(); s.bad.clear(); s.leave(k=1); p.run('',10); s.loaded(); s.story(); need(s.map==0x3c2,'the bed')
+    for q in ((19,6),(18,6),(19,7)):
+        if lie(q,'left'): break
+    quiet(5,40); s.bad.clear(); s.leave(k=0); p.run('',10); s.loaded(); s.story(); s.bad.clear(); s.leave(k=0); s.loaded(); s.story(); need(way(0x3bc,0x3bd),'the hill at night'); s.story(); quiet(3,20); need(way(0x3bd,0x3bc),'down again')
+@leg
+def mermaid():          # the captain's boat for whoever beats the monsters of the Mermaid Tower
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('down',20)
+    if s.map==2: slide((3552,2500),(3552,2514)); hold('down',lambda:False,40)
+    arrive(); need(s.map==0x3ab,'the port')
+    for k in range(10):
+        if s.map!=0x3ab: break
+        s.bad.clear(); s.chat() if k<2 else s.go((17,9) if k%2 else (17,11)); s.story(); quiet(4,20)
+        o=next((o for o in s.folk() if o['pc']>>8 in(0x96e9,0x96ea)),None)
+        if o and s.map==0x3ab: s.talk(o['a']); s.story(); quiet(6,30)
+    need(s.map==0x21c,'Mermaid Tower'); s.bad.clear(); s.leave(k=1); p.run('',30); s.loaded(); s.story()
+    for m in (0x21d,0x21e): need(s.map==m,hex(m)); s.bad.clear(); s.leave(k=1); p.run('',20); s.loaded(); s.story()
+    need(s.map==0x21f,'the fourth floor'); s.fight(lim=2500)
+    for _ in range(12):
+        if s.map==0x21f: s.bad.clear(); s.leave(k=1); p.run('down',60); s.loaded()
+        if s.map==0x220 and fish(12000): break
+    need(s.map==0x220,'the big fish'); quiet(4,20)
+    for _ in range(6):
+        if s.map!=0x220: break
+        s.bad.clear(); s.go((7,5)); p.run('up',60)
+    s.loaded(); need(s.map==0x21f,'up again')
+    for _ in range(6):          # out of the doorway at once, or it takes him back
+        if s.map==0x21f: s.bad.clear(); s.leave(k=0); s.loaded()
+        p.run('down',30); p.run('',6)
+        if s.map==0x21e and s.pos[1]>=6: break
+    s.bad.clear(); s.go((3,14)); s.bad.clear(); need(s.leave(k=0) is True and s.map==0x21d,'the mermaids'); s.loaded(); p.run('down',30); s.chat(); s.story(); s.loot(); s.story(); need(have('Engagement') and have('SeaSpear'),'the ring and the spear')
+    s.bad.clear(); s.leave(k=0); p.run('',30); s.loaded(); need(s.map==0x21c,'the top'); pg(376,170); w=floorway((22,41)); need(w,'a way over the floor')
+    for q in w:
+        if s.map!=0x21c: break
+        pg(q[0]*16,q[1]*16)
+    need(s.map==0x21c,'not into the hole'); p.run('down',90); p.run('',60); s.loaded(); s.story(); quiet(3,16); need(s.map==0x3ab and have('Boat'),'a boat')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
