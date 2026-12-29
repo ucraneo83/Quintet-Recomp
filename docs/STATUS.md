@@ -221,6 +221,6 @@ Also: a simulated controller can now be attached to the real launchers and games
 
 ## Terranigma's playthrough: the route (2026-12-29)
 
-- By script from New Game, so far in the reference emulator, not yet on the port. Chapters 1 and 2 and chapter 3 up to the first knight of Sylvain Castle replay by themselves in stages from saved points (`tests/play/tnplay.py`, last good stage `sylvain2`). By hand run the route goes on to the Tower Key and the machine that lowers the chandeliers; that stage (`sylvain3`) is written and not replayed.
+- By script from New Game, so far in the reference emulator, not yet on the port. Chapters 1 and 2 and chapter 3 up to the landing in the new world replay by themselves in stages from saved points (`tests/play/tnplay.py`, last good stage `ship`): Loire's election, all of Sylvain Castle with its queen, the voyage. By hand run the route has reached the town of Freedom.
 - The hero's level decides whether a weapon works at all: at level 18 nothing does more than 4 damage in the castle, at 20 the silver pike does 38 to 60. The stage `train20` therefore fights in Louran up to level 20.
 - Test aid as before: the hero's health is refilled; everything else is really played. The stops on the way were the script's.
