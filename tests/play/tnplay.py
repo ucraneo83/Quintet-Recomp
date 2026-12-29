@@ -520,6 +520,145 @@ def zue4():          # down the river to the Storm Master
         if s.map==0x53 and not s.busy(): break
         s.story(lim=3000); p.run('',100)
     need(s.map==0x53,'Safarium, alive again'); s.loaded()
+LIA=[None]
+def LI():          # by his script; while he leaps he runs a common one, then by his place in the list
+    o=next((o for o in s.objects() if 0x90bd30<=o["pc"]<0x90cf00 and not o["f"]&0x8000),None)
+    if o: LIA[0]=o["a"]; return o
+    return next((o for o in s.objects() if o["a"]==LIA[0] and o["pc"]>>16 in(0x80,0x85,0x8c,0x90)),None)
+def escort(until,lim=20000,log=False):          # beside Liem: monsters first; where he stands still, speak to him; where he has gone, go after him
+    t0=p.f; last=None; still=0; m=s.map; spoken=None; lastf=p.f
+    while p.f-t0<lim and s.map==m and not until():
+        s.heal()
+        if s.boxed(): s.story(); still=0; continue
+        o=LI()
+        if not o:
+            miss=miss+1 if "miss" in dir() else 1; p.run("",6)
+            if miss>60: return "gone"
+            continue
+        miss=0
+        if log and (o['t'],o['pc'])!=last and p.f-lastf>240: print(p.f-t0,o['t'],hex(o['pc'])[4:],'he',s.pos,flush=True); lastf=p.f
+        still=0 if last and o['t']!=last[0] else still+1; last=(o['t'],o['pc'])
+        F=[z for z in s.foes() if abs(z['x']-o['x'])<220 and abs(z['y']-o['y'])<180]
+        if F: s.fight(lim=900,only=lambda z:abs(z['x']-o['x'])<260 and abs(z['y']-o['y'])<220); still=0; continue
+        if still>25:
+            if log: print(p.f-t0,'he stands at',o['t'],hex(o['pc'])[4:],'Ark',s.pos,flush=True)
+            r=s.talk(o['a']); s.story(); still=0
+            if spoken==o['t']: return 'stands'
+            spoken=o['t']; continue
+        d=abs(o['t'][0]-s.pos[0])+abs(o['t'][1]-s.pos[1])
+        if d>7:
+            R=s.tree(); q=min(R,key=lambda q:abs(abs(q[0]-o['t'][0])+abs(q[1]-o['t'][1])-3)); w=s.path(q)
+            if w: s.step(w[0]) if s.step else 0
+            else: p.run('',4)
+        else: p.run('',4)
+    return 'map %x'%s.map if s.map!=m else 'until' if until() else 'time'
+def lurkers(r=3):          # monsters in hiding: walk up to each until it comes out, and beat it
+    n=0
+    for a,t in [(o['a'],o['t']) for o in s.objects() if o['f']&0x200 and o['f']&0x8000 and o['pc']>>16 in(0x8e,0x98,0x99)]:
+        R=s.tree(); 
+        if not R: continue
+        q=min(R,key=lambda q:abs(q[0]-t[0])+abs(q[1]-t[1])); s.go(q); 
+        for _ in range(12):
+            s.heal(); p.run('',10); F=[z for z in s.foes() if abs(z['t'][0]-s.pos[0])<9 and abs(z['t'][1]-s.pos[1])<8]
+            if F: s.fight(lim=1500); n+=1; break
+        o=next((o for o in s.objects() if o['a']==a),None)
+    return n
+def send(at,place,lim=9000):          # speak to Liem (standing near `at`), then wait at a place out of his way until he has left the room
+    for _ in range(4):
+        s.go(at); o=LI()
+        if o: s.talk(o['a']); s.story()
+        s.go(place); f=p.f; m=s.map; gone=0
+        while p.f-f<lim and s.map==m:
+            s.heal()
+            if s.boxed():
+                w=s.words(); s.story()
+                if 'caught' in w: break
+                continue
+            p.run('',6); o=LI(); gone=0 if o else gone+1
+            if gone>30: return True
+    return False
+def bridge(lag=24):          # room 216: right behind Liem, the stones fall behind him
+    s.go((34,20)); f=p.f
+    while p.f-f<3000 and not s.boxed(): p.run('',4)
+    s.story(); t=p.f
+    while p.f-t<900 and s.map==0x216 and s.px[0]<49*16:
+        o=LI(); x=s.px[0]
+        if s.boxed() or s.px[1]>21*16+8: return False
+        p.run('right'+(' up' if s.px[1]>19*16+2 else '') if not o or o['x']-x>lag else '',1)
+    return s.px[0]>=49*16-2
+DOLL=lambda:next((o for o in s.objects() if 0x90d130<=o['pc']<0x90d900 and o['y']<112 and o['f']&0x200),None)
+def doll(lim=20000,log=False):          # pick up the stone below Liem, stand under the doll, leap and throw
+    t0=p.f; m=s.map; h=None
+    while p.f-t0<lim and s.map==m:
+        s.heal()
+        if s.boxed(): s.story(); continue
+        o=DOLL()
+        if not o: p.run('',10); h=-1; continue
+        z=s.w(0x1102a+o['a'])
+        if z!=h and log: print(p.f-t0,'doll',hex(o['pc'])[4:],(o['x'],o['y']),hex(o['f']),'health',z,s.px,s.hp,flush=True)
+        h=z; st=[(x,y) for y in (8,9,10,11) for x in range(1,13) if s.kind(x,y)==6 and any((x+a,y+b) in s.reach() for a,b in ((1,0),(-1,0),(0,1),(0,-1)))]
+        if not st: p.run('',8); continue
+        if not stone(*st[0]): s.bad.clear(); p.run('',10); continue
+        o=DOLL()
+        if not o: continue
+        x=max(1,min(10,(o['x'])>>4)); s.go((x,9)); p.run('up',6); p.run('up b',7); p.run('up',7); p.run('up a',5); p.run('',50)
+    return s.map!=m
+def den():          # through the lions' cave to King Neo
+    s.leave(to=0x55); s.story(); p.run('',120); s.story()
+    for _ in range(8):
+        if s.map!=0x55: break
+        s.bad.clear(); s.go((23,5)); p.run('up',150); s.story()
+    p.run('',90); s.loaded(); s.story(); need(s.map==0x56,'past the guards'); s.leave(k=1); s.story(); need(s.map==0x54,'King Neo')
+def after(k,m):          # where Liem has gone
+    for _ in range(4):
+        if s.map==m: break
+        s.bad.clear(); s.leave(k=k); s.story()
+    need(s.map==m,'after Liem to %x, now in %x at %s'%(m,s.map,s.pos))
+@leg
+def lions():          # the den: Neo's wife is afraid for her son
+    TN.CLAWS=TN.swim=TN.rocspear=True; den(); s.chat()
+    for m in (0x56,0x55,0x53,2): s.leave(to=m); s.story()
+    need(s.map==2,'out of the den'); world(41); need(s.map==0x212,'the canyon')
+@leg
+def canyon1():          # down, save Liem from two monsters, up over the boulder
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=1)
+    for q in ((2,154),(2,152),(2,155),(2,154)):
+        if s.map!=0x212: break
+        s.bad.clear(); s.go(q); p.run('left',60)
+    p.run('',90); s.loaded(); s.story(); need(s.map==0x213,'the bottom'); s.go((52,40)); s.fight(lim=6000); s.fight(lim=3000); s.story()
+    for _ in range(5):
+        s.go((48,37)); o=LI()
+        if o and s.talk(o['a']): break
+    s.story(); escort(lambda:False,24000); s.fight(lim=2500); need(s.go((23,7))=='ok','behind the boulder'); p.run('right',180); p.run('',60); s.story(); escort(lambda:False,6000); after(1,0x214)
+@leg
+def canyon2():          # out of his way past the burrowers; the maze of rocks: right
+    TN.CLAWS=TN.swim=TN.rocspear=True; lurkers(); need(send((34,15),(12,4)),'Liem past the burrowers'); after(1,0x215)
+    lurkers(); r=escort(lambda:False,30000); need(r=='gone','Liem through the maze: %s'%r); after(1,0x216)
+@leg
+def canyon3():          # the falling bridge, the race up the cliff
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.fight(lim=6000,only=lambda o:o['t'][0]<36); s.story(); s.fight(lim=3000,only=lambda o:o['t'][0]<36); s.story(); need(bridge(),'over the bridge'); escort(lambda:False,3500); after(1,0x217)
+    for _ in range(8):
+        o=LI()
+        if not o: p.run('',30); continue
+        for q in ((o['t'][0]-1,o['t'][1]),(o['t'][0],o['t'][1]-1),(o['t'][0]-2,o['t'][1])):
+            if s.go(q)=='ok': break
+        dx=o['x']-s.px[0]-8; p.run('right' if abs(dx)>8 else 'down',4); p.run('',3); p.run('a',4); p.run('',60)
+        if s.boxed(): s.story(); break
+    r=escort(lambda:False,9000); need(r=='gone','the race: %s'%r); after(1,0x218); r=escort(lambda:False,5000); need(r=='gone','Liem ahead: %s'%r); after(1,0x219)
+@leg
+def muddoll():          # stones from Liem, leap and throw; the trap; the Starstone; Neo's thanks
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.go((10,10)); s.story(lim=1500); T=p.f
+    while p.f-T<40000 and any(0x90d130<=o['pc']<0x90d2c0 and o['y']<112 for o in s.objects()): doll(4000)
+    for _ in range(20):
+        if s.boxed(): s.story(); continue
+        p.run('up',30)
+        if s.map!=0x219: break
+    for _ in range(90):
+        s.story(lim=2000); p.run('',100)
+        if s.map==0x53 and not s.busy(): break
+        if s.map==0x21a:
+            for o in [o for o in s.objects() if o['pc']>>8==0x90d8 and not o['f']&0x8400][:1]: s.talk(o['a'])
+    need(s.map==0x53,'back in Safarium'); s.loaded(); den(); s.chat(); need(have('Fang'),"Neo's Fang")
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0

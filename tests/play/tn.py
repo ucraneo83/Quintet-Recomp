@@ -1000,7 +1000,7 @@ class TN:
             if (s.pos[ax]-to)*v>=0: break
             s.p.run(d,16)
         s.p.run('',30); s.bad.pop(s.map,None); s.log('shoved',d,'from',q,'now',s.pos); return (s.pos[ax]-to)*v>=0
-    ANSWER={"let's go":'down'}          # questions where the first answer is not the right one
+    ANSWER={"let's go":'down','~ way':'down down'}          # questions where the first answer is not the right one
     _page3=page
     def page(s,*a,**k):
         w=None
