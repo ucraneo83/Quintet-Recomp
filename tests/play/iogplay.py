@@ -10,6 +10,10 @@ def door(tries=6,**k):
         p.run('',240); s.text()
     return False
 def leg(f): LEGS.append(f); return f
+def arrive(m,lim=6000):          # the way over the world map takes its time
+    k=p.f
+    while s.scene!=m and p.f-k<lim: p.run('',60); s.text() if s.boxed() else None
+    s.settle(); s.story()
 @leg
 def cape():
     p.run('',1500)
@@ -19,7 +23,7 @@ def cape():
     p.run('',90)
     for _ in range(4): p.tap('a',5,60)
     p.run('',2000,stop=[(0x644,'==',8,2)]); s.settle(); s.story(); p.run('',400); s.story(); need(s.leave(k=1) is True,'school'); s.story(); p.run('',60)
-    s.go((40,43)); s.go((40,42)); p.run('up',30); s.settle(); s.story(); need(s.scene==2,'cave')
+    s.go((41,43)); s.go((41,42)); p.run('up',30); s.settle(); s.story(); need(s.scene==2,'cave')
     s.talk((9,9)); s.talk((6,9)); s.story()
     for t in ((9,9),(6,9),(8,8)): s.talk(t); s.story()
     s.tele((12,11),'right'); s.text(); s.story()
@@ -52,7 +56,7 @@ def prison():
     s.go((14,16)); s.use(2); need(s.flag(36),'cell door'); need(s.leave(to=0xc) is True,'aqueduct')
 @leg
 def aqueduct1():
-    s.leave(to=0xd); s.story(); s.clear(); need(s.leave(to=0xe) is True,'lockway'); s.story(); s.clear(until=lambda:s.pos[1]<9 and not s.path((61,20)) and s.pos[0]>54); s.tele((61,9),'down',500); s.clear(); need(s.leave(to=0xf) is True,'hall'); s.story(); s.clear(); need(s.leave(to=0x11) is True,'doorway')
+    need(door(to=0xd),'the tunnel'); s.story(); s.clear(); need(s.leave(to=0xe) is True,'lockway'); s.story(); s.clear(until=lambda:s.pos[1]<9 and not s.path((61,20)) and s.pos[0]>54); s.tele((61,9),'down',500); s.clear(); need(s.leave(to=0xf) is True,'hall'); s.story(); s.clear(); need(s.leave(to=0x11) is True,'doorway')
 @leg
 def aqueduct2():
     for _ in range(4):
@@ -79,7 +83,7 @@ def lilly():
     s.climb((57,52)); s.go((32,44)); s.outside('down'); p.run('',100); s.text(); s.story(until=lambda:s.scene==6); s.story(); need(s.scene==6,'home again')
     s.stairs[6]={(3,8),(3,23)}; s.climb((3,23)); s.story(); s.chat(rounds=2); s.climb((3,8)); s.story(); door(to=1); s.story()
     for t in (5,4,3): need(door(to=t),'house'); s.story(); s.chat(); door(to=1); s.story()
-    need(door(to=6),'to Lilly'); s.story(); s.chat(until=lambda:s.scene==0x15); s.text(); need(s.scene==0x15,'Itory valley'); s.use(9); s.story(); p.run('',300); s.story(); need(s.flag(43),'the village appears')
+    need(door(to=6),'to Lilly'); s.story(); s.chat(until=lambda:s.scene==0x15); s.text(); arrive(0x15); need(s.scene==0x15,'Itory valley'); s.use(9); s.story(); p.run('',300); s.story(); need(s.flag(43),'the village appears')
 @leg
 def itory():
     for q in ((58,42),(64,42)): s.go(q); s.text(); s.story()
@@ -259,7 +263,7 @@ def mine3():
     p.run('',200); s.story(); need(door(k=2),'the three brothers'); s.story(); s.unchain(); p.run('',300); s.story(); need(13 in s.items(),'memory melody')
 @leg
 def lance():
-    s.story(); need(door(k=0),'back'); s.story(); need(door(to=0x42),'up'); s.story(); need(door(k=2),'lift'); s.story(); s.go((4,8)); p.run('',1300); s.settle(); need(s.pos[0]>80,'lift back'); need(door(k=0),'passage'); s.story(); need(door(k=0),'main chamber'); s.story(); need(door(to=0x3e),'entrance'); s.story(); s.go((11,59)); s.outside('down'); need(s.travel('Freejia'),'Freejia')
+    s.story(); need(door(k=0),'back'); s.story(); need(door(to=0x42),'up'); s.story(); need(door(k=2),'lift'); s.story(); gone(0,lambda:(s.go((4,8)),p.run('up',20),p.run('',1100),s.settle()),lambda:s.pos[0]>80,'lift back'); need(door(k=0),'passage'); s.story(); need(door(k=0),'main chamber'); s.story(); need(door(to=0x3e),'entrance'); s.story(); s.go((11,59)); s.outside('down'); need(s.travel('Freejia'),'Freejia')
     s.story(); need(door(to=0x39),'hotel'); s.story(); s.chat(until=lambda:s.flag(2)); s.go((23,27)); s.use(13); p.run('',300); s.story(); need(13 not in s.items(),'memory melody'); s.chat(rounds=3,until=lambda:s.scene!=0x39); p.run('',900); s.settle(); s.story(); need(s.scene==0x49,"Neil's cottage")
     for _ in range(4):
         s.bump((4,8),'up'); s.chat(until=lambda:p.w(0xaa6)==15)
@@ -336,7 +340,7 @@ def garden3():          # the west wing: leaps between the gardens; Freedan and 
     for q in ((44,54),(43,56),(46,55)):
         if s.knight((49,55),q,'right',lim=14000): break
     s.loot(); need(BALL()==3,'third ball')
-    s.go((50,56)); need(s.leave(k=2) is True or s.scene==0x54,'back to the underside'); s.story(); need(s.leave(k=3) is True,'upper garden'); s.story(); s.clear(lim=2500)
+    s.go((50,56)); need(s.leave(k=3) is True or s.scene==0x54,'back to the underside'); s.story(); need(s.leave(k=3) is True,'upper garden'); s.story(); s.clear(lim=2500)
     need(s.vault([(4,3),(4,2),(5,3),(4,4)],'right',lambda:s.pos[0]>40,13),'leap east'); need(door(to=0x4c),'pond')
 @leg
 def garden4():          # the south-east wing as Freedan
@@ -354,7 +358,11 @@ def viper():
     p.run('',300); s.story(); s.chat(until=lambda:s.scene==0x5a,rounds=6); p.run('',600); s.story(); need(s.scene==0x5a,'the palace under the sea')
 def nooks(*L):
     for q in L: need(s.nook(q),'inner door %d,%d'%q)
-def through(k): need(s.leave(k=k) is True,'door %d'%k); s.story()
+def through(k):          # by exit k; somebody in the way is waited for or beaten
+    for i in range(5):
+        if s.leave(k=k) is True: s.story(); return
+        s.p.run('',90); s.text(); s.unring(); s.clear(lim=1500); s.unring()
+    need(False,'door %d'%k)
 @leg
 def seabed():          # the palace under the sea: the friends, the stone in the coffin, the fountain, the key
     through(2); s.chat(); s.loot(); through(0); nooks((55,6),(14,36),(55,55)) if False else nooks((55,6),(9,36)); s.loot(); nooks((9,23),(14,36)); through(4); s.chat(); need(s.scene==0x5b,'Lilly'); through(2); nooks((55,55),(43,72)); through(1); nooks((56,21))
@@ -363,7 +371,7 @@ def seabed():          # the palace under the sea: the friends, the stone in the
             if s.path(q) is None or t[0]==44 and 17 in s.items(): continue
             s.bump(q,d); p.run('',200); s.settle(); s.story()
     need(17 in s.items(),'the stone'); nooks((56,7),(53,21),(21,39)); s.clear(lim=4000); through(2); s.chat(); through(3); need(s.leave(k=1) is True,'fountain'); s.story(); s.go((15,18)); s.use(17,'down'); p.run('',900); s.story(); need(s.flag(0x70),'the water is clean'); through(0)
-    nooks((21,55),(53,39),(56,21)); through(0); nooks((43,88),(55,72),(25,55))
+    nooks((21,55),(53,39)); through(0); nooks((43,88),(55,72),(25,55))
     for _ in range(6):
         if 16 in s.items(): break
         s.chat(rounds=1); p.run('',120)
@@ -374,7 +382,14 @@ def mu1():          # Mu: rings of light in the passages, the first Statue of Ho
     through(1); s.unring(); through(6); s.go((8,8)); s.use(18,'up'); p.run('',900); s.story(); need(18 not in s.items(),'the water falls')
 @leg
 def mu2():          # up the steep slope, against the clock past the posts, the Psycho Slider, the second statue
-    through(0); through(0); s.unring(); s.clear(lim=3000); through(4); s.darkspace(None,None,record=True) if s.scene==0xe6 else 0; s.unring(); through(2); s.go((33,33)); need(s.thrown((33,33),lambda:s.pos[1]<23,n=40),'up the slope'); s.clear(lim=3000); through(4); through(5)
+    through(0); through(0); s.unring(); s.clear(lim=3000); through(4); s.darkspace(None,None,record=True) if s.scene==0xe6 else 0; s.unring(); through(2); ok=False
+    for k in range(10):          # thrown up by the ring of light; not down again after the creatures
+        if s.leave(k=4) is True: ok=True; break
+        if True:
+            if not any(a['pc']==0x869d6f and a['t']==(33,36) for a in s.actors()):          # the ring has slipped: out and in again
+                s.leave(k=1); s.story(); s.leave(k=2); s.story()
+            p.run('',37*k%200); s.heal(); s.go((33,33)); s.thrown((33,33),lambda:s.pos[1]<23,n=2); s.heal()
+    need(ok or s.leave(k=4) is True,'up the slope and on'); s.story(); through(5)
     for _ in range(6):
         s.sprint((23,37),'left',[('up',354),('right',416),('down',640)])
         if s.pos[1]>38: break
@@ -791,9 +806,15 @@ if __name__=='__main__':
         Image.fromarray(np.ascontiguousarray(q.pic())).resize((256,144 if kind=='port' else 224)).save('%s/pics/%07d_%02x.png'%(q.d,q.f,s.scene)); q.watch=watch
     p.watch=watch
     for f in LEGS[i0:]:
-        t=p.f
-        try: f()
-        except (Fail,Dead) as e: print('FAILED',f.__name__,repr(e),s.info() if not isinstance(e,Dead) else ''); p.watch=None; 
+        t=p.f; e=None; prev='leg_'+names[names.index(f.__name__)-1]
+        for go_ in range(3):          # some places need luck: again from the start of the leg, a little later
+            try: f(); e=None; break
+            except Fail as x:
+                e=x; print('attempt',go_+1,'of',f.__name__,repr(x),s.info(),flush=True)
+                if f is LEGS[0] or go_==2: break
+                p.load(prev); s.bad={}; s.used={}; s.struck=set(); s.looted=set(); p.run('',37*(go_+1))
+            except Dead as x: e=x; break
+        if e: print('FAILED',f.__name__,repr(e),s.info() if not isinstance(e,Dead) else ''); p.watch=None
         else:
             p.save('leg_'+f.__name__); print('leg',f.__name__,'ok',p.f-t,'frames',s.info(),flush=True)
             if f.__name__==last: break

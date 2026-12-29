@@ -111,7 +111,7 @@ class IOG:
                 w=s.words(); seen[w]=seen.get(w,0)+1; s.text()
                 if seen[w]>4 and w: return False          # somebody who will not let him go
                 continue
-            if not until and p.w(0x9aa) and s.obeys(): return True          # (tries a few steps)
+            if not until and s.scene!=0xfe and p.w(0x9aa) and s.obeys(): return True          # (tries a few steps; on the world map he is on his way)
             p.run(press,12); p.run('',8)
         return False
     def heal(s):
@@ -340,7 +340,7 @@ class IOG:
         p.run('',90); L=[x for x in s.words().split(' / ')]; i=next((k for k,x in enumerate(L) if name.lower() in x.lower()),0); s.log('map',L,'->',i)
         if not i: return False
         for _ in range(i-1): p.tap('down',6,20)
-        if not L[i].strip('! ').lower().startswith(name.lower()): p.tap('right',6,20)          # the second column
+        if name.lower() not in L[i].strip('! ').lower().split(' ')[0] and not L[i].strip('! ').lower().startswith(name.lower()): p.tap('right',6,20)          # the second column
         m=s.scene; p.tap(s.ok,5,30); p.run('',4000,stop=[(0x644,'~',0,2)]); s.settle(); s.story(); s.log('arrived in %02x'%s.scene,s.pos); return s.scene!=m
     def flags(s): return {i for i in range(256) if s.flag(i)}
     def chat(s,until=None,rounds=1,skip=()):
