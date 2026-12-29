@@ -445,6 +445,9 @@ def windvale():          # three stones into the chasm; back to the king: he may
     TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=0); s.story(); need(s.map==0x51,'the cave')
     for q in ((6,7),(12,7),(11,8)): need(stone(*q),'the stone at %s'%(q,)); s.go((8,6)); p.run('up',12); p.run('a',6); p.run('',150); s.story()
     s.leave(to=0x50); s.story(); need(person(2,6,6,10),'the gull'); flight(0x4c,0x4d); king()
+@leg
+def safarium():          # on the wind to the land of the animals: empty
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.go((35,28)); need(person(33,32,37,34),'the gull'); flight(0x53)
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=(Emu if kind=='emu' else Play)('tn','t_full_'+kind); s=TN(p); s.echo=True; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
