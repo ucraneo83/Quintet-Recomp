@@ -32,6 +32,18 @@ typedef struct QmItem {
   int restart;                       /* the change counts from the next start on */
 } QmItem;
 
+/* The colours of the menu, 0xRRGGBB. All of them count: a palette is complete or not there. */
+typedef struct QmPalette {
+  uint32_t bg, stripe;               /* background and its fine lines */
+  uint32_t row;                      /* behind the selected row; also the empty part of the slider */
+  uint32_t text, mid, dim;           /* labels; OFF and thin lines; hints */
+  uint32_t title;                    /* title and help */
+  uint32_t value, on;                /* arrows, values, headings; ON */
+  uint32_t alarm, shadow;            /* "press again"; the shadow of the letters */
+  uint32_t frame;                    /* the outer frame */
+  uint32_t sel, sel_value, sel_off;  /* on the selected row: label and marks; values; OFF */
+} QmPalette;
+
 typedef struct QmGame {
   const char *ini;                   /* the menu's own settings, a file beside config.ini */
   int shapes;
@@ -41,10 +53,14 @@ typedef struct QmGame {
   int shape_rules;                   /* the shape stored here decides at every start, not the launcher */
   const QmItem *wide_items; int n_wide_items;
   const QmItem *items; int n_items;  /* GAME OPTIONS */
+  /* ACCESSIBILITY. flash_set: the host's flash guard, 0 = off or its step limit; NULL: no such rows. */
+  void (*flash_set)(int limit);
+  const QmItem *access_items; int n_access_items;
   /* The game's own lines in the ini: ini_key returns 1 for a key it knows. */
   int (*ini_key)(const char *key, int value);
   void (*ini_write)(FILE *f);
   const char *(*translate)(const char *english);   /* NULL result: keep the English text */
+  const QmPalette *palette;          /* NULL: the menu's own colours */
 } QmGame;
 
 void Qm_Install(const QmGame *game);

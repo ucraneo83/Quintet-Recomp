@@ -28,7 +28,8 @@ Each game's `README.txt` in [`release/`](release) lists its builds and changes; 
 - Unmodified US and European cartridge ROMs, also inside a zip file
 - Freezes, crashes and hanging music fixed
 - A stick that behaves like a D-pad
-- One settings menu for all three games, over the paused game
+- One settings menu for all three games, over the paused game, in the colours of each game's title screen
+- Reduced flashing (off by default, on the menu's ACCESSIBILITY page): calms repeated flashing of the whole picture; no guarantee of safety
 - Music packs (MSU-1) in all three games
 
 The full list is in [`docs/STATUS.md`](docs/STATUS.md).

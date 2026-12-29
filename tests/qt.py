@@ -15,7 +15,7 @@ def run(g,tag,script,files=None,env=None,gl=1,timeout=100,keep=None,cfg=None):
             if os.path.isdir(s): shutil.copytree(s,f'{b}/{x}')
         open(b+'/config.ini','w').write(cfg or CFG%(('OpenGL','opengl') if gl else ('SDL','software')))
         for k,v in (files or {}).items(): os.makedirs(os.path.dirname(b+'/'+k),exist_ok=True); open(b+'/'+k,'wb').write(v if isinstance(v,bytes) else v.encode())
-        subprocess.run(['cp','-l',f'{H}/{bd}/build-rc/{ex}',b+'/'+ex],check=True)
+        subprocess.run(['cp','-l',(env or {}).get('OLDEXE') or f'{H}/{bd}/build-rc/{ex}',b+'/'+ex],check=True)
     for x in ('dump','win'): shutil.rmtree(f'{d}/{x}',ignore_errors=True); os.makedirs(f'{d}/{x}')
     if g=='iog': script=script.replace('loadstate 2','loadstate 1')   # Gaia's script knows one slot
     open(d+'/s.txt','w').write(script)
@@ -36,8 +36,8 @@ def ini(d,g): p=d+'/app/'+('sb_menu.ini' if g=='sb' else 'menu.ini'); return ope
 LOAD='wait 30\nloadstate 2\nwait %d\ndump a\nquit\n'
 if __name__=='__main__':
     # every page once
-    S={'sb':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s',
-       'iog':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s'+'DDDDDDDDDDD.s','tn':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s'}
+    S={'sb':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DA.sA.sDA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s',
+       'iog':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DA.sA.sDA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s'+'DDDDDDDDDDD.s','tn':'s'+'A.s'+'DDDDDDDA.sB.B'+'DA.sB'+'DA.sA.sDA.sB'+'DDA.s'+'DA.sBUA.sBB'+'DA.s'}
     def go(g): f=seed(g); return g,run(g,'pages',LOAD%200,files=f,env={'QM_OPEN':'90','QM_SCRIPT':S[g],'VGRAB':'40'})
     with T(3) as p: R=list(p.map(go,G))
     rows=[]

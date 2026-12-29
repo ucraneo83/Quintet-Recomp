@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..3171380 100644
+index e25d8d9..6a626e4 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc18
++1.2.0-rc19
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -2043,6 +2043,50 @@ index 2595ce3..b7e3e08 100644
      if (p && p->window) SDL_GL_SwapWindow(p->window);
  }
  
+diff --git a/recomp-ui/src/common/launcher_theme.h b/recomp-ui/src/common/launcher_theme.h
+index 5de54cf..1420beb 100644
+--- a/recomp-ui/src/common/launcher_theme.h
++++ b/recomp-ui/src/common/launcher_theme.h
+@@ -308,22 +308,23 @@ static inline LauncherTheme launcher_theme_cdi(void) {
+ // the one bold accent (primary action), sky blue marks headings.
+ static inline LauncherTheme launcher_theme_gunman(void) {
+     LauncherTheme t = launcher_theme_default();
+-    t.background      = lng_rgba(0.051f, 0.055f, 0.094f, 1.0f); // #0D0E18
+-    t.background2     = lng_rgba(0.102f, 0.110f, 0.173f, 1.0f); // #1A1C2C
+-    t.panel           = lng_rgba(0.102f, 0.110f, 0.173f, 1.0f); // #1A1C2C
+-    t.panel_hovered   = lng_rgba(0.200f, 0.235f, 0.341f, 1.0f); // #333C57
+-    t.control         = lng_rgba(0.200f, 0.235f, 0.341f, 1.0f); // #333C57
+-    t.control_hovered = lng_rgba(0.271f, 0.322f, 0.478f, 1.0f); // #45527A
+-    t.border          = lng_rgba(0.337f, 0.424f, 0.525f, 1.0f); // #566C86
+-    t.accent          = lng_rgba(1.000f, 0.804f, 0.459f, 1.0f); // #FFCD75 gold
+-    t.accent_dim      = lng_rgba(0.937f, 0.490f, 0.341f, 1.0f); // #EF7D57 orange
+-    t.accent_text     = lng_rgba(0.102f, 0.110f, 0.173f, 1.0f); // dark ink on gold
+-    t.accent2         = lng_rgba(0.255f, 0.651f, 0.965f, 1.0f); // #41A6F6 sky blue
+-    t.text            = lng_rgba(0.957f, 0.957f, 0.957f, 1.0f); // #F4F4F4
+-    t.text_muted      = lng_rgba(0.580f, 0.690f, 0.761f, 1.0f); // #94B0C2
+-    t.good            = lng_rgba(0.655f, 0.941f, 0.439f, 1.0f); // #A7F070
+-    t.warn            = lng_rgba(1.000f, 0.804f, 0.459f, 1.0f); // #FFCD75
+-    t.focus_ring      = lng_rgba(1.000f, 0.804f, 0.459f, 1.0f); // gold
++    // The colours of Soul Blazer's title screen.
++    t.background      = lng_rgba(0x00 / 255.0f, 0x00 / 255.0f, 0x00 / 255.0f, 1.0f); // #000000
++    t.background2     = lng_rgba(0x0D / 255.0f, 0x0C / 255.0f, 0x12 / 255.0f, 1.0f); // #0D0C12
++    t.panel           = lng_rgba(0x15 / 255.0f, 0x14 / 255.0f, 0x1C / 255.0f, 1.0f); // #15141C
++    t.panel_hovered   = lng_rgba(0x25 / 255.0f, 0x24 / 255.0f, 0x2F / 255.0f, 1.0f); // #25242F
++    t.control         = lng_rgba(0x31 / 255.0f, 0x30 / 255.0f, 0x42 / 255.0f, 1.0f); // #313042
++    t.control_hovered = lng_rgba(0x42 / 255.0f, 0x51 / 255.0f, 0x63 / 255.0f, 1.0f); // #425163
++    t.border          = lng_rgba(0x4A / 255.0f, 0x59 / 255.0f, 0x73 / 255.0f, 1.0f); // #4A5973
++    t.accent          = lng_rgba(0xEF / 255.0f, 0x8E / 255.0f, 0x21 / 255.0f, 1.0f); // #EF8E21
++    t.accent_dim      = lng_rgba(0xE7 / 255.0f, 0x61 / 255.0f, 0x21 / 255.0f, 1.0f); // #E76121
++    t.accent_text     = lng_rgba(0x31 / 255.0f, 0x08 / 255.0f, 0x00 / 255.0f, 1.0f); // #310800
++    t.accent2         = lng_rgba(0x9C / 255.0f, 0xCF / 255.0f, 0xFF / 255.0f, 1.0f); // #9CCFFF
++    t.text            = lng_rgba(0xFF / 255.0f, 0xFF / 255.0f, 0xFF / 255.0f, 1.0f); // #FFFFFF
++    t.text_muted      = lng_rgba(0x94 / 255.0f, 0xA6 / 255.0f, 0xB5 / 255.0f, 1.0f); // #94A6B5
++    t.good            = lng_rgba(0xA7 / 255.0f, 0xF0 / 255.0f, 0x70 / 255.0f, 1.0f); // #A7F070
++    t.warn            = lng_rgba(0xFF / 255.0f, 0xCD / 255.0f, 0x75 / 255.0f, 1.0f); // #FFCD75
++    t.focus_ring      = lng_rgba(0xFF / 255.0f, 0xD7 / 255.0f, 0x21 / 255.0f, 1.0f); // #FFD721
+     t.radius_sm = 0.0f; t.radius_lg = 0.0f;                     // square pixels
+     t.row_height = 40.0f;
+     t.font_body = 16.0f; t.font_title = 32.0f; t.font_small = 16.0f;
 diff --git a/recomp-ui/src/common/rom_zip.h b/recomp-ui/src/common/rom_zip.h
 new file mode 100755
 index 0000000..99fc2fb
@@ -2350,6 +2394,67 @@ index 11695f5..a6c6879 100644
  #define SNES_CONFIG_LEGACY_DEADZONE  3277    /* the previous 10% default: migrated to the new one */
  // Persist the launcher-editable settings back into `filename` (or config.ini)
  // with a surgical, comment-preserving in-place update. Called after the GUI
+diff --git a/snesrecomp/runner/src/desktop/flash_flicker.h b/snesrecomp/runner/src/desktop/flash_flicker.h
+new file mode 100644
+index 0000000..fab44b9
+--- /dev/null
++++ b/snesrecomp/runner/src/desktop/flash_flicker.h
+@@ -0,0 +1,55 @@
++/*
++ * Is the whole picture flickering? A helper in front of recomp-ui's flash guard (recomp_flash_guard.h).
++ *
++ * The guard limits how far the average colour moves from one shown frame to the next. What the player sees of a
++ * flicker is that step times the frames each half lasts: at 12 of 255 and four frames a half (7.5 flashes a second)
++ * 47 of 255 are left, almost twice the 10 % from which WCAG 2.3.1 counts a flash. So while the picture goes to and
++ * fro, the host gives the guard a much smaller step (kFlickerStep); 2 of 255 keeps even three flashes a second
++ * (ten frames a half) below that line. A cut, a fade or a single flash is no flicker and changes nothing here.
++ *
++ * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0.
++ */
++#pragma once
++#include <stddef.h>
++#include <stdint.h>
++
++enum { kFlickerStep = 2, kFlickerSwing = 20, kFlickerSlack = 6, kFlickerGap = 30, kFlickerHold = 45 };
++
++typedef struct FlashFlicker {
++  int valid, hold, since;            /* frames the flicker still counts; frames since the last big turn */
++  int low[3], high[3], dir[3];       /* per colour: the range since the last turn, and where it is going */
++} FlashFlicker;
++
++/* One frame as the game drew it, BGRA. Returns non-zero while the picture flickers. */
++static inline int FlashFlicker_Frame(FlashFlicker *f, const uint8_t *px, int w, int h, size_t pitch) {
++  uint64_t sum[3] = { 0, 0, 0 };
++  long n = 0;
++  int turn = 0;
++  for (int y = 0; y < h; y += 2)
++    for (int x = 0; x < w; x += 2, n++) {
++      const uint8_t *p = px + (size_t)y * pitch + (size_t)x * 4;
++      sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
++    }
++  if (!n) return 0;
++  for (int c = 0; c < 3; c++) {
++    const int v = (int)(sum[c] / (uint64_t)n);
++    if (!f->valid) { f->low[c] = f->high[c] = v; f->dir[c] = 0; continue; }
++    if (v > f->high[c]) f->high[c] = v;
++    if (v < f->low[c]) f->low[c] = v;
++    if (f->dir[c] >= 0 && v <= f->high[c] - kFlickerSlack) {        /* it was rising and comes back down */
++      if (f->dir[c] && f->high[c] - f->low[c] >= kFlickerSwing) turn = 1;
++      f->dir[c] = -1; f->low[c] = v;
++    } else if (f->dir[c] <= 0 && v >= f->low[c] + kFlickerSlack) {
++      if (f->dir[c] && f->high[c] - f->low[c] >= kFlickerSwing) turn = 1;
++      f->dir[c] = 1; f->high[c] = v;
++    }
++  }
++  f->valid = 1;
++  if (f->hold > 0) f->hold--;
++  if (f->since < 1000) f->since++;
++  if (turn) {
++    if (f->since <= kFlickerGap) f->hold = kFlickerHold;            /* the second turn within half a second */
++    f->since = 0;
++  }
++  return f->hold > 0;
++}
 diff --git a/snesrecomp/runner/src/desktop/glsl_shader.c b/snesrecomp/runner/src/desktop/glsl_shader.c
 index 54f2464..f047bb0 100644
 --- a/snesrecomp/runner/src/desktop/glsl_shader.c
@@ -2377,7 +2482,7 @@ index 54f2464..f047bb0 100644
    // Store the input frame in the prev array, and extract the next one.
    if (gs->max_prev_frame != 0) {
 diff --git a/snesrecomp/runner/src/desktop/host_api.h b/snesrecomp/runner/src/desktop/host_api.h
-index 10fe0b5..76bea08 100644
+index 10fe0b5..944e533 100644
 --- a/snesrecomp/runner/src/desktop/host_api.h
 +++ b/snesrecomp/runner/src/desktop/host_api.h
 @@ -39,6 +39,8 @@ bool snesrecomp_host_frame_is_live(void);
@@ -2389,7 +2494,17 @@ index 10fe0b5..76bea08 100644
  
  /* Enables or disables fullscreen/borderless mode from dependent project code.
   * Clamps mode to {0,1}: 0 = windowed, 1 = borderless
-@@ -104,3 +106,12 @@ void snesrecomp_set_window_scale(int scale);
+@@ -78,6 +80,9 @@ void snesrecomp_set_frame_blend(int enabled);
+ 
+ /* The frame blending currently in effect: 0 = off, 1 = on. */
+ int snesrecomp_get_frame_blend(void);
++/* Reduced flashing: the largest step of the average colour from one shown frame to the next (recomp_flash_guard.h); 0 = off. */
++void snesrecomp_set_flash_guard(int limit);
++int snesrecomp_get_flash_guard(void);
+ 
+ /* GLSL shader preset, e.g. "assets/shaders/crt-fast.glslp"; "" turns it off.
+  * Applied on the next presented frame. Persisted in config.ini. Shaders only
+@@ -104,3 +109,12 @@ void snesrecomp_set_window_scale(int scale);
  /* The window scale currently in effect: 1..kMaxWindowScale (10).  Ignored
   * while the window is fullscreen, but it is what the windowed window uses. */
  int snesrecomp_get_window_scale(void);
@@ -2403,7 +2518,7 @@ index 10fe0b5..76bea08 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..2fed1c4 100644
+index 280c1b5..95d3301 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -2414,7 +2529,17 @@ index 280c1b5..2fed1c4 100644
  #include <stdlib.h>
  #include <string.h>
  #include <stdint.h>
-@@ -481,6 +482,7 @@ void snesrecomp_desktop_set_widescreen(int enabled) {
+@@ -87,6 +88,9 @@
+ #include "hd_host_mod.h"
+ #include "launcher_video.h"
+ #include "launcher_profile.h"  /* launcher_profile_apply("snes", &gi) */
++#include "recomp_flash_guard.h"
++#include "flash_flicker.h"
++
+ /* The shared presentation blend is recomp-ui's (src/recomp_frame_blend.h,
+  * master since 2026-09). A project pinned to an older recomp-ui builds
+  * without it and simply gets no Frame blending row. */
+@@ -481,6 +485,7 @@ void snesrecomp_desktop_set_widescreen(int enabled) {
    WriteConfigFile(g_active_config_file);
  }
  
@@ -2422,7 +2547,7 @@ index 280c1b5..2fed1c4 100644
  void snesrecomp_set_fullscreen(int mode)
  {
      if (mode < 0) mode = 0;
-@@ -493,6 +495,7 @@ void snesrecomp_set_fullscreen(int mode)
+@@ -493,6 +498,7 @@ void snesrecomp_set_fullscreen(int mode)
      SDL_SetWindowFullscreen(g_window, want);
      g_cursor = (want == 0);
      snesrecomp_sdl_show_cursor(g_cursor);
@@ -2430,7 +2555,54 @@ index 280c1b5..2fed1c4 100644
  }
  
  int snesrecomp_get_fullscreen(void)
-@@ -644,6 +647,55 @@ static void ConsoleReset(void) {
+@@ -611,6 +617,36 @@ static RecompFrameBlend *g_blend;
+ /* The simulated frame whose picture the blend is currently keeping. */
+ static unsigned g_blend_frame;
+ #endif
++/* Reduced flashing: recomp-ui's flash guard on the finished picture, so on pixels on their way to the screen and
++ * nothing the game can see. 0 = off, and then the picture takes the same way as before. The guard counts frames:
++ * it sees every simulated frame once, and a frame shown again is the picture already filtered.
++ * How it is connected follows U.N. Squadron's src/reduced_flashing.c. */
++static RecompFlashGuard *g_flash;
++static int g_flash_limit;
++static unsigned g_flash_frame;
++static bool g_flash_kept;
++static FlashFlicker g_flicker;
++void snesrecomp_set_flash_guard(int limit) {
++  if (limit > 0 && !g_flash) g_flash = recomp_flash_guard_create();
++  g_flash_limit = limit > 0 && g_flash ? limit : 0;
++  if (limit > 0 && !g_flash) fprintf(stderr, "[video] reduced flashing unavailable (out of memory)\n");
++  if (g_flash_limit) recomp_flash_guard_set_limit(g_flash, g_flash_limit);
++  recomp_flash_guard_reset(g_flash);
++  g_flash_kept = false;
++  memset(&g_flicker, 0, sizeof g_flicker);
++}
++int snesrecomp_get_flash_guard(void) { return g_flash_limit; }
++static void FlashGuardApply(uint8 *pixels, int pitch, int w, int h) {
++  if (g_flash_kept && g_present_frame == g_flash_frame && w == g_frozen_w && h == g_frozen_h) {
++    for (int y = 0; y < h; y++) memcpy(pixels + (size_t)y * (size_t)pitch, g_frozen_frame + (size_t)y * (size_t)w * 4, (size_t)w * 4);
++    return;
++  }
++  recomp_flash_guard_set_limit(g_flash, FlashFlicker_Frame(&g_flicker, pixels, w, h, (size_t)pitch) ? kFlickerStep : g_flash_limit);
++  recomp_flash_guard_apply(g_flash, pixels, w, h, (size_t)pitch);
++  g_flash_frame = g_present_frame;
++  g_flash_kept = true;
++}
++
+ static void FrameBlendConfigure(void) {
+ #if defined(SNESRECOMP_HOST_HAS_BLEND)
+   if (g_config.frame_blend && !g_blend) g_blend = recomp_frame_blend_create();
+@@ -633,6 +669,9 @@ static void GameReset(void) {
+   if (g_blend) recomp_frame_blend_reset(g_blend);   /* never blend across a jump */
+   g_blend_frame = 0;
+ #endif
++  recomp_flash_guard_reset(g_flash);
++  g_flash_kept = false;
++  memset(&g_flicker, 0, sizeof g_flicker);
+   g_reset_clock = true;
+ }
+ 
+@@ -644,6 +683,55 @@ static void ConsoleReset(void) {
    GameReset();
  }
  
@@ -2486,7 +2658,32 @@ index 280c1b5..2fed1c4 100644
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
   * behaviour of a build that never had this control. "opengl" is the
-@@ -2324,6 +2376,7 @@ static void RunGameMenuLoop(bool *running) {
+@@ -1544,6 +1632,7 @@ static void DrawPpuFrameWithPerf(void) {
+   const bool blending = g_config.frame_blend && g_blend &&
+                         frame_bytes <= (size_t)kPpuMaxFrameWidth * 4u * 240u;
+   staged |= blending;
++  staged |= g_flash_limit && frame_bytes <= sizeof(g_frame_stage);   /* it reads what it writes */
+ #endif
+   if (staged) {
+     pixel_buffer = g_frame_stage;
+@@ -1587,6 +1676,7 @@ static void DrawPpuFrameWithPerf(void) {
+     }
+   }
+ #endif
++  if (g_flash_limit) FlashGuardApply(pixel_buffer, pitch, g_snes_width * render_scale, g_snes_height * render_scale);
+   /* Keep a copy of what was just presented. An overlay freezes the guest, and
+    * the backdrop behind it has to come from somewhere that is NOT another
+    * call to the game's draw_ppu_frame -- that runs guest code, so calling it
+@@ -1607,7 +1697,7 @@ static void DrawPpuFrameWithPerf(void) {
+   }
+   const SnesHdFrame *hd = NULL;
+   SnesHdView hd_view;
+-  if (g_config.mode7.enabled && !g_config.frame_blend) {
++  if (g_config.mode7.enabled && !g_config.frame_blend && !g_flash_limit) {
+     hd = g_game->hd_frame ? g_game->hd_frame() :
+          !g_custom_frame ? SnesHdCaptureFrame(g_hd_capture) : NULL;
+   }
+@@ -2324,6 +2414,7 @@ static void RunGameMenuLoop(bool *running) {
    }
    g_game_menu_active = false;
    g_overlay_modal = false;
@@ -2494,7 +2691,7 @@ index 280c1b5..2fed1c4 100644
    ResetAudioTimeline();
    SetAudioPaused(g_paused);
    OverlayNoteClosed();
-@@ -2638,6 +2691,70 @@ static void dump_cpu_state(void) {
+@@ -2638,6 +2729,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -2565,7 +2762,7 @@ index 280c1b5..2fed1c4 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3484,6 +3601,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3484,6 +3639,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -2573,7 +2770,7 @@ index 280c1b5..2fed1c4 100644
  #ifdef __ANDROID__
    /* All relative I/O (config.ini, rom.cfg, saves/, last_run_report.json)
     * lands in the app's external files dir, which is adb-pushable. */
-@@ -3612,6 +3730,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3612,6 +3768,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -2585,7 +2782,7 @@ index 280c1b5..2fed1c4 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -3642,7 +3765,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3642,7 +3803,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -2594,7 +2791,7 @@ index 280c1b5..2fed1c4 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -3922,6 +4045,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3922,6 +4083,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -2602,7 +2799,7 @@ index 280c1b5..2fed1c4 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4278,15 +4402,23 @@ error_reading:;
+@@ -4278,15 +4440,23 @@ error_reading:;
        if (HandleDeviceEvent(&event))
          continue;
        switch (event.type) {
@@ -2628,7 +2825,7 @@ index 280c1b5..2fed1c4 100644
            g_paused = 0; blur_paused = 0;
          }
          break;
-@@ -4329,8 +4461,14 @@ error_reading:;
+@@ -4329,8 +4499,14 @@ error_reading:;
          break;
        }
      }
@@ -2643,7 +2840,7 @@ index 280c1b5..2fed1c4 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4647,6 +4785,7 @@ error_reading:;
+@@ -4647,6 +4823,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -2651,7 +2848,7 @@ index 280c1b5..2fed1c4 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +4947,7 @@ error_reading:;
+@@ -4808,6 +4985,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -2659,7 +2856,7 @@ index 280c1b5..2fed1c4 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5041,8 +5181,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5041,8 +5219,8 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -2670,7 +2867,7 @@ index 280c1b5..2fed1c4 100644
      if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
      return;
    }
-@@ -5280,6 +5420,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
+@@ -5280,6 +5458,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
  }
  int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
  
@@ -2696,7 +2893,7 @@ index 280c1b5..2fed1c4 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5288,46 +5447,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5288,46 +5485,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -3903,10 +4100,10 @@ index 73073ae..7ac2487 100644
  }
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..cdbad8c
+index 0000000..ac7251b
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,847 @@
+@@ -0,0 +1,900 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -3935,18 +4132,27 @@ index 0000000..cdbad8c
 +#define LW 256
 +#define LH 224
 +
-+/* Palette (Sweetie-16 inspired). */
-+#define C_BG     0xFF1A1C2Cu
-+#define C_BG2    0xFF333C57u
-+#define C_STRIPE 0xFF1E2133u
-+#define C_LIGHT  0xFFF4F4F4u
-+#define C_MID    0xFF566C86u
-+#define C_DIM    0xFF94B0C2u
-+#define C_GOLD   0xFFFFCD75u
-+#define C_BLUE   0xFF41A6F6u
-+#define C_GREEN  0xFFA7F070u
-+#define C_RED    0xFFEF7D57u
-+#define C_SHADOW 0xFF0B0C16u
++/* The menu's own palette (Sweetie-16 inspired); a game may bring one of its own (QmGame.palette). */
++static const QmPalette kColours = {
++  .bg = 0x1A1C2C, .stripe = 0x1E2133, .row = 0x333C57, .text = 0xF4F4F4, .mid = 0x566C86, .dim = 0x94B0C2,
++  .title = 0xFFCD75, .value = 0x41A6F6, .on = 0xA7F070, .alarm = 0xEF7D57, .shadow = 0x0B0C16,
++  .frame = 0xF4F4F4, .sel = 0xFFCD75, .sel_value = 0x41A6F6, .sel_off = 0xF4F4F4,
++};
++static const QmPalette *Pal = &kColours;
++#define C_(name) (0xFF000000u | Pal->name)
++#define C_BG     C_(bg)
++#define C_BG2    C_(row)
++#define C_STRIPE C_(stripe)
++#define C_LIGHT  C_(text)
++#define C_MID    C_(mid)
++#define C_DIM    C_(dim)
++#define C_GOLD   C_(title)
++#define C_BLUE   C_(value)
++#define C_GREEN  C_(on)
++#define C_RED    C_(alarm)
++#define C_SHADOW C_(shadow)
++#define C_FRAME  C_(frame)
++#define C_SEL    C_(sel)
 +
 +static const QmGame *G;
 +
@@ -3967,9 +4173,14 @@ index 0000000..cdbad8c
 +static int g_loaded;
 +static int g_shape = kQmShape_Auto;
 +static int g_fps;
++static int g_flash, g_flashmax;               /* reduced flashing: off until the player wants it */
 +static int g_deadzone;                       /* chosen here, percent; 0 = the launcher's value counts */
 +static int g_dzbase;                         /* the launcher's value when it was chosen */
 +static int g_dzlauncher, g_dzset = -1;       /* the launcher's value now; the raw value last put into g_config */
++
++/* recomp_flash_guard.h: 12 keeps a flicker just below what WCAG 2.3.1 counts as flashes
++ * (a single flash passes, as a cut does); 6 also softens single flashes and fades. */
++static void FlashApply(void) { if (G && G->flash_set) G->flash_set(!g_flash ? 0 : g_flashmax ? 6 : 12); }
 +
 +/* CRT filter (GLSL preset assets/shaders/crt.glslp): percentages pushed to the shader as parameters. */
 +static const char kCrtPath[] = "assets/shaders/crt.glslp";
@@ -4009,7 +4220,7 @@ index 0000000..cdbad8c
 +  IniPath(path, sizeof path);
 +  FILE *f = path[0] ? fopen(path, "w") : NULL;
 +  if (!f) return;
-+  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\n", g_shape, g_fps, g_deadzone, g_dzbase);
++  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax);
 +  for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
 +  if (G->ini_write) G->ini_write(f);
 +  fclose(f);
@@ -4034,6 +4245,8 @@ index 0000000..cdbad8c
 +    if (sscanf(line, "%31[a-z0-9]=%d", k, &v) != 2) continue;
 +    if (!strcmp(k, "aspect")) { if (v >= 0 && v < G->shapes) g_shape = v; }
 +    else if (!strcmp(k, "fps")) g_fps = v != 0;
++    else if (!strcmp(k, "flash")) g_flash = v == 1;
++    else if (!strcmp(k, "flashmax")) g_flashmax = v == 1;
 +    else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
 +    else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
 +    else if (G->ini_key && G->ini_key(k, v)) { }
@@ -4042,13 +4255,14 @@ index 0000000..cdbad8c
 +  if (f) fclose(f);
 +  if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
 +  if (g_fps) snes_osd_set_fps_visible(1);
++  if (g_flash) FlashApply();
 +  /* Early Soul Blazer builds shipped crt-fast and crt-accurate; they are one preset now. */
 +  const char *sh = snesrecomp_get_shader();
 +  if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
 +  CrtApply();
 +}
 +
-+void Qm_Install(const QmGame *game) { G = game; }
++void Qm_Install(const QmGame *game) { G = game; Pal = game && game->palette ? game->palette : &kColours; }
 +
 +void Qm_Frame(void) {
 +  static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
@@ -4208,7 +4422,7 @@ index 0000000..cdbad8c
 +
 +/* ── Menu state ──────────────────────────────────────────────────────────── */
 +
-+enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_N };
++enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_N };
 +
 +static struct {
 +  int open, scr, sel[SCR_N], top;   /* top: first visible row of GAME OPTIONS */
@@ -4221,11 +4435,25 @@ index 0000000..cdbad8c
 +  int sx, sy;                       /* stick state */
 +} M;
 +
-+enum { MAIN_PICTURE, MAIN_WIDE, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
++enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
 +enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_BACK, PIC_N };
 +enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_BACK, CTL_N };
 +
++/* ACCESSIBILITY: the rows every game has, then the game's own. */
++static int FlashGet(void *ud) { (void)ud; return g_flash; }
++static void FlashSet(void *ud, int on) { (void)ud; g_flash = on != 0; FlashApply(); }
++static int FlashMaxGet(void *ud) { (void)ud; return g_flashmax; }
++static void FlashMaxSet(void *ud, int max) { (void)ud; g_flashmax = max != 0; FlashApply(); }
++static const char *const kFlashStrength[2] = { "STANDARD", "MAXIMUM" };
++static const QmItem kFlash[] = {
++  { .kind = kQm_Toggle, .label = "REDUCED FLASHING", .help = "SOFTENS REPEATED FLASHES", .get = FlashGet, .set = FlashSet },
++  { .kind = kQm_Choice, .label = "STRENGTH", .help = "MAXIMUM: SINGLE ONES, FADES", .get = FlashMaxGet, .set = FlashMaxSet, .choices = kFlashStrength, .count = 2 },
++};
++static int FlashRows(void) { return G->flash_set ? (int)(sizeof kFlash / sizeof *kFlash) : 0; }
++
 +static const QmItem *ItemAt(int row) {   /* the game's row, or NULL */
++  if (M.scr == SCR_ACCESS && row >= 0 && row < FlashRows()) return &kFlash[row];
++  if (M.scr == SCR_ACCESS && row >= 0 && row < FlashRows() + G->n_access_items) return &G->access_items[row - FlashRows()];
 +  if (M.scr == SCR_WIDE && row >= 1 && row <= G->n_wide_items) return &G->wide_items[row - 1];
 +  if (M.scr == SCR_GAME && row >= 0 && row < G->n_items) return &G->items[row];
 +  return NULL;
@@ -4238,6 +4466,7 @@ index 0000000..cdbad8c
 +  case SCR_WIDE: return G->n_wide_items + 2;
 +  case SCR_CONTROLS: return CTL_N;
 +  case SCR_GAME: return G->n_items + 1;
++  case SCR_ACCESS: return FlashRows() + G->n_access_items + 1;
 +  default: return NB + 2;   /* buttons, reset, back */
 +  }
 +}
@@ -4339,6 +4568,7 @@ index 0000000..cdbad8c
 +    switch (r) {
 +    case MAIN_PICTURE: Enter(SCR_PICTURE); break;
 +    case MAIN_WIDE: Enter(SCR_WIDE); break;
++    case MAIN_ACCESS: Enter(SCR_ACCESS); break;
 +    case MAIN_CONTROLS: Enter(SCR_CONTROLS); break;
 +    case MAIN_GAME: Enter(SCR_GAME); break;
 +    case MAIN_STATES: Close(); snesrecomp_open_savestates(); break;
@@ -4487,7 +4717,7 @@ index 0000000..cdbad8c
 +static void Frame(void) {
 +  Fill(4, 8, 248, 208, C_BG);
 +  for (int y = 10; y < 214; y += 2) Fill(6, y, 244, 1, C_STRIPE);
-+  Box(4, 8, 248, 208, C_LIGHT);
++  Box(4, 8, 248, 208, C_FRAME);
 +  Box(6, 10, 244, 204, C_MID);
 +  static const int cx[4] = { 4, 251, 4, 251 }, cy[4] = { 8, 8, 215, 215 };
 +  for (int i = 0; i < 4; i++) L[cy[i] * LW + cx[i]] = 0;
@@ -4498,21 +4728,25 @@ index 0000000..cdbad8c
 +  if (sel) {
 +    Fill(8, y - 2, 240, 12, C_BG2);
 +    for (int j = 0; j < 7; j++)
-+      for (int k = 0; k <= (j < 4 ? j : 6 - j); k++) L[(y + 1 + j) * LW + 12 + k] = C_GOLD;
++      for (int k = 0; k <= (j < 4 ? j : 6 - j); k++) L[(y + 1 + j) * LW + 12 + k] = C_SEL;
 +  }
-+  Text(24, y, Tr(label), sel ? C_GOLD : c);
++  Text(24, y, Tr(label), sel ? C_SEL : c);
++}
++/* A value's colour, readable on the selected row too. */
++static uint32_t ValueColour(uint32_t c, int sel) {
++  return !sel ? c : c == C_MID ? C_(sel_off) : c == C_BLUE ? C_(sel_value) : c;
 +}
 +static void Choice(int y, const char *v, int sel, uint32_t c) {
 +  char b[64];
 +  snprintf(b, sizeof b, sel ? "< %s >" : "%s", Tr(v));
-+  TextR(y, b, sel && c == C_MID ? C_LIGHT : c);
++  TextR(y, b, ValueColour(c, sel));
 +}
 +static void Toggle(int y, int on, int sel) { Choice(y, on ? "ON" : "OFF", sel, on ? C_GREEN : C_MID); }
 +static void Slider(int y, int pct, int sel) {
 +  const int x = 128, steps = 20;
 +  char b[8];
 +  Box(x, y, steps * 3 + 3, 8, C_MID);
-+  for (int i = 0; i < steps; i++) Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_GOLD : C_BLUE) : C_BG2);
++  for (int i = 0; i < steps; i++) Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_SEL : C_BLUE) : C_BG2);
 +  snprintf(b, sizeof b, "%d%%", pct);
 +  TextR(y, b, C_LIGHT);
 +}
@@ -4524,7 +4758,7 @@ index 0000000..cdbad8c
 +  TextC(189, "UP/DOWN MOVE  LEFT/RIGHT SET", C_DIM);
 +  TextC(199, "A/CROSS OK  B/CIRCLE BACK", C_DIM);
 +}
-+static void More(int y) { TextR(y, ">>", C_BLUE); }
++static void More(int y, int sel) { TextR(y, ">>", ValueColour(C_BLUE, sel)); }
 +
 +static const char *CrtText(uint32_t *c) {
 +  const int on = CrtWanted();
@@ -4552,16 +4786,16 @@ index 0000000..cdbad8c
 +}
 +
 +static void DrawMain(void) {
-+  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
-+  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "MUSIC AND SOUND EFFECTS",
++  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "ACCESSIBILITY", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
++  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS",
 +    "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
 +  const int s = M.sel[SCR_MAIN];
 +  TextC(14, "SETTINGS", C_GOLD);
 +  for (int i = 0; i < MAIN_N; i++) {
-+    const int y = 33 + 15 * i;
++    const int y = 31 + 14 * i;
 +    RowAt(i, y, name[i], C_LIGHT);
 +    if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
-+    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_CONTROLS || i == MAIN_GAME) More(y);
++    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME) More(y, s == i);
 +  }
 +  Footer(help[s]);
 +}
@@ -4630,6 +4864,21 @@ index 0000000..cdbad8c
 +  Footer(s == 0 ? (sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
 +}
 +
++static void DrawAccess(void) {
++  const int n = RowCount();
++  const QmItem *it = ItemAt(M.sel[SCR_ACCESS]);
++  TextC(14, "ACCESSIBILITY", C_GOLD);
++  for (int i = 0; i < n; i++) {
++    const int y = 36 + 17 * i;
++    if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT); else DrawItem(ItemAt(i), i, y);
++  }
++  if (FlashRows()) {                           /* it must not promise more than it does */
++    TextC(146, "SMALL FLASHES STAY. THIS IS", C_DIM);
++    TextC(157, "NO GUARANTEE OF SAFETY.", C_DIM);
++  }
++  Footer(it ? it->help : "");
++}
++
 +static void DrawGame(void) {
 +  enum { VISIBLE = 10 };
 +  const int n = RowCount(), s = M.sel[SCR_GAME];
@@ -4655,8 +4904,8 @@ index 0000000..cdbad8c
 +  const int s = M.sel[SCR_CONTROLS];
 +  char b[16];
 +  TextC(14, "CONTROLS", C_GOLD);
-+  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34);
-+  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50);
++  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34, s == CTL_KEYS);
++  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50, s == CTL_PAD);
 +  RowAt(CTL_DEAD, 66, "STICK DEAD ZONE", C_LIGHT);
 +  snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
 +  Choice(66, b, s == CTL_DEAD, C_BLUE);
@@ -4677,7 +4926,7 @@ index 0000000..cdbad8c
 +    if (!v[0]) snprintf(v, sizeof v, "%s", Tr("NONE"));
 +    for (char *p = v; *p; p++) *p = (char)toupper((unsigned char)*p);
 +    v[16] = 0;
-+    TextR(y, v, M.capture == i ? C_RED : C_BLUE);
++    TextR(y, v, M.capture == i ? C_RED : ValueColour(C_BLUE, M.sel[M.scr] == i));
 +  }
 +  RowAt(NB, y, "STANDARD BUTTONS", C_LIGHT);
 +  RowAt(NB + 1, y + 12, "BACK", C_LIGHT);
@@ -4741,6 +4990,7 @@ index 0000000..cdbad8c
 +  case SCR_WIDE: DrawWide(); break;
 +  case SCR_CONTROLS: DrawControls(); break;
 +  case SCR_GAME: DrawGame(); break;
++  case SCR_ACCESS: DrawAccess(); break;
 +  case SCR_KEYS: DrawBinds(1); break;
 +  case SCR_PADS: DrawBinds(0); break;
 +  }
@@ -4756,10 +5006,10 @@ index 0000000..cdbad8c
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..5e8e37f
+index 0000000..2aa53bc
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,77 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -4794,6 +5044,18 @@ index 0000000..5e8e37f
 +  int restart;                       /* the change counts from the next start on */
 +} QmItem;
 +
++/* The colours of the menu, 0xRRGGBB. All of them count: a palette is complete or not there. */
++typedef struct QmPalette {
++  uint32_t bg, stripe;               /* background and its fine lines */
++  uint32_t row;                      /* behind the selected row; also the empty part of the slider */
++  uint32_t text, mid, dim;           /* labels; OFF and thin lines; hints */
++  uint32_t title;                    /* title and help */
++  uint32_t value, on;                /* arrows, values, headings; ON */
++  uint32_t alarm, shadow;            /* "press again"; the shadow of the letters */
++  uint32_t frame;                    /* the outer frame */
++  uint32_t sel, sel_value, sel_off;  /* on the selected row: label and marks; values; OFF */
++} QmPalette;
++
 +typedef struct QmGame {
 +  const char *ini;                   /* the menu's own settings, a file beside config.ini */
 +  int shapes;
@@ -4803,10 +5065,14 @@ index 0000000..5e8e37f
 +  int shape_rules;                   /* the shape stored here decides at every start, not the launcher */
 +  const QmItem *wide_items; int n_wide_items;
 +  const QmItem *items; int n_items;  /* GAME OPTIONS */
++  /* ACCESSIBILITY. flash_set: the host's flash guard, 0 = off or its step limit; NULL: no such rows. */
++  void (*flash_set)(int limit);
++  const QmItem *access_items; int n_access_items;
 +  /* The game's own lines in the ini: ini_key returns 1 for a key it knows. */
 +  int (*ini_key)(const char *key, int value);
 +  void (*ini_write)(FILE *f);
 +  const char *(*translate)(const char *english);   /* NULL result: keep the English text */
++  const QmPalette *palette;          /* NULL: the menu's own colours */
 +} QmGame;
 +
 +void Qm_Install(const QmGame *game);
@@ -4822,10 +5088,10 @@ index 0000000..5e8e37f
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
 diff --git a/src/sb_menu.c b/src/sb_menu.c
-index 8dd5c02..d672f36 100644
+index 8dd5c02..ee17271 100644
 --- a/src/sb_menu.c
 +++ b/src/sb_menu.c
-@@ -1,886 +1,73 @@
+@@ -1,886 +1,81 @@
 -/*
 - * Soul Blazer -- settings menu (Insert).
 - *
@@ -4841,6 +5107,7 @@ index 8dd5c02..d672f36 100644
 - */
 +/* Soul Blazer's part of the settings menu: what only this game has. The menu itself is quintet_menu.c. */
  #include "sb_menu.h"
++#include "host_api.h"
 +#include "quintet_menu.h"
  
 -#include <ctype.h>
@@ -4862,7 +5129,7 @@ index 8dd5c02..d672f36 100644
  #include "snes/ppu.h"
 -#include "snes_overlay_draw.h"
 -#include "snes_osd.h"
- 
+-
 -#define LW 256
 -#define LH 224
 -
@@ -4878,7 +5145,7 @@ index 8dd5c02..d672f36 100644
 -#define C_GREEN  0xFFA7F070u
 -#define C_RED    0xFFEF7D57u
 -#define C_SHADOW 0xFF0B0C16u
--
+ 
 -/* ── Settings kept by this file ──────────────────────────────────────────── */
 -
 -static int g_aspect = kSbAspect_Auto;
@@ -5035,11 +5302,18 @@ index 8dd5c02..d672f36 100644
 +  fprintf(f, "edges=%d\nactors=%d\nhud=%d\ntextspeed=%d\nswapab=%d\n", g_edges, g_actors, g_hud, g_textspeed, g_swapab);
  }
  
++/* The colours of Soul Blazer's title screen. */
++static const QmPalette kPalette = {
++  .bg = 0x000000, .stripe = 0x0D0C12, .row = 0x6B1000, .text = 0xFFFFFF, .mid = 0x73869C, .dim = 0x94A6B5,
++  .title = 0xFFC721, .value = 0xE76921, .on = 0x9CCFFF, .alarm = 0xFF9E80, .shadow = 0x0B0C16,
++  .frame = 0xEF8E21, .sel = 0xFFD721, .sel_value = 0xFFD721, .sel_off = 0xFFD721,
++};
 +static const QmGame kMenu = {
 +  .ini = "sb_menu.ini", .shapes = kQmShape_Count, .shape_rules = 1,
 +  .wide_items = kWide, .n_wide_items = sizeof kWide / sizeof *kWide,
 +  .items = kGame, .n_items = sizeof kGame / sizeof *kGame,
 +  .ini_key = IniKey, .ini_write = IniWrite,
++  .palette = &kPalette, .flash_set = snesrecomp_set_flash_guard,
 +};
 +void SbMenu_Install(void) { Qm_Install(&kMenu); }
 +

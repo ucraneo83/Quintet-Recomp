@@ -26,18 +26,27 @@
 #define LW 256
 #define LH 224
 
-/* Palette (Sweetie-16 inspired). */
-#define C_BG     0xFF1A1C2Cu
-#define C_BG2    0xFF333C57u
-#define C_STRIPE 0xFF1E2133u
-#define C_LIGHT  0xFFF4F4F4u
-#define C_MID    0xFF566C86u
-#define C_DIM    0xFF94B0C2u
-#define C_GOLD   0xFFFFCD75u
-#define C_BLUE   0xFF41A6F6u
-#define C_GREEN  0xFFA7F070u
-#define C_RED    0xFFEF7D57u
-#define C_SHADOW 0xFF0B0C16u
+/* The menu's own palette (Sweetie-16 inspired); a game may bring one of its own (QmGame.palette). */
+static const QmPalette kColours = {
+  .bg = 0x1A1C2C, .stripe = 0x1E2133, .row = 0x333C57, .text = 0xF4F4F4, .mid = 0x566C86, .dim = 0x94B0C2,
+  .title = 0xFFCD75, .value = 0x41A6F6, .on = 0xA7F070, .alarm = 0xEF7D57, .shadow = 0x0B0C16,
+  .frame = 0xF4F4F4, .sel = 0xFFCD75, .sel_value = 0x41A6F6, .sel_off = 0xF4F4F4,
+};
+static const QmPalette *Pal = &kColours;
+#define C_(name) (0xFF000000u | Pal->name)
+#define C_BG     C_(bg)
+#define C_BG2    C_(row)
+#define C_STRIPE C_(stripe)
+#define C_LIGHT  C_(text)
+#define C_MID    C_(mid)
+#define C_DIM    C_(dim)
+#define C_GOLD   C_(title)
+#define C_BLUE   C_(value)
+#define C_GREEN  C_(on)
+#define C_RED    C_(alarm)
+#define C_SHADOW C_(shadow)
+#define C_FRAME  C_(frame)
+#define C_SEL    C_(sel)
 
 static const QmGame *G;
 
@@ -58,9 +67,14 @@ static int Len(const char *s) {
 static int g_loaded;
 static int g_shape = kQmShape_Auto;
 static int g_fps;
+static int g_flash, g_flashmax;               /* reduced flashing: off until the player wants it */
 static int g_deadzone;                       /* chosen here, percent; 0 = the launcher's value counts */
 static int g_dzbase;                         /* the launcher's value when it was chosen */
 static int g_dzlauncher, g_dzset = -1;       /* the launcher's value now; the raw value last put into g_config */
+
+/* recomp_flash_guard.h: 12 keeps a flicker just below what WCAG 2.3.1 counts as flashes
+ * (a single flash passes, as a cut does); 6 also softens single flashes and fades. */
+static void FlashApply(void) { if (G && G->flash_set) G->flash_set(!g_flash ? 0 : g_flashmax ? 6 : 12); }
 
 /* CRT filter (GLSL preset assets/shaders/crt.glslp): percentages pushed to the shader as parameters. */
 static const char kCrtPath[] = "assets/shaders/crt.glslp";
@@ -100,7 +114,7 @@ void Qm_Save(void) {
   IniPath(path, sizeof path);
   FILE *f = path[0] ? fopen(path, "w") : NULL;
   if (!f) return;
-  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\n", g_shape, g_fps, g_deadzone, g_dzbase);
+  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax);
   for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
   if (G->ini_write) G->ini_write(f);
   fclose(f);
@@ -125,6 +139,8 @@ static void Load(void) {
     if (sscanf(line, "%31[a-z0-9]=%d", k, &v) != 2) continue;
     if (!strcmp(k, "aspect")) { if (v >= 0 && v < G->shapes) g_shape = v; }
     else if (!strcmp(k, "fps")) g_fps = v != 0;
+    else if (!strcmp(k, "flash")) g_flash = v == 1;
+    else if (!strcmp(k, "flashmax")) g_flashmax = v == 1;
     else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
     else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
     else if (G->ini_key && G->ini_key(k, v)) { }
@@ -133,13 +149,14 @@ static void Load(void) {
   if (f) fclose(f);
   if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
   if (g_fps) snes_osd_set_fps_visible(1);
+  if (g_flash) FlashApply();
   /* Early Soul Blazer builds shipped crt-fast and crt-accurate; they are one preset now. */
   const char *sh = snesrecomp_get_shader();
   if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
   CrtApply();
 }
 
-void Qm_Install(const QmGame *game) { G = game; }
+void Qm_Install(const QmGame *game) { G = game; Pal = game && game->palette ? game->palette : &kColours; }
 
 void Qm_Frame(void) {
   static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
@@ -299,7 +316,7 @@ static void PadSave(void) {
 
 /* ── Menu state ──────────────────────────────────────────────────────────── */
 
-enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_N };
+enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_N };
 
 static struct {
   int open, scr, sel[SCR_N], top;   /* top: first visible row of GAME OPTIONS */
@@ -312,11 +329,25 @@ static struct {
   int sx, sy;                       /* stick state */
 } M;
 
-enum { MAIN_PICTURE, MAIN_WIDE, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
+enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
 enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_BACK, PIC_N };
 enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_BACK, CTL_N };
 
+/* ACCESSIBILITY: the rows every game has, then the game's own. */
+static int FlashGet(void *ud) { (void)ud; return g_flash; }
+static void FlashSet(void *ud, int on) { (void)ud; g_flash = on != 0; FlashApply(); }
+static int FlashMaxGet(void *ud) { (void)ud; return g_flashmax; }
+static void FlashMaxSet(void *ud, int max) { (void)ud; g_flashmax = max != 0; FlashApply(); }
+static const char *const kFlashStrength[2] = { "STANDARD", "MAXIMUM" };
+static const QmItem kFlash[] = {
+  { .kind = kQm_Toggle, .label = "REDUCED FLASHING", .help = "SOFTENS REPEATED FLASHES", .get = FlashGet, .set = FlashSet },
+  { .kind = kQm_Choice, .label = "STRENGTH", .help = "MAXIMUM: SINGLE ONES, FADES", .get = FlashMaxGet, .set = FlashMaxSet, .choices = kFlashStrength, .count = 2 },
+};
+static int FlashRows(void) { return G->flash_set ? (int)(sizeof kFlash / sizeof *kFlash) : 0; }
+
 static const QmItem *ItemAt(int row) {   /* the game's row, or NULL */
+  if (M.scr == SCR_ACCESS && row >= 0 && row < FlashRows()) return &kFlash[row];
+  if (M.scr == SCR_ACCESS && row >= 0 && row < FlashRows() + G->n_access_items) return &G->access_items[row - FlashRows()];
   if (M.scr == SCR_WIDE && row >= 1 && row <= G->n_wide_items) return &G->wide_items[row - 1];
   if (M.scr == SCR_GAME && row >= 0 && row < G->n_items) return &G->items[row];
   return NULL;
@@ -329,6 +360,7 @@ static int RowCount(void) {
   case SCR_WIDE: return G->n_wide_items + 2;
   case SCR_CONTROLS: return CTL_N;
   case SCR_GAME: return G->n_items + 1;
+  case SCR_ACCESS: return FlashRows() + G->n_access_items + 1;
   default: return NB + 2;   /* buttons, reset, back */
   }
 }
@@ -430,6 +462,7 @@ static void Activate(void) {
     switch (r) {
     case MAIN_PICTURE: Enter(SCR_PICTURE); break;
     case MAIN_WIDE: Enter(SCR_WIDE); break;
+    case MAIN_ACCESS: Enter(SCR_ACCESS); break;
     case MAIN_CONTROLS: Enter(SCR_CONTROLS); break;
     case MAIN_GAME: Enter(SCR_GAME); break;
     case MAIN_STATES: Close(); snesrecomp_open_savestates(); break;
@@ -578,7 +611,7 @@ static void TextR(int y, const char *s, uint32_t c) { Text(240 - Len(s) * 8, y, 
 static void Frame(void) {
   Fill(4, 8, 248, 208, C_BG);
   for (int y = 10; y < 214; y += 2) Fill(6, y, 244, 1, C_STRIPE);
-  Box(4, 8, 248, 208, C_LIGHT);
+  Box(4, 8, 248, 208, C_FRAME);
   Box(6, 10, 244, 204, C_MID);
   static const int cx[4] = { 4, 251, 4, 251 }, cy[4] = { 8, 8, 215, 215 };
   for (int i = 0; i < 4; i++) L[cy[i] * LW + cx[i]] = 0;
@@ -589,21 +622,25 @@ static void RowAt(int i, int y, const char *label, uint32_t c) {
   if (sel) {
     Fill(8, y - 2, 240, 12, C_BG2);
     for (int j = 0; j < 7; j++)
-      for (int k = 0; k <= (j < 4 ? j : 6 - j); k++) L[(y + 1 + j) * LW + 12 + k] = C_GOLD;
+      for (int k = 0; k <= (j < 4 ? j : 6 - j); k++) L[(y + 1 + j) * LW + 12 + k] = C_SEL;
   }
-  Text(24, y, Tr(label), sel ? C_GOLD : c);
+  Text(24, y, Tr(label), sel ? C_SEL : c);
+}
+/* A value's colour, readable on the selected row too. */
+static uint32_t ValueColour(uint32_t c, int sel) {
+  return !sel ? c : c == C_MID ? C_(sel_off) : c == C_BLUE ? C_(sel_value) : c;
 }
 static void Choice(int y, const char *v, int sel, uint32_t c) {
   char b[64];
   snprintf(b, sizeof b, sel ? "< %s >" : "%s", Tr(v));
-  TextR(y, b, sel && c == C_MID ? C_LIGHT : c);
+  TextR(y, b, ValueColour(c, sel));
 }
 static void Toggle(int y, int on, int sel) { Choice(y, on ? "ON" : "OFF", sel, on ? C_GREEN : C_MID); }
 static void Slider(int y, int pct, int sel) {
   const int x = 128, steps = 20;
   char b[8];
   Box(x, y, steps * 3 + 3, 8, C_MID);
-  for (int i = 0; i < steps; i++) Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_GOLD : C_BLUE) : C_BG2);
+  for (int i = 0; i < steps; i++) Fill(x + 2 + i * 3, y + 2, 2, 4, i * 5 < pct ? (sel ? C_SEL : C_BLUE) : C_BG2);
   snprintf(b, sizeof b, "%d%%", pct);
   TextR(y, b, C_LIGHT);
 }
@@ -615,7 +652,7 @@ static void Footer(const char *help) {
   TextC(189, "UP/DOWN MOVE  LEFT/RIGHT SET", C_DIM);
   TextC(199, "A/CROSS OK  B/CIRCLE BACK", C_DIM);
 }
-static void More(int y) { TextR(y, ">>", C_BLUE); }
+static void More(int y, int sel) { TextR(y, ">>", ValueColour(C_BLUE, sel)); }
 
 static const char *CrtText(uint32_t *c) {
   const int on = CrtWanted();
@@ -643,16 +680,16 @@ static void DrawItem(const QmItem *it, int row, int y) {
 }
 
 static void DrawMain(void) {
-  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
-  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "MUSIC AND SOUND EFFECTS",
+  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "ACCESSIBILITY", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
+  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS",
     "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
   const int s = M.sel[SCR_MAIN];
   TextC(14, "SETTINGS", C_GOLD);
   for (int i = 0; i < MAIN_N; i++) {
-    const int y = 33 + 15 * i;
+    const int y = 31 + 14 * i;
     RowAt(i, y, name[i], C_LIGHT);
     if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
-    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_CONTROLS || i == MAIN_GAME) More(y);
+    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME) More(y, s == i);
   }
   Footer(help[s]);
 }
@@ -721,6 +758,21 @@ static void DrawWide(void) {
   Footer(s == 0 ? (sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
 }
 
+static void DrawAccess(void) {
+  const int n = RowCount();
+  const QmItem *it = ItemAt(M.sel[SCR_ACCESS]);
+  TextC(14, "ACCESSIBILITY", C_GOLD);
+  for (int i = 0; i < n; i++) {
+    const int y = 36 + 17 * i;
+    if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT); else DrawItem(ItemAt(i), i, y);
+  }
+  if (FlashRows()) {                           /* it must not promise more than it does */
+    TextC(146, "SMALL FLASHES STAY. THIS IS", C_DIM);
+    TextC(157, "NO GUARANTEE OF SAFETY.", C_DIM);
+  }
+  Footer(it ? it->help : "");
+}
+
 static void DrawGame(void) {
   enum { VISIBLE = 10 };
   const int n = RowCount(), s = M.sel[SCR_GAME];
@@ -746,8 +798,8 @@ static void DrawControls(void) {
   const int s = M.sel[SCR_CONTROLS];
   char b[16];
   TextC(14, "CONTROLS", C_GOLD);
-  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34);
-  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50);
+  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34, s == CTL_KEYS);
+  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50, s == CTL_PAD);
   RowAt(CTL_DEAD, 66, "STICK DEAD ZONE", C_LIGHT);
   snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
   Choice(66, b, s == CTL_DEAD, C_BLUE);
@@ -768,7 +820,7 @@ static void DrawBinds(int keys) {
     if (!v[0]) snprintf(v, sizeof v, "%s", Tr("NONE"));
     for (char *p = v; *p; p++) *p = (char)toupper((unsigned char)*p);
     v[16] = 0;
-    TextR(y, v, M.capture == i ? C_RED : C_BLUE);
+    TextR(y, v, M.capture == i ? C_RED : ValueColour(C_BLUE, M.sel[M.scr] == i));
   }
   RowAt(NB, y, "STANDARD BUTTONS", C_LIGHT);
   RowAt(NB + 1, y + 12, "BACK", C_LIGHT);
@@ -832,6 +884,7 @@ const uint32_t *Qm_Panel(int *w, int *h) {
   case SCR_WIDE: DrawWide(); break;
   case SCR_CONTROLS: DrawControls(); break;
   case SCR_GAME: DrawGame(); break;
+  case SCR_ACCESS: DrawAccess(); break;
   case SCR_KEYS: DrawBinds(1); break;
   case SCR_PADS: DrawBinds(0); break;
   }
