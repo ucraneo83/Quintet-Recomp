@@ -186,7 +186,7 @@ class TN:
             same=same+1 if w==t else 0; t=w
             if same>=3: break
         if t and '~' in t and s.hints: s.learn(); t=s.words()
-        if t: s.log('   "%s"'%t)
+        if t: s.log('   "%s"'%t); s.p.look()
         s.p.run('a',4)
         for _ in range(20):
             s.p.run('',4)
@@ -376,7 +376,7 @@ class TN:
             s.p.run('',8); d=s.caption()
             if d.rstrip('»~')==c.rstrip('»~'): break
             c=d
-        s.log('   (%s)'%c); s.p.run('a',4)
+        s.log('   (%s)'%c); s.p.look(); s.p.run('a',4)
         for _ in range(20):
             s.p.run('',4)
             if s.caption().rstrip('»~')!=c.rstrip('»~'): break
@@ -429,7 +429,7 @@ class TN:
     hp=property(lambda s:s.w(0x65d))
     def heal(s):
         # test aid: the hero does not die. Everything else is played
-        if os.environ.get('GOD'): return          # the game's own God mode is on trial: no aid from outside
+        if s.p.god: return
         m=s.w(s.MHP)
         if 0<m<1000 and s.hp<m: s.p.poke(0x65d,[m&255,m>>8])
     MHP=0x65f

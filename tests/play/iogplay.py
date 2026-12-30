@@ -847,7 +847,7 @@ def darkgaia():          # she can be hurt for 72 frames out of 1377: hold the c
     need(s.scene==0xf0,'the ending'); p.run('',3000); s.show('the_end')
 if __name__=='__main__':
     kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; name='g_full_'+kind; last=sys.argv[3] if len(sys.argv)>3 else None
-    p=(Emu if kind=='emu' else Play)('iog',name); s=IOG(p); names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
+    p=(Emu if kind=='emu' else Play)('iog',name,god=True); s=IOG(p); names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     os.makedirs(p.d+'/pics',exist_ok=True); nx=[p.f]
     def watch(q):          # a small picture every 600 frames

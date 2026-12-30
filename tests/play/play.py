@@ -8,15 +8,35 @@ HDR=16*4; OSTOP=HDR; OPATH=OSTOP+16*16; ODATA=OPATH+512; OW=ODATA+4096; OV=OW+0x
 F=dict(magic=0,op=1,mask=2,frames=3,flags=4,nstop=5,addr=6,len=7,ran=8,reason=9,frame=10,x0=11)
 REL={'==':0,'!=':1,'<':2,'>=':3,'~':4}
 def mask(b): return sum(BT[x] for x in b.replace('+',' ').split()) if isinstance(b,str) else b
+GOD=os.environ.get('GOD','1')!='0'          # playthroughs of our version (god=True) use its own God mode; GOD=0: health refilled from outside instead, as in the emulator
 class Dead(Exception): pass
+class Eyes:
+    """pictures of a playthrough for looking through afterwards (sheets: album.py). Taken in the last picture of a run, so the game notices nothing.
+    One for every new place, every page of text (whoever turns pages calls page()), and one now and then; hardly changed ones are left out."""
+    def __init__(s,p,place,every=300,sub='eyes'):
+        s.p=p; s.place=place; s.every=every; s.d=p.d+'/'+sub; s.due=0; s.at=None; s.why='start'; s.old=None; s.n=0; os.makedirs(s.d,exist_ok=True); p.eyes=s
+    def page(s): s.why='text'
+    def want(s):
+        q=s.place()
+        if q!=s.at: s.at=q; s.due=s.p.f+45; s.next='place'          # after the fade
+        elif s.p.f>=s.due and not s.why: s.why=getattr(s,'next','')or 'walk'; s.next=''
+        return bool(s.why)
+    def take(s):
+        from PIL import Image
+        h=np.frombuffer(s.p.m,np.uint32,4,44); x0,w,hh,pt=map(int,h); i=s.p.a[OP:OP+pt*hh].reshape(hh,w,4)[:,:,2::-1]; k=i[4::16,4::16].astype(np.int16)
+        why,s.why=s.why,''; s.due=s.p.f+s.every
+        if s.old is not None and k.shape==s.old.shape and why=='walk' and (np.abs(k-s.old).max(2)>24).mean()<.06: return
+        s.old=k; s.n+=1; Image.fromarray(np.ascontiguousarray(i)).save('%s/%07d_%03x_%s.png'%(s.d,s.p.f,s.at,why))
 class Play:
-    def __init__(s,g,name=None,ini=None,files=None,srm=None,fresh=True):
+    def __init__(s,g,name=None,ini=None,files=None,srm=None,fresh=True,god=False):
         s.g=g; ex,rom=G[g]; bd=f'{H}/play/{g}'+os.environ.get('VARIANT','')+'/b'; s.d=d=f'{H}/play/run/{name or g}'; b=d+'/app'
         if fresh: shutil.rmtree(b,ignore_errors=True)
         os.makedirs(b+'/saves',exist_ok=True); shutil.copy(f'{bd}/{ex}',b)
         for x in ('assets','mods','i18n'):
             if os.path.isdir(f'{bd}/{x}') and not os.path.exists(f'{b}/{x}'): shutil.copytree(f'{bd}/{x}',f'{b}/{x}',symlinks=True)
-        for k,v in (files or {}).items(): os.makedirs(os.path.dirname(b+'/'+k),exist_ok=True); open(b+'/'+k,'wb').write(v if isinstance(v,bytes) else v.encode())
+        files=dict(files or {}); s.god=god and GOD
+        if s.god: k='sb_menu.ini' if g=='sb' else 'menu.ini'; files[k]=files.get(k,'')+'godmode=1\n'
+        for k,v in files.items(): os.makedirs(os.path.dirname(b+'/'+k),exist_ok=True); open(b+'/'+k,'wb').write(v if isinstance(v,bytes) else v.encode())
         for p in ('in','out','shm'):
             if os.path.exists(d+'/'+p): os.remove(d+'/'+p)
         os.mkfifo(d+'/in'); os.mkfifo(d+'/out'); open(d+'/shm','wb').truncate(SIZE)
@@ -30,16 +50,21 @@ class Play:
         t=threading.Timer(30,lambda:(s.p.kill(),os.close(os.open(d+'/out',os.O_WRONLY|os.O_NONBLOCK)) )); t.start()
         s.fo=open(d+'/out','rb',buffering=0); s.fi=open(d+'/in','wb',buffering=0); t.cancel()
         s.hist=[]; s.f=0; s.watch=None; s._wait()
+    eyes=None; god=False
+    def look(s):
+        """a page of text is complete: a picture of it"""
+        if s.eyes: s.eyes.page(); s.run('',1)
     def _wait(s):
         if s.fo.read(1)!=b'.': raise Dead(f'the game ended, exit {s.p.wait()}')
     def _go(s): s.fi.write(b'.'); s._wait()
     def _op(s,op): s.h[1]=op; s._go()
     def run(s,b='',n=1,stop=(),shot=False):
         """hold buttons b for n pictures, or until a stop condition (addr,rel,value[,width]). returns 0 or the number of the condition"""
-        m=mask(b); s.h[2]=m; s.h[3]=n; s.h[4]=int(shot); s.h[5]=len(stop)
+        m=mask(b); see=s.eyes is not None and s.eyes.want(); s.h[2]=m; s.h[3]=n; s.h[4]=int(shot or see); s.h[5]=len(stop)
         for i,c in enumerate(stop):
             c=tuple(c)+(1,)*(4-len(c)); s.st[i]=(c[0],c[3],REL[c[1]],c[2] or 0)
         s._op(0); r=int(s.h[8]); s.f+=r
+        if see: s.eyes.take()
         if s.hist and s.hist[-1][0]==m: s.hist[-1][1]+=r
         else: s.hist.append([m,r])
         if s.watch: s.watch(s)

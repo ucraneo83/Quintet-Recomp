@@ -98,7 +98,7 @@ class _F:
     hero=0x800
     def heal(s):
         # test aid: the hero does not die. Everything else is played
-        if s.p.w(0x1b88)<s.p.w(0x1b8a): s.p.poke(0x1b88,list(s.p.ram[0x1b8a:0x1b8c]))
+        if not s.p.god and s.p.w(0x1b88)<s.p.w(0x1b8a): s.p.poke(0x1b88,list(s.p.ram[0x1b8a:0x1b8c]))
     def foes(s):
         """things that can be hit: monsters alive on this map"""
         own=s.p.w(0x800+0x38); return [o for o in s.objs() if o['hp'] and o['a']!=0x800 and o['t']!=own and not o['f']&0x2000 and o['x']>0 and not (o['g']&0x2000 and o['f']&2)]
@@ -139,7 +139,15 @@ class _T:
         """press through a conversation until play goes on"""
         p=s.p; quiet=0; n=0
         while n<lim:
-            if s.boxed(): p.tap('b',5,25); quiet=0; n+=1
+            if s.boxed():
+                if p.eyes:          # let the page fill, for its picture
+                    a=None
+                    for _ in range(20):
+                        b=p.vram[0x5900:0x5b80].tobytes()
+                        if a==b: break
+                        a=b; p.run('',8)
+                    p.look()
+                p.tap('b',5,25); quiet=0; n+=1
             else:
                 p.run('',10); quiet+=1
                 if quiet>5: return n

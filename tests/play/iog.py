@@ -75,6 +75,7 @@ class IOG:
                         b=s.words()
                         if b==a: break
                         a=b; p.run('',10)
+                    if b!=s.said: s.p.look()
                     if b!=s.said and not(s.said and b.startswith(s.said[:12])): print('      "%s"'%b,flush=True)
                     s.said=b
                 for k,v in s.answers.items():          # a question whose first answer will not do
@@ -116,7 +117,7 @@ class IOG:
         return False
     def heal(s):
         # test aid: the hero does not die. Everything else is played
-        if s.hp<s.mhp: s.p.poke(0xace,[s.mhp&255,s.mhp>>8])
+        if not s.p.god and s.hp<s.mhp: s.p.poke(0xace,[s.mhp&255,s.mhp>>8])
     # -- walking
     def hop(s,x,y):
         """where a jump down from a ledge ends"""
