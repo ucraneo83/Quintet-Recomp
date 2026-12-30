@@ -2103,6 +2103,42 @@ def lift():          # the right switch: one floor down
         p.run('',60); s.story()
         if s.map!=m: break
     need(s.map!=m,'the lift goes'); s.loaded(); p.run('',60)
+def atk2(kind,d):          # one blow: standing, a jump and a thrust, or at a run
+    if kind=='stand': p.run(d,2); p.run(d+' a',3); p.run('',20)
+    elif kind=='jump': p.run('b',4); p.run(d,8); p.run(d+' a',4); p.run('',34)
+    elif kind=='dash': p.run(d,3); p.run('',3); p.run(d,10); p.run(d+' a',4); p.run('',34)
+REACH={'stand':30,'jump':44,'dash':64}
+def jumpers(kind,T=1500):          # beat what is in the room with this kind of blow only; leaves out who cannot be reached or hurt
+    f=p.f; D_=[]; no={}
+    while p.f-f<T:
+        s.heal()
+        if s.boxed(): s.story(lim=300)
+        hx,hy=s.px; E_=sorted([o for o in s.foes() if 20<s.w(0x1102a+o['a'])<1000 and no.get(o['a'],0)<9],key=lambda o:abs(o['x']-hx)+abs(o['y']-hy))
+        if not E_: break
+        for o in E_:
+            a=o['a']; dx,dy=o['x']-hx,o['y']-hy
+            if abs(dx)+abs(dy)>100:
+                r=s.near(o)
+                if r is None: no[a]=no.get(a,0)+1; continue
+                break
+            if abs(dx)>=abs(dy): d='right' if dx>0 else 'left'; off=dy; q='down' if dy>0 else 'up'; dist=abs(dx)
+            else: d='down' if dy>0 else 'up'; off=dx; q='right' if dx>0 else 'left'; dist=abs(dy)
+            no[a]=no.get(a,0)+.1
+            if abs(off)>6: p.run(q,3)
+            elif dist>REACH[kind]+12: p.run(d,3)
+            else:
+                h=s.w(0x1102a+a); atk2(kind,d); v=s.w(0x1102a+a); hit=h-v if v<=h else h; D_.append(hit); no[a]=0 if hit else no[a]+1
+            break
+        else: p.run('',4)
+    return D_
+@leg
+def train26():          # the guard robot below: at level 24 every blow takes 1 or 2 of 620, at 26 it is a fight. Here the SeaSpear and a jump take 100 of the robots' 285
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); need(s.map==0x22d and s.box('Weapon','Sea'),'the SeaSpear'); f=p.f
+    for k in range(60):
+        s.bad.clear(); jumpers('jump',5000); s.log('train',hex(s.map),XPV(),'level',int(p.ram[0x656]),p.f-f)
+        if p.ram[0x656]>=26 and s.map==0x22d: break
+        s.bad.clear(); m=s.map; s.leave(k=0 if m==0x22d else 1); s.loaded(); p.run('',20); need(s.map!=m,'the next room')
+    need(p.ram[0x656]>=26,'level 26'); p.run('',60); s.story(); need(s.box('Weapon','Geo'),'the GeoStaff')
 @leg
 def lab2():          # the switch above, the block from its other side, back down the pipe, the lift
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.fight(lim=2500); switch(25,8); s.bad.clear(); s.leave(k=1); p.run('down',60); s.loaded(); p.run('',30); p.run('down',160); p.run('',30); need(s.map==0x22c and s.pos[1]>=9,'the block pushed away'); s.fight(lim=1500); s.bad.clear(); s.go((45,14)); p.run('down',50)
@@ -2145,6 +2181,212 @@ def lab3():          # the belts, three transporters to the computer, BLOODY MAR
         s.story(lim=600)
         if k: break
     p.run('down',30); pod(50,21); pod(34,53); s.bad.clear(); s.go((18,28)); p.run('',10); beltpod(11,26,(4,3,5,2,6,8,0)); need(s.pos[1]<14,'back over the belt'); s.bad.clear(); s.go((5,46)); s.leave(k=0); s.loaded(); p.run('',60); need(s.map==0x226,'the lift'); lift(); need(s.map!=0x22e,'the last floor')
+def to_px(x,y,n=150,near=3):          # to a place in pixels; where something is in the way, round it on the other axis
+    q=0; side=0
+    for _ in range(n):
+        hx,hy=s.px; dx,dy=x-hx,y-hy
+        if abs(dx)<=near and abs(dy)<=near: return True
+        if side>0: p.run(way_,2); side-=1; continue
+        k=[]
+        if abs(dx)>near-1: k.append('right' if dx>0 else 'left')
+        if abs(dy)>near-1: k.append('down' if dy>0 else 'up')
+        p.run(' '.join(k),2); q=q+1 if s.px==(hx,hy) else 0
+        if q>2: way_=('left' if hx<256 else 'right') if abs(dy)>=abs(dx) else 'down'; side=9; q=0
+    return False
+def robot(lim=60000,log=False):          # Beruga's guard: three feet of 620 each; from below, a jump and a thrust upward. A foot that is done smokes and takes nothing more
+    H=lambda a:s.w(0x1102a+a); t=p.f; m=s.map; n=0; hit=0; seen=0
+    while s.map==m and p.f-t<lim and int(p.ram[0x4a8])&7!=7:
+        s.heal()
+        if s.boxed(): s.story(lim=300); continue
+        L_=[o for o in s.objects() if 0x99b700<=o['pc']<0x99b7d0 and H(o['a']) and not o['f']&0x8000 and 120<o['y']<430]
+        if not L_: (s.go((16,24)) if abs(s.px[0]-256)+abs(s.px[1]-392)>30 else None); p.run('',4); continue
+        o=min(L_,key=lambda o:(H(o['a'])>619,abs(o['x']-s.px[0])+abs(o['y']+26-s.px[1]))); h=H(o['a'])
+        gx,gy=o['x'],o['y']+26
+        if abs(gx-s.px[0])+abs(gy-s.px[1])>70:          # far off: along free cells
+            q=s.path((gx>>4,(gy-1)>>4))
+            if q: s.step(q[0]); continue
+        if not to_px(gx,gy,60): continue
+        q=[v for v in s.objects() if v['a']==o['a']]
+        if not q or abs(q[0]['x']-s.px[0])>8 or not 14<s.px[1]-q[0]['y']<40: continue
+        p.run('b',4); p.run('up',8); p.run('up a',4); p.run('',26); n+=1; hit+=H(o['a'])<h
+        if log and n%15==0: print('  ',p.f-t,s.px,s.hp,'blows',n,'landed',hit,[H(a) for a in (0x1540,0x1580,0x15c0)],int(p.ram[0x4a8]),flush=True)
+    return int(p.ram[0x4a8])&7==7
+@leg
+def guard():          # the last floor: the guard robot
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((16,22)); p.run('',300); s.story(); need(robot(150000),'the guard robot'); p.run('',500); s.story()
+    for k in range(20):          # its seven little ones jump about; the door opens when all are beaten
+        s.fight(lim=1500); s.story(lim=300)
+        if not [o for o in s.objects() if 0x99af90<=o['pc']<0x99b160]: break
+    p.run('',200); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); need(s.map==0x22f,'the last hall')
+def plain(want,lim=20000):          # texts without a box: A until the next room
+    t=p.f
+    while s.map!=want and p.f-t<lim: p.run('a',4); p.run('',26); s.boxed() and s.story(lim=900)
+@leg
+def beruga():          # he wakes, shows his zombies, calls his robots; NeoTokio is lost; the dream; Lhasa, Kumari: five Starstones
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=1); s.loaded(); p.run('',600); s.story(); need(s.map==0x230,'the chamber'); s.go((15,8)); p.run('up',30); p.run('',30); scene()
+    s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',800); need(s.map==0x22f,'after him'); s.bad.clear(); s.go((16,30)); p.run('',1600); s.bad.clear(); s.go((9,28)); p.run('left',8); p.run('',20); p.run('a',4); p.run('',60); need(s.boxed(),'Beruga by the tanks'); scene()
+    s.bad.clear()
+    for q in ((8,25),(8,26),(7,25),(7,25),(9,25),(7,26)):          # the zombie answers only at one place before his tank
+        s.go(q); p.run('up',3); p.run('',8); p.run('a',5); p.run('',50)
+        if not s.boxed(): p.run('a',5); p.run('',50)
+        if s.boxed(): break
+    need(s.boxed(),'the zombie'); scene(); s.bad.clear(); s.go((9,28)); p.run('left',3); p.run('',8); p.run('a',5); p.run('',60); need(s.boxed(),'Beruga again')
+    t=p.f
+    while s.map!=0x94 and p.f-t<20000: s.story(lim=1500); p.run('',30)
+    need(s.map==0x94,'the dream'); plain(0x7e); s.loaded()
+    for _ in range(8): p.run('',200); s.story()
+    for _ in range(3): p.run('right',30); p.run('',20); s.story()
+    s.bad.clear(); need(s.map==0x7e and len(s.reach())>9,'out of bed'); s.chat(); s.story(); rt(0x7f,0x82,0x84); s.chat(); s.story(); p.run('',60); s.story(); rt(0x82,0x83,0x79,2); s.loaded(); p.run('',60); need(s.map==2,'out of Lhasa')
+doom=lambda: bool(s.w(0x66c)&0x8000)          # the curse of death: a count, then he falls
+SORC=lambda: [q for q in s.objects() if 0x8e98a0<=q['pc']<0x8e9a10 and not q['f']&0x8000]
+ORB=lambda: [q for q in s.objects() if 0x8e9a10<=q['pc']<0x8e9a5a]
+def wary(goal,lim=6000,log=False):          # to a cell past sorcerers: out of the way of their orbs, and a jump and a thrust for whoever is near
+    f=p.f; m=s.map; V={'left':(-1,0),'right':(1,0),'up':(0,-1),'down':(0,1)}
+    while p.f-f<lim and s.map==m:
+        if s.boxed(): s.story(lim=300)
+        if s.pos==goal: return True
+        hx,hy=s.px; o=sorted([(abs(q['x']-hx)+abs(q['y']-hy),q['x']-hx,q['y']-hy) for q in ORB()])
+        if o and o[0][0]<64:
+            _,ox,oy=o[0]; c=('left','right') if abs(ox)<abs(oy) else ('up','down'); c=sorted(c,key=lambda d:V[d][0]*ox+V[d][1]*oy)
+            for d in c:
+                if s.free(s.pos[0]+V[d][0],s.pos[1]+V[d][1]): p.run(d,7); break
+            else: p.run('r',4)
+            continue
+        w=sorted([(abs(q['x']-hx)+abs(q['y']-hy),q['a'],q['x']-hx,q['y']-hy) for q in SORC()])
+        if w and w[0][0]<120 and w[0][1] not in s.WEB_:
+            _,a,dx,dy=w[0]
+            if min(abs(dx),abs(dy))<=9 and max(abs(dx),abs(dy))<=46:
+                d=('left' if dx<0 else 'right') if abs(dx)>abs(dy) else ('up' if dy<0 else 'down'); h=s.w(0x1102a+a); atk2('jump',d); s.TRY_[a]=s.TRY_.get(a,0)+1
+                if log: print('   blow at',s.pos,h,s.w(0x1102a+a),flush=True)
+                if s.TRY_[a]>8: s.WEB_.add(a)
+                continue
+            q=[(len(L),L) for L in (s.path(((hx+dx)//16+i,(hy+dy-1)//16+j)) for i,j in ((2,0),(-2,0),(0,2),(0,-2))) if L]
+            if q: s.step(min(q,key=lambda z:z[0])[1][0]); continue
+        L=s.path(goal)
+        if not L: s.bad.clear(); p.run('',6); continue
+        s.step(L[0])
+    return s.pos==goal
+TN.WEB_=set(); TN.TRY_={}
+def stretches(Q,st='wary',tries=9,log=True,after=None):          # cell after cell; a stretch in which the curse hits him is played again a moment later
+    m=s.map
+    for g_ in Q:
+        p.save(st)
+        for a in range(tries):
+            if a: p.load(st); s.bad.clear(); TN.WEB_=set(); TN.TRY_={}; p.run('',13*a)
+            r=wary(g_,2500) if s.map==m else False
+            if r and after and not doom(): r=after()
+            if r and not doom(): break
+        else: return False
+        if log: print('  ',g_,'after',a+1,'tries',p.f,flush=True)
+    return True
+def duel(lim=2500,r=150):          # beat the sorcerers near him, on the spot: wait for them, dodge or block, strike when they are in reach
+    f=p.f
+    while p.f-f<lim and not doom():
+        hx,hy=s.px; w=sorted([(abs(q['x']-hx)+abs(q['y']-hy),q['a'],q['x']-hx,q['y']-hy) for q in SORC()])
+        if not w or w[0][0]>r: return True
+        _,a,dx,dy=w[0]; o=[q for q in ORB() if abs(q['x']-hx)+abs(q['y']-hy)<34]
+        d=('left' if dx<0 else 'right') if abs(dx)>abs(dy) else ('up' if dy<0 else 'down')
+        if min(abs(dx),abs(dy))<=14 and max(abs(dx),abs(dy))<=30: p.run(d,2); p.run(d+' a',3); p.run('',10)
+        elif min(abs(dx),abs(dy))<=14 and max(abs(dx),abs(dy))<=46 or o: atk2('jump',d)          # in the air the orb passes below
+        else:
+            t=s.pos; i=(dx>0)-(dx<0) if abs(dx)>abs(dy) else 0; j=0 if i else (dy>0)-(dy<0)
+            if s.free(t[0]+i,t[1]+j): p.run(d,4)
+            else: p.run('',4)
+    return not doom()
+def wizard(way,w=None,lim=5000,log=False):
+    f=p.f; n=0
+    while s.pos[1]>27 and p.f-f<200 and not doom(): p.run('up',2)
+    p.run('up '+way,10); p.run(way,30)
+    while p.f-f<lim and SORC() and not doom() and s.map==0x24e:
+        q=SORC()[0]; hx,hy=s.px; dx,dy=q['x']-hx,q['y']-hy; o=[o for o in ORB() if abs(o['x']-hx)+abs(o['y']-hy)<70]
+        if o:
+            ox,oy=o[0]['x']-hx,o[0]['y']-hy
+            if abs(ox)<abs(oy): d='left' if ox>0 else 'right'
+            else: d='up' if oy>0 else 'down'
+            a=s.px; p.run(d,6)
+            if s.px==a: p.run({'left':'right','right':'left','up':'down','down':'up'}[d],8)
+            continue
+        if abs(dy)>7: p.run('down' if dy>0 else 'up',3); continue
+        d='left' if dx<0 else 'right'
+        if abs(dx)>50: p.run(d,3); continue
+        atk2('jump',d); n+=1
+    return n
+def door(k,tries=4):          # through door k of this room, monsters in the way beaten; False if it cannot be done
+    m=s.map
+    for a in range(tries):
+        s.bad.clear(); s.leave(k=k); s.loaded(); p.run('',40); s.story()
+        if s.map!=m: return True
+        s.fight(lim=900)
+    return False
+@leg
+def japan():          # no way north from Lhasa: over the Indus to Safarium, the gull to Sanctuar, through Colorado to Freedom; the boat to NeoTokio
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); outside(); s.bad.clear(); far(79,108,1); fine(18); arrive(); need(s.map==0x38d,'the Indus'); s.bad.clear(); s.leave(k=0); s.loaded(); s.story(); outside(); fine(1); arrive(); need(s.map==0x53,'Safarium')
+    for _ in range(6):
+        o=[o for o in s.objects() if 0x989800<=o['pc']<0x989900]
+        if o: x,y=o[0]['t']; s.bad.clear(); person(x-1,y-1,x+1,y+1,tries=2); s.story(lim=900); p.run('',120)
+        if s.map!=0x53: break
+        p.run('',120)
+    flight(0x4d); arrive(); s.bad.clear(); s.go((24,44)); p.run('down',70); s.loaded(); s.story(lim=600); need(s.map==0x4c,'Sanctuar'); s.bad.clear(); s.leave(k=0); s.loaded(); need(s.map==2,'out of Sanctuar'); p.run('down',20); outside()
+    far(191,108,2); s.map==2 and fine(24); arrive(); need(s.map==0x78,'Colorado'); s.bad.clear(); s.leave(k=0); s.loaded(); need(s.map==2 and s.pos[0]>193,'over the bridge'); outside(); far(204,103,2); arrive(); need(s.map==0x34b,'Freedom')
+    s.bad.clear(); s.leave(k=9); s.loaded(); p.run('',30); p.run('down',6); outside()
+    for _ in range(60):
+        d=204*16+2-s.px[0]
+        if abs(d)<=2 or s.map!=2: break
+        p.run('right' if d>0 else 'left',1)
+    hold('down',lambda:s.map!=2,80); arrive(); need(s.map==0x3aa,'the port'); s.bad.clear(); s.go((18,5)); p.run('down',60); s.loaded(); p.run('',40); need(s.map==2,'on the boat'); boat((120,105)); p.run('right',10); p.run('down',14)
+    for X in (1920,1916,1924,1912):          # the pier of NeoTokio is only a few dots wide
+        for _ in range(200):
+            dx,dy=X-s.px[0],1712-s.px[1]
+            if s.map!=2 or (abs(dx)<=1 and abs(dy)<=1): break
+            p.run(('right' if dx>0 else 'left') if abs(dx)>1 else ('down' if dy>0 else 'up'),1)
+        for _ in range(8):
+            p.run('up',8)
+            if s.map!=2: break
+        if s.map!=2: break
+    s.loaded(); s.story(lim=600); need(s.map==0x3d8,'NeoTokio')
+@leg
+def sewer1():          # the voice in the police station; the door that was locked; the Sewer Key
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); s.story(); need(s.map==0x3d9,'the police station'); s.go((10,23)); p.run('right',4); p.run('',6); p.run('a',5); p.run('',60); scene(); need(have('Transc'),'the transceiver')
+    thru(0,4); s.leave(k=4); s.loaded(); p.run('',60); s.story()
+    if s.map==0x3e0: s.bad.clear(); s.go((36,5)); p.run('up',20); p.run('a',5); p.run('',60); s.story(); p.run('up',40); s.loaded(); p.run('',60); s.story()
+    need(s.map==0x3e3,'behind the locked door'); s.bad.clear(); s.go((55,6)); p.run('up',50); s.loaded(); p.run('',60); s.story(); need(s.map==0x24e,'the sewer')
+    need(way(0x24e,0x24f,0x250,0x251,0x252),'the storeroom'); s.loot(); s.story(); need(have('Sewer'),'the Sewer Key')
+@leg
+def sewer2():          # back, past the sorcerer at the locked door (his orb is death by counting), the holy water, the pond
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); p.run('down b',50); p.run('',840); s.fight(lim=2000); s.bad.clear(); s.go((52,56)); s.box('Item','Sewer'); need(way(0x251,0x250,0x24f),'back'); s.story(); p.save('sorcerer')
+    for a in range(8):
+        if a: p.load('sorcerer'); p.run('',17*a)
+        s.bad.clear(); s.go((6,35))
+        for _ in range(80):
+            p.run('up',2)
+            if s.map!=0x24f: break
+        for k in range(4):
+            if k and not SORC() or doom(): break          # (he is not on the list yet in the first pictures)
+            wizard('left')
+        if s.map!=0x24e or doom(): continue
+        s.bad.clear(); s.go((6,21)); p.run('up',20); p.run('a',5); p.run('',40); s.story(); p.run('up',40); s.loaded(); p.run('',60); s.story()
+        if s.map!=0x253: continue
+        s.bad.clear(); s.loot(); s.story()
+        if s.map!=0x253: continue
+        if doom(): s.box('Item','H.W'); doom() and (p.run('x',4),p.run('',60),s.story(lim=300))
+        if not doom() and door(1) and not doom(): break
+    need(s.map==0x254 and not doom(),'the pond without the curse')
+@leg
+def pond():
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); need(stretches(((40,50),(40,38),(40,33),(32,33)),after=duel,tries=16),'the two on the bridge'); p.save('bridge')
+    for a in range(14):
+        if a: p.load('bridge'); s.bad.clear(); p.run('',9*a)
+        p.run('left',3); p.run('',3); still=0
+        for _ in range(140):
+            q=s.px; p.run('left',3); still=still+1 if s.px==q else 0
+            if s.pos[0]<=12 or still>6: break
+        if s.pos[0]<=12 and not doom(): break
+    need(not doom() and s.pos[0]<=12,'over the bridge'); need(stretches(((12,24),(12,16),(20,15),(25,15),(25,9),(25,5),(16,5),(6,5),(6,14),(6,27),(6,40),(8,55),(8,60)),tries=12),'round the pond'); need(door(1) and s.map==0x253,'out of the pond')
+@leg
+def liem():          # an old friend; the first Starstone
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); scene(6000); need(door(3) and s.map==0x255,'after them'); s.bad.clear()
+    for _ in range(3): s.loot(); s.story(lim=300); s.fight(lim=600); s.bad.clear()
+    need(door(1) and s.map==0x256,'the end of the sewer'); scene(20000); s.bad.clear(); s.go((10,7)); scene(20000); need(person(4,6,6,8),'the girl'); scene(20000); need(have('Starstone'),'a Starstone')
 if __name__=='__main__':
     TRIES=int(os.environ.get('TRIES',3)); kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
