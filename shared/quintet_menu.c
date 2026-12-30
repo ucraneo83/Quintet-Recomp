@@ -22,6 +22,7 @@
 #include "keybinds.h"
 #include "snes_overlay_draw.h"
 #include "snes_osd.h"
+#include "safe_file.h"
 #include "common_rtl.h"      /* save states, battery memory */
 
 #define LW 256
@@ -114,14 +115,14 @@ static void IniPath(char *out, size_t n) {
 }
 
 void Qm_Save(void) {
-  char path[600];
+  char path[600], tmp[620];
   IniPath(path, sizeof path);
-  FILE *f = path[0] ? fopen(path, "w") : NULL;
+  FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
   if (!f) return;
   fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax);
   for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
   if (G->ini_write) G->ini_write(f);
-  fclose(f);
+  SafeClose(f, tmp, path);
 }
 
 static int WideGet(void) { return G->wide_get ? G->wide_get() : g_config.widescreen != 0; }
@@ -275,7 +276,8 @@ static char *ReadAll(const char *path) {
   long sz = ftell(f);
   fseek(f, 0, SEEK_SET);
   char *b = sz >= 0 ? (char *)malloc((size_t)sz + 1) : NULL;
-  if (b) b[fread(b, 1, (size_t)sz, f)] = 0;
+  if (b && (fread(b, 1, (size_t)sz, f) != (size_t)sz)) { free(b); b = NULL; }   /* half a file is never written back */
+  if (b) b[sz] = 0;
   fclose(f);
   return b;
 }
@@ -329,17 +331,17 @@ static void PadLoad(void) {
 
 /* Writes the line into one section; `add`: also when the section has none yet. */
 static void PadWrite(const char *path, const char *section, const char *line, int add) {
-  char *s = ReadAll(path);
+  char *s = ReadAll(path), tmp[1100];
   if (!s) return;
   long ls, le, he;
   FindControls(s, section, &ls, &le, &he);
   if (ls < 0 && !add) { free(s); return; }
-  FILE *f = fopen(path, "wb");
+  FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb");
   if (!f) { free(s); return; }
   if (ls >= 0) { fwrite(s, 1, (size_t)ls, f); fputs(line, f); fputs(s + le, f); }
   else if (he >= 0) { fwrite(s, 1, (size_t)he, f); fprintf(f, "\n%s", line); fputs(s + he, f); }
   else fprintf(f, "%s\n%s\n%s\n", s, section, line);
-  fclose(f);
+  SafeClose(f, tmp, path);
   free(s);
 }
 
@@ -491,6 +493,12 @@ static void Adjust(int d) {
   }
 }
 
+/* Holding left or right goes on only where a number is set; a switch or a choice changes once a press. */
+static int Slides(void) {
+  const int r = M.sel[M.scr];
+  return (M.scr == SCR_MAIN && r == MAIN_VOLUME) || (M.scr == SCR_CONTROLS && r == CTL_DEAD) || (M.scr == SCR_CRT && r >= 1 && r <= 5);
+}
+
 static int Confirmed(void) { if (M.armed) return 1; M.armed = 1; return 0; }
 
 static void Activate(void) {
@@ -594,8 +602,8 @@ void Qm_Event(const SDL_Event *ev, int pad_button) {
     if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE) { Back(); return; }
     if (key == SDLK_UP) Move(0, -1);
     else if (key == SDLK_DOWN) Move(0, 1);
-    else if (key == SDLK_LEFT) Move(-1, 0);
-    else if (key == SDLK_RIGHT) Move(1, 0);
+    else if (key == SDLK_LEFT) { if (!repeat || Slides()) Move(-1, 0); }
+    else if (key == SDLK_RIGHT) { if (!repeat || Slides()) Move(1, 0); }
     else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) && !repeat && M.capture < 0) Activate();
     break;
   }
@@ -922,7 +930,7 @@ const uint32_t *Qm_Panel(int *w, int *h) {
   const uint32_t now = SDL_GetTicks();
   if ((M.hdx || M.hdy) && now - M.hs >= SNES_OVL_REPEAT_DELAY && now - M.hl >= SNES_OVL_REPEAT_RATE) {
     M.hl = now;
-    Move(M.hdx, M.hdy);
+    Move(Slides() ? M.hdx : 0, M.hdy);
   }
   if (M.capture >= 0 && M.scr == SCR_PADS && now - M.capture_t > 5000) M.capture = -1;
 

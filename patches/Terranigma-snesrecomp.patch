@@ -1037,10 +1037,18 @@ index f2af365..823dfb2 100644
   * this also updates the live config; it does not write the user's file. */
  int snesrecomp_desktop_new_renderer(void);
 diff --git a/runner/src/desktop/mmx_config.c b/runner/src/desktop/mmx_config.c
-index b0b9cd4..5840082 100644
+index b0b9cd4..4659f07 100644
 --- a/runner/src/desktop/mmx_config.c
 +++ b/runner/src/desktop/mmx_config.c
-@@ -469,7 +469,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -12,6 +12,7 @@
+ #include <string.h>
+ #include "sdl_compat.h"
+ #include "util.h"
++#include "safe_file.h"
+ 
+ enum {
+   kKeyMod_ScanCode = 0x200,
+@@ -469,7 +470,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
         * read as the new one and rewritten once, the same treatment the volume
         * keys got; a deliberate 30% survives as any other value near it, e.g.
         * 9999 or 10001. */
@@ -1050,7 +1058,7 @@ index b0b9cd4..5840082 100644
          g_config.gamepad_deadzone = SNES_CONFIG_DEFAULT_DEADZONE;
          s_deadzone_migrated = true;
        }
-@@ -945,6 +946,7 @@ void WriteConfigFile(const char *filename) {
+@@ -945,6 +947,7 @@ void WriteConfigFile(const char *filename) {
      { "Graphics",   "FrameBlend" },
      { "Graphics",   "VSync" },
      { "Graphics",   "Renderer" },
@@ -1058,7 +1066,7 @@ index b0b9cd4..5840082 100644
      { "General",    "RunAhead" },
      { "Sound",      "Volume" },
      { "Controller", "SourceP1" },
-@@ -991,6 +993,7 @@ void WriteConfigFile(const char *filename) {
+@@ -991,6 +994,7 @@ void WriteConfigFile(const char *filename) {
    CfgSet(kvs, N, "General", "SkipLauncher", "%d", g_config.skip_launcher ? 1 : 0);
    CfgSet(kvs, N, "GamepadMap", "GamepadDeadzone", "%d", g_config.gamepad_deadzone);
    CfgSet(kvs, N, "Netplay", "PlayerName", "%s", g_config.netplay_player_name);
@@ -1066,6 +1074,29 @@ index b0b9cd4..5840082 100644
    CfgSet(kvs, N, "Graphics", "FrameBlend", "%d", g_config.frame_blend ? 1 : 0);
    CfgSet(kvs, N, "Graphics", "VSync", "%s",
           g_config.vsync == kSnesVSync_Adaptive ? "adaptive" :
+@@ -1053,7 +1057,7 @@ void WriteConfigFile(const char *filename) {
+     sz = ftell(f);
+     fseek(f, 0, SEEK_SET);
+     data = (char *)malloc((size_t)(sz > 0 ? sz : 0) + 1);
+-    if (data && sz > 0 && fread(data, 1, (size_t)sz, f) != (size_t)sz) { data[0] = 0; sz = 0; }
++    if (data && sz > 0 && fread(data, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); free(data); return; }   /* half a file is never written back */
+     if (data) data[sz] = 0;
+     fclose(f);
+   }
+@@ -1118,10 +1122,11 @@ void WriteConfigFile(const char *filename) {
+       }
+   }
+ 
+-  FILE *o = fopen(filename, "wb");
++  char tmp[1100];
++  FILE *o = SafeOpen(tmp, sizeof tmp, filename, "wb");
+   if (o) {
+     if (out.p) fwrite(out.p, 1, out.len, o);
+-    fclose(o);
++    SafeClose(o, tmp, filename);
+   } else {
+     fprintf(stderr, "Warning: unable to write config file %s\n", filename);
+   }
 diff --git a/runner/src/desktop/opengl.c b/runner/src/desktop/opengl.c
 index 57c304a..d37230e 100644
 --- a/runner/src/desktop/opengl.c
@@ -1136,6 +1167,37 @@ index d23d4d7..7e1a14d 100644
 +
  /* Capture the next fully composited OpenGL frame to screenshots/*.bmp. */
  void OpenGLRenderer_RequestScreenshot(void);
+ 
+diff --git a/runner/src/keybinds.c b/runner/src/keybinds.c
+index 01dcb2c..751b6c5 100644
+--- a/runner/src/keybinds.c
++++ b/runner/src/keybinds.c
+@@ -11,6 +11,7 @@
+ #include <stdlib.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include "safe_file.h"
+ 
+ /* ── Defaults ─────────────────────────────────────────────────────────────── */
+ /*
+@@ -201,7 +202,8 @@ static void write_player_section(FILE *f, const char *section, const PlayerBinds
+ }
+ 
+ static void write_defaults(const char *path) {
+-    FILE *f = fopen(path, "w");
++    char tmp[1100];
++    FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f,
+         "# SNES Controller Keybinds\n"
+@@ -223,7 +225,7 @@ static void write_defaults(const char *path) {
+         snprintf(section, sizeof(section), "player%d", i + 3);
+         write_player_section(f, section, &s_binds.extra[i]);
+     }
+-    fclose(f);
++    if (!SafeClose(f, tmp, path)) return;
+     printf("[Keybinds] Wrote %s\n", path);
+ }
  
 diff --git a/runner/src/launcher_picker.c b/runner/src/launcher_picker.c
 index 720b16f..79e675c 100644
@@ -1422,6 +1484,47 @@ index 0000000..99fc2fb
 +  return 1;
 +}
 +#endif /* ROM_ZIP_H */
+diff --git a/runner/src/safe_file.h b/runner/src/safe_file.h
+new file mode 100755
+index 0000000..f6c4d19
+--- /dev/null
++++ b/runner/src/safe_file.h
+@@ -0,0 +1,35 @@
++/* Settings are written beside the old file and take its place only when complete, so a full disk leaves the
++ * old settings as they were:  char tmp[N]; FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb"); ... SafeClose(f, tmp, path); */
++#ifndef QUINTET_SAFE_FILE_H
++#define QUINTET_SAFE_FILE_H
++#include <stdio.h>
++#ifdef _WIN32
++#include <io.h>
++#ifdef __cplusplus
++extern "C"
++#endif
++__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
++#endif
++
++static inline FILE *SafeOpen(char *tmp, size_t cap, const char *path, const char *mode) {
++  if (!path || !path[0]) return NULL;
++  const int n = snprintf(tmp, cap, "%s.new", path);
++  return n > 0 && (size_t)n < cap ? fopen(tmp, mode) : NULL;
++}
++
++/* 1: the new file is in place; 0: something could not be written, the old file is untouched. */
++static inline int SafeClose(FILE *f, const char *tmp, const char *path) {
++  int ok = !ferror(f) && fflush(f) == 0;
++  ok = fclose(f) == 0 && ok;
++#ifdef _WIN32
++  ok = ok && MoveFileExA(tmp, path, 1 /* replace */ | 8 /* write through */);
++#else
++  ok = ok && rename(tmp, path) == 0;
++#endif
++  if (!ok) {
++    remove(tmp);
++    fprintf(stderr, "Unable to write %s; the old file was kept\n", path);
++  }
++  return ok;
++}
++#endif
 diff --git a/runner/src/setup_host_dispatch.c b/runner/src/setup_host_dispatch.c
 index 826327d..4bb0e23 100644
 --- a/runner/src/setup_host_dispatch.c

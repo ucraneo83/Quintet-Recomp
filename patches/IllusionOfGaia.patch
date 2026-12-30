@@ -1825,11 +1825,62 @@ index 7eea448..867c639 100644
                      /* Retrace the netplay fork rather than dropping to the
                       * dashboard from the middle of it: the browser and the
                       * sign-in page were both reached through the chooser. */
+diff --git a/recomp-ui/src/common/keybinds.c b/recomp-ui/src/common/keybinds.c
+index 070508f..8d90586 100644
+--- a/recomp-ui/src/common/keybinds.c
++++ b/recomp-ui/src/common/keybinds.c
+@@ -11,6 +11,7 @@
+ #include <stdlib.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include "safe_file.h"
+ 
+ /* ── Defaults ─────────────────────────────────────────────────────────────── */
+ /*
+@@ -174,7 +175,8 @@ static void write_player_section(FILE *f, const char *section, const PlayerBinds
+ }
+ 
+ static void write_defaults(const char *path) {
+-    FILE *f = fopen(path, "w");
++    char tmp[1100];
++    FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f,
+         "# Controller Keybinds\n"
+@@ -192,7 +194,7 @@ static void write_defaults(const char *path) {
+         "\n");
+     write_player_section(f, "player1", &s_binds.p1);
+     write_player_section(f, "player2", &s_binds.p2);
+-    fclose(f);
++    if (!SafeClose(f, tmp, path)) return;
+     printf("[Keybinds] Wrote %s\n", path);
+ }
+ 
 diff --git a/recomp-ui/src/common/launcher_binds.c b/recomp-ui/src/common/launcher_binds.c
-index a435434..5049490 100644
+index a435434..7e35eca 100644
 --- a/recomp-ui/src/common/launcher_binds.c
 +++ b/recomp-ui/src/common/launcher_binds.c
-@@ -855,6 +855,26 @@ static void snes_profile_section(const char* guid, char* out, size_t cap) {
+@@ -18,6 +18,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ // MSVC spells these differently than POSIX.
+ #ifdef _MSC_VER
+@@ -631,8 +632,9 @@ void launcher_ini_kv_write(const char* path, const char* section,
+         }
+     }
+ 
+-    FILE* f = fopen(path, "wb");
+-    if (f) { for (int i = 0; i < n; ++i) { fputs(lines[i], f); fputc('\n', f); } fclose(f); }
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "wb");
++    if (f) { for (int i = 0; i < n; ++i) { fputs(lines[i], f); fputc('\n', f); } SafeClose(f, tmp, path); }
+     for (int i = 0; i < n; ++i) free(lines[i]);
+     free(lines); free(text);
+ }
+@@ -855,6 +857,26 @@ static void snes_profile_section(const char* guid, char* out, size_t cap) {
  
  /* One key out of one section. Mirrors snes_gamepad_read_config_order's walk
   * rather than adding a general ini reader for four call sites. */
@@ -1856,7 +1907,7 @@ index a435434..5049490 100644
  static int snes_profile_get(const char* guid, const char* key,
                              char* out, size_t cap) {
      char want[96];
-@@ -916,6 +936,7 @@ void launcher_binds_hydrate_snes_pad_names(LauncherModel* m,
+@@ -916,6 +938,7 @@ void launcher_binds_hydrate_snes_pad_names(LauncherModel* m,
                                             const LauncherPad* pads,
                                             int pad_count) {
      if (!m || !is_snes_profile(m)) return;
@@ -1864,7 +1915,7 @@ index a435434..5049490 100644
  
      /* A slot whose source is "gamepad" with no GUID is what a first launch
       * looks like: config.ini says EnableGamepad, and nothing has ever named a
-@@ -989,12 +1010,26 @@ void launcher_binds_save_snes_gamepad(LauncherModel* m, int player) {
+@@ -989,12 +1012,26 @@ void launcher_binds_save_snes_gamepad(LauncherModel* m, int player) {
      if (dz > 100) dz = 100;
      snprintf(num, sizeof(num), "%d", dz);
      launcher_ini_kv_write(config_path(), sect, "Deadzone", num);
@@ -1891,7 +1942,7 @@ index a435434..5049490 100644
  void launcher_binds_rename_snes_gamepad(LauncherModel* m, int player,
                                          const char* name) {
      char sect[96];
-@@ -1026,6 +1061,7 @@ void launcher_binds_delete_snes_gamepad(LauncherModel* m, int player) {
+@@ -1026,6 +1063,7 @@ void launcher_binds_delete_snes_gamepad(LauncherModel* m, int player) {
      launcher_ini_kv_write(config_path(), sect, "Name", "");
      launcher_ini_kv_write(config_path(), sect, "NameCustom", "0");
      launcher_ini_kv_write(config_path(), sect, "Deadzone", "");
@@ -1899,7 +1950,7 @@ index a435434..5049490 100644
  }
  
  /* Apply a saved profile onto the live [GamepadMap] line and the model. Called
-@@ -1050,6 +1086,7 @@ void launcher_binds_apply_snes_pad_profile(LauncherModel* m, int player) {
+@@ -1050,6 +1088,7 @@ void launcher_binds_apply_snes_pad_profile(LauncherModel* m, int player) {
          int dz = atoi(dzs);
          if (dz < 0) dz = 0;
          if (dz > 100) dz = 100;
@@ -2240,6 +2291,47 @@ index 0000000..99fc2fb
 +  return 1;
 +}
 +#endif /* ROM_ZIP_H */
+diff --git a/recomp-ui/src/common/safe_file.h b/recomp-ui/src/common/safe_file.h
+new file mode 100755
+index 0000000..f6c4d19
+--- /dev/null
++++ b/recomp-ui/src/common/safe_file.h
+@@ -0,0 +1,35 @@
++/* Settings are written beside the old file and take its place only when complete, so a full disk leaves the
++ * old settings as they were:  char tmp[N]; FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb"); ... SafeClose(f, tmp, path); */
++#ifndef QUINTET_SAFE_FILE_H
++#define QUINTET_SAFE_FILE_H
++#include <stdio.h>
++#ifdef _WIN32
++#include <io.h>
++#ifdef __cplusplus
++extern "C"
++#endif
++__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
++#endif
++
++static inline FILE *SafeOpen(char *tmp, size_t cap, const char *path, const char *mode) {
++  if (!path || !path[0]) return NULL;
++  const int n = snprintf(tmp, cap, "%s.new", path);
++  return n > 0 && (size_t)n < cap ? fopen(tmp, mode) : NULL;
++}
++
++/* 1: the new file is in place; 0: something could not be written, the old file is untouched. */
++static inline int SafeClose(FILE *f, const char *tmp, const char *path) {
++  int ok = !ferror(f) && fflush(f) == 0;
++  ok = fclose(f) == 0 && ok;
++#ifdef _WIN32
++  ok = ok && MoveFileExA(tmp, path, 1 /* replace */ | 8 /* write through */);
++#else
++  ok = ok && rename(tmp, path) == 0;
++#endif
++  if (!ok) {
++    remove(tmp);
++    fprintf(stderr, "Unable to write %s; the old file was kept\n", path);
++  }
++  return ok;
++}
++#endif
 diff --git a/recomp-ui/src/consoles/snes/snes_pad_binds.h b/recomp-ui/src/consoles/snes/snes_pad_binds.h
 index 6607eac..1403f12 100644
 --- a/recomp-ui/src/consoles/snes/snes_pad_binds.h
@@ -3904,10 +3996,18 @@ index 440da4b..70ce30c 100644
  
  /* The whole program. Returns the process exit code. */
 diff --git a/snesrecomp/runner/src/desktop/mmx_config.c b/snesrecomp/runner/src/desktop/mmx_config.c
-index 40b1dd3..5c7c17e 100644
+index 40b1dd3..3d3f0f4 100644
 --- a/snesrecomp/runner/src/desktop/mmx_config.c
 +++ b/snesrecomp/runner/src/desktop/mmx_config.c
-@@ -332,14 +332,8 @@ static void ParseGamepadArray(int gamepad, char *value, int cmd, int size) {
+@@ -8,6 +8,7 @@
+ #include <string.h>
+ #include "sdl_compat.h"
+ #include "util.h"
++#include "safe_file.h"
+ 
+ enum {
+   kKeyMod_ScanCode = 0x200,
+@@ -332,14 +333,8 @@ static void ParseGamepadArray(int gamepad, char *value, int cmd, int size) {
    }
  }
  
@@ -3924,7 +4024,7 @@ index 40b1dd3..5c7c17e 100644
    if (!(has_assigned_joypad_controls & 1)) {
      for (int i = 0; i < countof(kDefaultGamepadCmds); i++)
        GamepadMap_Add(kDefaultGamepadCmds[i], 0, kKeys_Controls + i);
-@@ -355,7 +349,8 @@ static void RegisterDefaultKeys(void) {
+@@ -355,7 +350,8 @@ static void RegisterDefaultKeys(void) {
     *   ZL+R      quick save (slot 1)  ZL+L       quick load (slot 1)
     *   ZL+ZR     fast forward (hold)  ZL+X       performance overlay
     *   ZL+Up/Down volume */
@@ -3934,7 +4034,7 @@ index 40b1dd3..5c7c17e 100644
      const uint32 zl = 1u << kGamepadBtn_L2;
      static const struct { uint8 button; uint16 cmd; } kPadHotkeys[] = {
        {kGamepadBtn_Start, kKeys_SaveStateMenu}, {kGamepadBtn_Back, kKeys_Rewind},
-@@ -370,6 +365,17 @@ static void RegisterDefaultKeys(void) {
+@@ -370,6 +366,17 @@ static void RegisterDefaultKeys(void) {
    }
  }
  
@@ -3952,7 +4052,7 @@ index 40b1dd3..5c7c17e 100644
  static int GetIniSection(const char *s) {
    if (StringEqualsNoCase(s, "[KeyMap]"))
      return 0;
-@@ -426,7 +432,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -426,7 +433,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
         * read as the new one and rewritten once, the same treatment the volume
         * keys got; a deliberate 30% survives as any other value near it, e.g.
         * 9999 or 10001. */
@@ -3962,7 +4062,7 @@ index 40b1dd3..5c7c17e 100644
          g_config.gamepad_deadzone = SNES_CONFIG_DEFAULT_DEADZONE;
          s_deadzone_migrated = true;
        }
-@@ -749,6 +756,31 @@ void ConfigReloadKeyMap(const char *filename) {
+@@ -749,6 +757,31 @@ void ConfigReloadKeyMap(const char *filename) {
    }
  }
  
@@ -3994,7 +4094,7 @@ index 40b1dd3..5c7c17e 100644
  /* ---------------------------------------------------------------------------
   * WriteConfigFile — persist the launcher-editable settings (surgical in-place
   * update preserving comments + [KeyMap]/[GamepadMap]).
-@@ -832,6 +864,8 @@ void WriteConfigFile(const char *filename) {
+@@ -832,6 +865,8 @@ void WriteConfigFile(const char *filename) {
      { "General",    "RetroAchievements" },
      { "General",    "CompanionLayout" },
      { "Graphics",   "EnhancedMode7" },
@@ -4003,7 +4103,7 @@ index 40b1dd3..5c7c17e 100644
    };
    const int N = (int)countof(kvs);
    static const char *const kDisplayAspectNames[kSnesDisplayAspect_Count] = {
-@@ -839,6 +873,8 @@ void WriteConfigFile(const char *filename) {
+@@ -839,6 +874,8 @@ void WriteConfigFile(const char *filename) {
    };
    SnesDisplayAspect display_aspect =
        SnesDisplayAspect_Clamp(g_config.display_aspect);
@@ -4012,7 +4112,7 @@ index 40b1dd3..5c7c17e 100644
    snprintf(kvs[0].val, sizeof(kvs[0].val), "%d", g_config.window_scale ? g_config.window_scale : 3);
    snprintf(kvs[1].val, sizeof(kvs[1].val), "%s", kDisplayAspectNames[display_aspect]);
    snprintf(kvs[2].val, sizeof(kvs[2].val), "%s",
-@@ -862,7 +898,7 @@ void WriteConfigFile(const char *filename) {
+@@ -862,7 +899,7 @@ void WriteConfigFile(const char *filename) {
    snprintf(kvs[18].val, sizeof(kvs[18].val), "Keypad +");
    snprintf(kvs[19].val, sizeof(kvs[19].val), "Keypad -");
    if (!s_keymap_migrated) kvs[18].done = kvs[19].done = 1;
@@ -4021,6 +4121,29 @@ index 40b1dd3..5c7c17e 100644
    snprintf(kvs[21].val, sizeof(kvs[21].val), "%s",
             g_config.companion_layout == 1 ? "dual" : g_config.companion_layout == 2 ? "flip" :
             g_config.companion_layout == 3 ? "flip_r" : "normal");
+@@ -876,7 +913,7 @@ void WriteConfigFile(const char *filename) {
+     sz = ftell(f);
+     fseek(f, 0, SEEK_SET);
+     data = (char *)malloc((size_t)(sz > 0 ? sz : 0) + 1);
+-    if (data && sz > 0 && fread(data, 1, (size_t)sz, f) != (size_t)sz) { data[0] = 0; sz = 0; }
++    if (data && sz > 0 && fread(data, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); free(data); return; }   /* half a file is never written back */
+     if (data) data[sz] = 0;
+     fclose(f);
+   }
+@@ -941,10 +978,11 @@ void WriteConfigFile(const char *filename) {
+       }
+   }
+ 
+-  FILE *o = fopen(filename, "wb");
++  char tmp[1100];
++  FILE *o = SafeOpen(tmp, sizeof tmp, filename, "wb");
+   if (o) {
+     if (out.p) fwrite(out.p, 1, out.len, o);
+-    fclose(o);
++    SafeClose(o, tmp, filename);
+   } else {
+     fprintf(stderr, "Warning: unable to write config file %s\n", filename);
+   }
 diff --git a/snesrecomp/runner/src/desktop/opengl.c b/snesrecomp/runner/src/desktop/opengl.c
 index 6f403aa..661d905 100644
 --- a/snesrecomp/runner/src/desktop/opengl.c
@@ -4119,6 +4242,37 @@ index bc489d8..65ccce5 100644
 +
  /* Capture the next fully composited OpenGL frame to screenshots/*.bmp. */
  void OpenGLRenderer_RequestScreenshot(void);
+ 
+diff --git a/snesrecomp/runner/src/keybinds.c b/snesrecomp/runner/src/keybinds.c
+index c761b42..23220c3 100644
+--- a/snesrecomp/runner/src/keybinds.c
++++ b/snesrecomp/runner/src/keybinds.c
+@@ -11,6 +11,7 @@
+ #include <stdlib.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include "safe_file.h"
+ 
+ /* ── Defaults ─────────────────────────────────────────────────────────────── */
+ /*
+@@ -164,7 +165,8 @@ static void write_player_section(FILE *f, const char *section, const PlayerBinds
+ }
+ 
+ static void write_defaults(const char *path) {
+-    FILE *f = fopen(path, "w");
++    char tmp[1100];
++    FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f,
+         "# SNES Controller Keybinds\n"
+@@ -179,7 +181,7 @@ static void write_defaults(const char *path) {
+         "\n");
+     write_player_section(f, "player1", &s_binds.p1);
+     write_player_section(f, "player2", &s_binds.p2);
+-    fclose(f);
++    if (!SafeClose(f, tmp, path)) return;
+     printf("[Keybinds] Wrote %s\n", path);
+ }
  
 diff --git a/snesrecomp/runner/src/launcher_picker.c b/snesrecomp/runner/src/launcher_picker.c
 index c75eb34..6fdc4bd 100644
@@ -4404,6 +4558,47 @@ index 0000000..99fc2fb
 +  return 1;
 +}
 +#endif /* ROM_ZIP_H */
+diff --git a/snesrecomp/runner/src/safe_file.h b/snesrecomp/runner/src/safe_file.h
+new file mode 100755
+index 0000000..f6c4d19
+--- /dev/null
++++ b/snesrecomp/runner/src/safe_file.h
+@@ -0,0 +1,35 @@
++/* Settings are written beside the old file and take its place only when complete, so a full disk leaves the
++ * old settings as they were:  char tmp[N]; FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb"); ... SafeClose(f, tmp, path); */
++#ifndef QUINTET_SAFE_FILE_H
++#define QUINTET_SAFE_FILE_H
++#include <stdio.h>
++#ifdef _WIN32
++#include <io.h>
++#ifdef __cplusplus
++extern "C"
++#endif
++__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
++#endif
++
++static inline FILE *SafeOpen(char *tmp, size_t cap, const char *path, const char *mode) {
++  if (!path || !path[0]) return NULL;
++  const int n = snprintf(tmp, cap, "%s.new", path);
++  return n > 0 && (size_t)n < cap ? fopen(tmp, mode) : NULL;
++}
++
++/* 1: the new file is in place; 0: something could not be written, the old file is untouched. */
++static inline int SafeClose(FILE *f, const char *tmp, const char *path) {
++  int ok = !ferror(f) && fflush(f) == 0;
++  ok = fclose(f) == 0 && ok;
++#ifdef _WIN32
++  ok = ok && MoveFileExA(tmp, path, 1 /* replace */ | 8 /* write through */);
++#else
++  ok = ok && rename(tmp, path) == 0;
++#endif
++  if (!ok) {
++    remove(tmp);
++    fprintf(stderr, "Unable to write %s; the old file was kept\n", path);
++  }
++  return ok;
++}
++#endif
 diff --git a/snesrecomp/runner/src/snes/ppu.c b/snesrecomp/runner/src/snes/ppu.c
 index b9003fa..642f695 100644
 --- a/snesrecomp/runner/src/snes/ppu.c
@@ -4787,7 +4982,7 @@ index 322f7fe..d99f41b 100644
      snes_mod_runtime_persist_feature_c("iog.cheats", kFeat[which], on, NULL, NULL);
  }
 diff --git a/src/iog_settings.c b/src/iog_settings.c
-index e7f2c48..7937635 100644
+index e7f2c48..1b82690 100644
 --- a/src/iog_settings.c
 +++ b/src/iog_settings.c
 @@ -7,6 +7,7 @@
@@ -4808,7 +5003,7 @@ index e7f2c48..7937635 100644
  
  #include "iog_i18n.h"
  #include "iog_randomizer.h"
-@@ -101,28 +105,171 @@ void IogCheatSet(int which, int on);
+@@ -101,28 +105,172 @@ void IogCheatSet(int which, int on);
  static int CheatGet(void *ud) { return IogCheatGet((int)(intptr_t)ud); }
  static void CheatSet(void *ud, int v) { IogCheatSet((int)(intptr_t)ud, v != 0); }
  
@@ -4934,6 +5129,7 @@ index e7f2c48..7937635 100644
 +    {"SHORTCUTS", "ATAJOS"},
 +    {"REWIND", "REBOBINAR"},
 +    {"THIS MENU", "ESTE MENÚ"},
++    {"OR HOLD", "O MANTENER"},
 +    {"CHANGE THE KEYS", "CAMBIA LAS TECLAS"},
 +    {"CHANGE THE BUTTONS", "CAMBIA LOS BOTONES"},
 +    {"HOW FAR TO PUSH TO WALK", "CUÁNTO EMPUJAR PARA ANDAR"},
@@ -4995,7 +5191,7 @@ index e7f2c48..7937635 100644
          return NULL;
      for (size_t i = 0; i < sizeof(kEs) / sizeof(kEs[0]); i++)
          if (!strcmp(kEs[i][0], en))
-@@ -131,7 +278,7 @@ static const char *Translate(const char *en)
+@@ -131,7 +279,7 @@ static const char *Translate(const char *en)
  }
  
  #include "iog_inventory.h"
@@ -5004,7 +5200,7 @@ index e7f2c48..7937635 100644
  static void ActJewels(void *ud)
  {
      (void)ud;
-@@ -148,6 +295,60 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
+@@ -148,6 +296,60 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
      else snprintf(out, cap, "%d%%", pct);
  }
  
@@ -5416,10 +5612,10 @@ index 0000000..3d96935
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..1e5e3dd
+index 0000000..e933374
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,951 @@
+@@ -0,0 +1,959 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -5444,6 +5640,7 @@ index 0000000..1e5e3dd
 +#include "keybinds.h"
 +#include "snes_overlay_draw.h"
 +#include "snes_osd.h"
++#include "safe_file.h"
 +#include "common_rtl.h"      /* save states, battery memory */
 +
 +#define LW 256
@@ -5536,14 +5733,14 @@ index 0000000..1e5e3dd
 +}
 +
 +void Qm_Save(void) {
-+  char path[600];
++  char path[600], tmp[620];
 +  IniPath(path, sizeof path);
-+  FILE *f = path[0] ? fopen(path, "w") : NULL;
++  FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
 +  if (!f) return;
 +  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax);
 +  for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
 +  if (G->ini_write) G->ini_write(f);
-+  fclose(f);
++  SafeClose(f, tmp, path);
 +}
 +
 +static int WideGet(void) { return G->wide_get ? G->wide_get() : g_config.widescreen != 0; }
@@ -5697,7 +5894,8 @@ index 0000000..1e5e3dd
 +  long sz = ftell(f);
 +  fseek(f, 0, SEEK_SET);
 +  char *b = sz >= 0 ? (char *)malloc((size_t)sz + 1) : NULL;
-+  if (b) b[fread(b, 1, (size_t)sz, f)] = 0;
++  if (b && (fread(b, 1, (size_t)sz, f) != (size_t)sz)) { free(b); b = NULL; }   /* half a file is never written back */
++  if (b) b[sz] = 0;
 +  fclose(f);
 +  return b;
 +}
@@ -5751,17 +5949,17 @@ index 0000000..1e5e3dd
 +
 +/* Writes the line into one section; `add`: also when the section has none yet. */
 +static void PadWrite(const char *path, const char *section, const char *line, int add) {
-+  char *s = ReadAll(path);
++  char *s = ReadAll(path), tmp[1100];
 +  if (!s) return;
 +  long ls, le, he;
 +  FindControls(s, section, &ls, &le, &he);
 +  if (ls < 0 && !add) { free(s); return; }
-+  FILE *f = fopen(path, "wb");
++  FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb");
 +  if (!f) { free(s); return; }
 +  if (ls >= 0) { fwrite(s, 1, (size_t)ls, f); fputs(line, f); fputs(s + le, f); }
 +  else if (he >= 0) { fwrite(s, 1, (size_t)he, f); fprintf(f, "\n%s", line); fputs(s + he, f); }
 +  else fprintf(f, "%s\n%s\n%s\n", s, section, line);
-+  fclose(f);
++  SafeClose(f, tmp, path);
 +  free(s);
 +}
 +
@@ -5913,6 +6111,12 @@ index 0000000..1e5e3dd
 +  }
 +}
 +
++/* Holding left or right goes on only where a number is set; a switch or a choice changes once a press. */
++static int Slides(void) {
++  const int r = M.sel[M.scr];
++  return (M.scr == SCR_MAIN && r == MAIN_VOLUME) || (M.scr == SCR_CONTROLS && r == CTL_DEAD) || (M.scr == SCR_CRT && r >= 1 && r <= 5);
++}
++
 +static int Confirmed(void) { if (M.armed) return 1; M.armed = 1; return 0; }
 +
 +static void Activate(void) {
@@ -6016,8 +6220,8 @@ index 0000000..1e5e3dd
 +    if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE) { Back(); return; }
 +    if (key == SDLK_UP) Move(0, -1);
 +    else if (key == SDLK_DOWN) Move(0, 1);
-+    else if (key == SDLK_LEFT) Move(-1, 0);
-+    else if (key == SDLK_RIGHT) Move(1, 0);
++    else if (key == SDLK_LEFT) { if (!repeat || Slides()) Move(-1, 0); }
++    else if (key == SDLK_RIGHT) { if (!repeat || Slides()) Move(1, 0); }
 +    else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) && !repeat && M.capture < 0) Activate();
 +    break;
 +  }
@@ -6344,7 +6548,7 @@ index 0000000..1e5e3dd
 +  const uint32_t now = SDL_GetTicks();
 +  if ((M.hdx || M.hdy) && now - M.hs >= SNES_OVL_REPEAT_DELAY && now - M.hl >= SNES_OVL_REPEAT_RATE) {
 +    M.hl = now;
-+    Move(M.hdx, M.hdy);
++    Move(Slides() ? M.hdx : 0, M.hdy);
 +  }
 +  if (M.capture >= 0 && M.scr == SCR_PADS && now - M.capture_t > 5000) M.capture = -1;
 +

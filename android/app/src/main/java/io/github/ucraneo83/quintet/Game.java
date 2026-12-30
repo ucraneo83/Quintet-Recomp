@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLControllerManager;
 
 /** The game itself. It reads its files "beside the program": here that is the app's own folder, into which the files that
  *  come with the app are copied once for every version. What the player has there (saves, settings, ROM) is not touched. */
@@ -70,6 +71,13 @@ public class Game extends SDLActivity {
     };
     @Override protected void onResume() { super.onResume(); if (pad != null) handler.post(watch); }
     @Override protected void onPause() { handler.removeCallbacks(watch); if (pad != null) pad.release(); super.onPause(); }
+    /** The phone's Back works like Esc: it opens the settings menu and goes one step back in it. SDL would swallow it. A controller's own back button stays with SDL. */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || pad == null || nativeState() == 0 || SDLControllerManager.isDeviceSDLJoystick(e.getDeviceId())) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
+        else if (e.getAction() == KeyEvent.ACTION_UP) onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE);
+        return true;
+    }
     private static boolean controller() {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice d = InputDevice.getDevice(id);

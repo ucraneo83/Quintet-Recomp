@@ -284,3 +284,10 @@ Also: a simulated controller can now be attached to the real launchers and games
 - God mode off: memory after the same walk equal to the older builds in 6 places (Gaia, Terranigma). Shrine states, sleep and wake, finished packages on Windows and Linux with the same pictures: as before.
 - Terranigma by script in the emulator: the whole way from the boat through Dragoon Castle replays, and on by airplane to Mosque and through Beruga's laboratory to the guard robot on its last floor. Our own version has been played by script up to the Guardian of the first tower.
 - Open: a strip of Lisa's hair at the right edge in Soul Blazer's sunset scene in the wide picture.
+## After rc27, for the next release (in the sources and patches, not built into packages yet)
+
+- Settings menu (both faults named by the maintainer's U.N. Squadron port): holding left or right on a switch or a choice changed it about 11 times a second, with the keyboard faster still; now once a press, and holding goes on only for numbers (volume, dead zone, CRT filter).
+- A full disk could empty `config.ini`, the menu's own file and `keybinds.ini`. They are now written beside the old file, which is replaced only by a complete one (`shared/safe_file.h`; menu, host and launcher).
+- `tests/menu_unit.sh` checks both with the ports' own files and without a game: 10 findings with the old sources, none now in the three games. Replacing a file was also run on Windows.
+- Android: the phone's Back opens the settings menu and goes one step back in it; before, SDL swallowed it. Compiled only, not run on a device.
+- Licence texts of the launcher's fonts in every package (`licenses/`).

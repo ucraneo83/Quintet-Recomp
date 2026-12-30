@@ -32,6 +32,7 @@ Good places to start:
 | `suspend.py` | the program put to sleep for 20 seconds and woken, as on a Steam Deck: pace, picture, sound |
 | `rombytes.py` | looks for pieces of the ROMs in the packages |
 | `licences.py` | does every font in a finished package come with its licence text (also run by `pack.py` and `android/build.sh`) |
+| `menu_unit.sh`, `menu_unit.c` | the settings menu without a game: holding a direction, saving on a full disk (`menu_unit.sh <port source>`, a few seconds) |
 | `play/padmap.py` | a simulated controller without any setup: all twelve buttons, then two changed in the menu with the controller alone, then again after a restart |
 | `play/aside.py` | the app goes to the background and is ended there: the next start goes on from the same place |
 | `../android/check_apk.py` | what is in a finished Android app: entry points, signature, no pieces of the ROM, no personal paths |
