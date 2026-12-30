@@ -2024,7 +2024,7 @@ def dragoon2():          # the east: Elle's shade, the library, Meilin's illusio
     for _ in range(2):
         o=next((o for o in s.objects() if o['pc']>>8==0x94d1),None)
         if o: s.talk(o['a']); scene()
-    thru(0); gap('down',lambda:s.map!=0x421 or s.pos[1]>=22,(8,13),(36,34,32,38,30,28)); thru(0); caught()
+    thru(0); gap('down',lambda:s.map!=0x421 or s.pos[1]>=22,(9,13),(40,39,41,38,42,37,43)); thru(0); caught()
 @leg
 def dragoon3():          # the west: six lights, the switch, the throne room; the way out
     TN.CLAWS=TN.swim=TN.rocspear=True; sneak((12,25)); sneak(1,fast=True); sixlights(); p.run('',120); s.story(lim=600); thru(1); s.bad.clear(); s.go((35,51)); p.run('left',8); p.run('',4); p.run('a',4); p.run('',60); s.story(lim=900); p.run('',60); thru(2); need(s.map==0x42b,'the switch'); crash(1); need(s.map==0x427,'the throne room')
@@ -2032,11 +2032,119 @@ def dragoon3():          # the west: six lights, the switch, the throne room; th
     for _ in range(14):
         p.run('right',20)
         if s.boxed(): s.story(lim=1500); break
-    s.bad.clear(); s.go((57,40)); p.run('up',60); s.loaded(); s.story(lim=1500); scene(); need(s.map==0x424,'the cellar'); p.run('left',90) if s.path((51,54)) is None else 0; thru(1); need(s.map==0x425,'the sewer')
+    s.bad.clear(); s.go((57,40)); s.story(lim=900); s.leave(k=0); s.loaded(); s.story(lim=1500); scene(); need(s.map==0x424,'the cellar'); p.run('left',90) if s.path((51,54)) is None else 0; thru(1); need(s.map==0x425,'the sewer'); s.bad.clear(); s.go((8,7))
     for _ in range(30):
-        p.run('right',20); s.story(lim=2000)
+        p.run('down',4); p.run('right',20); s.story(lim=2000)
         if s.map!=0x425: break
     s.loaded(); scene(); need(s.map==0x41e,'out of the castle')
+def fly(gx,gy,lim=3000):          # by airplane to a cell of the world map: one direction at a time, two dots a picture
+    t=p.f; X,Y=gx*16,gy*16
+    while p.f-t<lim:
+        a=s.px; dx,dy=(X-a[0]+2048)%4096-2048,(Y-a[1]+2048)%4096-2048
+        if abs(dx)<=3 and abs(dy)<=3: return
+        d=('right' if dx>0 else 'left') if abs(dx)>3 else ('down' if dy>0 else 'up'); g=abs(dx) if abs(dx)>3 else abs(dy); p.run(d,2 if g<24 else 8)
+    need(False,'the flight to %s'%((gx,gy),))
+def takeoff():          # from beside the runway: in with A, along it, up
+    for _ in range(6):
+        p.run('a',6); p.run('',60)
+        if s.map==5: break
+        p.run('down',12)
+    need(s.map==5,'in the airplane'); p.run('up',60); p.run('up r',60); p.run('up',90); p.run('',240)
+def touchdown():          # over the runway: down, on it, out with B
+    p.run('',30); p.run('l',240); p.run('a',8); p.run('',60); p.run('up l',20); p.run('a',8); p.run('',300); p.run('b',8); p.run('',150); s.loaded(); need(s.map==2,'out of the airplane'); outside()
+def cell(cx,cy,to):          # an entrance on the world map, from the cell below it
+    s.trek((cx*16+8,(cy+2)*16))
+    for _ in range(40):
+        d=cx*16-s.px[0]
+        if abs(d)<=1 or s.map!=2: break
+        p.run('right' if d>0 else 'left',1)
+    for _ in range(40):
+        p.run('up',2)
+        if s.map!=2: break
+    arrive(); need(s.map==to,'into %x'%to)
+@leg
+def airplane():          # by boat to Freedom, Nirlake, Will's airplane
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.story(); s.bad.clear(); s.leave(k=0); p.run('down',20); outside(); s.trek((104*16+8,112*16)); p.run('down',40); s.loaded(); p.run('',40)
+    if s.map==0x3c8: s.bad.clear(); s.leave(k=8); outside()
+    s.trek((104*16,115*16)); p.run('down',50); boat((204,107)); land(0x3aa); s.story(lim=900); s.bad.clear(); s.leave(k=0); outside(); s.trek((198*16+8,92*16)); hold('up',lambda:s.map!=2,60); s.loaded(); p.run('',60); s.story()
+    if s.map==0x34b: s.bad.clear(); s.leave(k=9); p.run('down',20); s.loaded(); far(202,95); far(198,93); hold('up',lambda:False,120); arrive()
+    need(s.map==0x3ae,'Nirlake'); need(way(0x3ae,0x3af,0x3b9),"Will's shop"); s.chat(); scene(); need(way(0x3b9,0x3af,0x3ae),'back')
+@leg
+def mosque():          # the first flight, the snowy town, the laboratory in the lake
+    TN.CLAWS=TN.swim=TN.rocspear=True; s.bad.clear(); s.leave(k=1); p.run('down',30); s.loaded(); outside(); far(206,96); p.run('down',30); takeoff(); fly(69,81); touchdown()
+    cell(68,73,0x40c); s.loot(); s.chat(); scene(); s.bad.clear(); s.leave(to=2); p.run('down',20); s.loaded(); outside(); s.trek((67*16+8,90*16+8)); arrive(); need(s.map==0x227,'the laboratory')
+def switch(x,y):          # a switch on the wall above the cell
+    s.bad.clear(); s.go((x,y)); p.run('up',16); p.run('',6); p.run('a',4); p.run('',60); s.story(); p.run('',60)
+def pod(x,y):          # into a transporter of the laboratory: from below, with a jump
+    for k in range(4):
+        s.bad.clear(); s.go((x,y+2))
+        for _ in range(20):
+            d=x*16-s.px[0]
+            if abs(d)<=2: break
+            p.run('right' if d>0 else 'left',1)
+        p.run('up',6); p.run('up b',30); p.run('up',20); p.run('',150); s.story(lim=600)
+        if abs(s.pos[0]-x)>4 or abs(s.pos[1]-y)>4: return
+    need(False,'the transporter at %s'%((x,y),))
+@leg
+def lab1():          # Beruga's laboratory: light, power, the lift down, a pipe to crawl through (L), two transporters
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=2); s.loaded(); p.run('',40); need(s.map==0x228,'the dark halls'); switch(9,20); switch(41,47); thru(0); thru(1); need(s.map==0x226,'the lift')
+    switch(11,7)
+    for _ in range(20):
+        p.run('',60); s.story()
+        if s.map==0x229: break
+    need(s.map==0x229,'one floor down'); s.loaded(); s.bad.clear(); s.leave(k=1); s.loaded(); p.run('',40); need(s.map==0x22a,'the belts'); thru(1,1,3); need(s.map==0x22c,'the transporters'); s.bad.clear(); s.go((45,41)); p.run('up',60)
+    for _ in range(40):
+        p.run('l up',30)
+        if s.pos[1]<=12: break
+    p.run('',20); need(s.pos[1]<=14,'through the pipe'); pod(51,26); need(s.pos[0]<44,'the first transporter'); s.bad.clear(); s.go((14,6)); s.leave(k=1); p.run('up',60); s.loaded(); p.run('up',60); s.story(); need(s.map==0x22d,'the next floor')
+def lift():          # the right switch: one floor down
+    m=s.map; switch(11,7)
+    for _ in range(20):
+        p.run('',60); s.story()
+        if s.map!=m: break
+    need(s.map!=m,'the lift goes'); s.loaded(); p.run('',60)
+@leg
+def lab2():          # the switch above, the block from its other side, back down the pipe, the lift
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.fight(lim=2500); switch(25,8); s.bad.clear(); s.leave(k=1); p.run('down',60); s.loaded(); p.run('',30); p.run('down',160); p.run('',30); need(s.map==0x22c and s.pos[1]>=9,'the block pushed away'); s.fight(lim=1500); s.bad.clear(); s.go((45,14)); p.run('down',50)
+    for _ in range(40):
+        p.run('l down',30)
+        if s.pos[1]>=39: break
+    p.run('',20); need(s.pos[1]>=37,'back through the pipe'); thru(0,2,0,0); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); need(s.map==0x226,'the lift'); lift(); need(s.map==0x22e,'the floor with the belts')
+def beltpod(x,y,leads):          # a transporter behind a belt that runs to the left: beside it to the right, drift, jump
+    for lead in leads:
+        p.save('belt')
+        for _ in range(60):          # against the belt by jumps
+            if s.px[0]>x*16+lead+14: break
+            p.run('right',4); p.run('right b',24); p.run('',2)
+        for _ in range(200):
+            if s.px[0]<=x*16+lead: break
+            p.run('left' if s.px[0]>x*16+40 else '',1)
+        p.run('up',6); p.run('up b',30); p.run('up',10); p.run('',150)
+        if abs(s.pos[1]-y)>8: return
+        p.load('belt')
+    need(False,'the transporter behind the belt')
+@leg
+def lab3():          # the belts, three transporters to the computer, BLOODY MARY, back, the lift to the last floor
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((28,8)); s.fight(lim=1500); s.bad.clear(); s.go((28,7)); p.run('',90); beltpod(44,5,(3,2,4,1,5,6)); need(s.pos[1]>20,'over the belt')
+    for k in range(12):
+        p.run('right',4); p.run('right b',24)
+        if s.pos[0]>=22: break
+    p.run('down right',40); pod(27,34); pod(34,36)
+    for k in range(3):          # he logs in twice: the first time Yomi names the password
+        s.bad.clear(); s.go((55,9))
+        for _ in range(30):
+            d=880-s.px[0]
+            if abs(d)<=1: break
+            p.run('right' if d>0 else 'left',1)
+        p.run('up',40); p.run('',6); p.run('a',4); p.run('',50)
+        q=0
+        for _ in range(90):          # pages turn with A, the lists of topics close with B
+            w=str(s.words()) if s.boxed() else ''; q=0 if w else q+1
+            if q>6: break
+            p.run('b' if 'Dawn' in w or 'Access' in w else 'a' if w else '',4); p.run('',50)
+        s.story(lim=600)
+        if k: break
+    p.run('down',30); pod(50,21); pod(34,53); s.bad.clear(); s.go((18,28)); p.run('',10); beltpod(11,26,(4,3,5,2,6,8,0)); need(s.pos[1]<14,'back over the belt'); s.bad.clear(); s.go((5,46)); s.leave(k=0); s.loaded(); p.run('',60); need(s.map==0x226,'the lift'); lift(); need(s.map!=0x22e,'the last floor')
 if __name__=='__main__':
     TRIES=int(os.environ.get('TRIES',3)); kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0

@@ -282,5 +282,5 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Controllers (gaps named by the U.N. Squadron, Cybernator and ActRaiser 2 projects of the same maintainer): a second one plays player 1 too, a third takes over on Android as soon as it is used (phones that list a fingerprint reader); Select + Start for a second opens the menu; L2 and R2 can be chosen; Gaia releases held buttons when a controller goes. `tests/play/padmap.py`, five cases, 12 of 12 buttons in all three games.
 - Soul Blazer, dark caves in the wide picture: `tests/play/dark.py`, a lit strip in 0 of 24 pictures (10 of 24 in build 22).
 - God mode off: memory after the same walk equal to the older builds in 6 places (Gaia, Terranigma). Shrine states, sleep and wake, finished packages on Windows and Linux with the same pictures: as before.
-- Terranigma by script in the emulator: replayed up to the inside of Dragoon Castle, the starfish boss included.
+- Terranigma by script in the emulator: the whole way from the boat through Dragoon Castle replays, and on by airplane to Mosque and through Beruga's laboratory to the guard robot on its last floor. Our own version has been played by script up to the Guardian of the first tower.
 - Open: a strip of Lisa's hair at the right edge in Soul Blazer's sunset scene in the wide picture.
