@@ -2387,6 +2387,128 @@ def liem():          # an old friend; the first Starstone
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); scene(6000); need(door(3) and s.map==0x255,'after them'); s.bad.clear()
     for _ in range(3): s.loot(); s.story(lim=300); s.fight(lim=600); s.bad.clear()
     need(door(1) and s.map==0x256,'the end of the sewer'); scene(20000); s.bad.clear(); s.go((10,7)); scene(20000); need(person(4,6,6,8),'the girl'); scene(20000); need(have('Starstone'),'a Starstone')
+HARBOR=[0,0]
+def onsea(): return s.map==2 and int(s.earth()[s.px[1]//16%256,s.px[0]//16%256]) in SEA
+def at_x(X,n=200):          # sideways to an exact column (the world goes round: a ship that has sailed over its edge counts on beyond 4096)
+    for _ in range(n):
+        d=(X-s.px[0]+2048)%4096-2048
+        if abs(d)<1 or s.map!=2: break
+        p.run('right' if d>0 else 'left',1)
+def ashore(xs,ylim):          # from the ship north to a beach: places beside each other, until he stands on land above row ylim
+    p.save('beach')
+    for i,X in enumerate(xs):
+        if i: p.load('beach')
+        at_x(X)
+        for _ in range(16):
+            p.run('up',6)
+            if s.map!=2: break
+        if s.map!=2 or s.px[1]<ylim*16 and not onsea(): HARBOR[:]=[X,s.px[1]]; s.map==2 and outside(); s.bad.clear(); return
+    need(False,'the beach')
+def aboard2(cx,cy,xs):          # back to the beach from inland: by way of a cell, then down at one of these columns
+    walk(cx,cy); p.save('beach')
+    for i,X in enumerate(xs):
+        if i: p.load('beach')
+        at_x(X)
+        for _ in range(16): p.run('down',6)
+        if onsea(): return
+    need(False,'on the ship')
+def walk(cx,cy,T=90):          # over the map to a cell, with time to find the way
+    soil(); TN.TREK=T; r=s.trek((cx*16+8+s.px[0]//4096*4096,cy*16+8),wall=WALL,cell=8); need(r is not None and s.map==2,'the way to %s'%((cx,cy),))
+def upinto(k,xs=range(-8,20,2)):          # into entrance k of the world map from right below it
+    e=exits(2)[k]; p.save('below')
+    for i,x in enumerate(xs):
+        if i: p.load('below')
+        at_x(e[0]*16+x); p.run('up',60)
+        if s.map!=2: break
+    arrive(); need(s.map==e[4],'into %x'%e[4])
+def bird(a,b):          # he flies from one stopover to the other
+    for _ in range(6):
+        person(6,5,8,7); s.story(lim=900); p.run('',120)
+        if s.map!=a: break
+    flight(b); arrive(); s.bad.clear()
+def idols(): return {o['a']:(o['x'],o['y']) for o in s.objects() if o['pc']==0x90fa1d or o['a'] in IDOLS}
+IDOLS=set()
+def shovel(a,d,to,lim=600):          # push the statue with address a in direction d until its place on that axis is `to`
+    ax=0 if d in('left','right') else 1; t=p.f
+    while p.f-t<lim:
+        r=(to-idols()[a][ax])*(1 if d in('right','down') else -1)
+        if r<=0: break
+        p.run(d,8 if r>12 else 2 if r>3 else 1)
+    p.run('',6); s.bad.clear(); need(abs(idols()[a][ax]-to)<=2,'the statue')
+def longscene(lim=40000,idle=700):          # a scene through many rooms: read on until nothing has happened for a while and he can walk
+    t=last=p.f; m=None
+    while p.f-t<lim:
+        if s.map!=m: m=s.map; last=p.f
+        if s.boxed(): s.story(lim=1500); last=p.f; continue
+        p.run('',30)
+        if p.f-last>idle:
+            a=s.px; p.run('down',10); p.run('',2); b=s.px; p.run('up',10); p.run('',4)
+            if a!=b or s.px!=b: break
+            last=p.f-idle//2
+    s.bad.clear()
+@leg
+def sewer3():          # out again, round the pond and over the bridge. Who meets the sorcerers' curse falls, and wakes in the last port: Liotto
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.story(); thru(0,0); need(s.map==0x253,'the sluice'); need(door(2) and s.map==0x254,'the pond')
+    need(stretches(((6,40),(6,27),(6,14),(6,5),(16,5),(25,5),(25,9),(25,15),(20,15),(12,16),(12,24),(12,33)),tries=12),'round the pond'); duel()
+    stretches(((16,33),(20,33),(24,33),(28,33),(32,33),(40,33),(40,38),(40,50)),after=duel,tries=14)
+    for _ in range(4):
+        if s.map!=0x254: break
+        door(0)
+    for k in (0,0,0,1):          # sluice, sewer, police station, NeoTokio
+        if s.map==0x3ab: break
+        s.bad.clear(); s.leave(k=k); s.loaded(); p.run('',40); s.story()
+    if s.map==0x3d8: s.leave(k=10); s.loaded(); p.run('down',20); outside(); slide((1920,1690)); p.run('down',50); need(onsea(),'on the ship')
+    need(s.map in(2,0x3ab),'out of the sewer'); s.story()
+@leg
+def astarica():          # by sea to the west coast of South America; the goblet; the priests of another world
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded()
+    if s.map==0x3ab: s.bad.clear(); s.go((17,7)); p.run('down',60); s.loaded(); p.run('',40)
+    need(s.map==2,'on the ship'); boat((202,166)); ashore((202*16+x for x in (0,4,8,12)),165.8); far(200,142,2); upinto(47); s.bad.clear(); s.go((7,9)); p.run('up',12); p.run('',4); p.run('a',5); p.run('',70); longscene(); need(any(o['pc']==0x90fa1d for o in s.objects()),'the other Astarica')
+    for b in ((5,11,7,13),(8,11,10,13),(6,22,8,24)): need(person(*b),'the priests')
+    s.bad.clear(); s.go((9,6)); p.run('left',120); s.bad.clear(); thru(1); need(s.map==0x27b,'behind the statue'); a,b=sorted(idols()); IDOLS.update((a,b))
+    s.go((3,40)); shovel(a,'right',128); s.go((8,42)); shovel(a,'up',144,2500); s.go((10,8)); shovel(a,'left',64); s.go((4,9)); shovel(a,'up',112,300)
+    s.go((13,40)); shovel(b,'left',128); s.go((8,42)); shovel(b,'up',144,2500); s.go((6,8)); shovel(b,'right',192); s.go((12,9)); shovel(b,'up',112,300); p.run('',120); IDOLS.clear(); s.bad.clear(); thru(1); need(s.map==0x27c,'the passage')
+    for _ in range(6):
+        s.bad.clear(); s.loot(); s.story(lim=300); s.fight(lim=1200)
+        if have('HolySuit'): break
+    need(have('HolySuit'),'the HolySuit'); need(door(1) and s.map==0x27d,'the goblets')
+@leg
+def goblet():          # who once drank the right one; the second Starstone
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((8,17)); longscene(); need(person(6,8,10,12),'Elle'); longscene()
+    for q in ((8,9),(7,9),(4,9),(11,9)):
+        s.bad.clear(); s.go(q); p.run('up',10); p.run('a',5); p.run('',60); longscene(lim=3000)
+        if s.map==0x125: break
+    need(s.map==0x125,'awake'); s.loot(); s.story(); need(have('Starstone'),'the second Starstone'); s.bad.clear(); s.leave(k=0); s.loaded(); outside()
+@leg
+def penginea():          # by sea to the other coast, with the bird to Greenland: a flower for a stone
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); p.run('down',24); outside(); aboard2(203,164,[203*16-4,202*16+8,202*16+4,202*16]); boat((211,181)); ashore((211*16+x for x in (0,6,12,-6)),179.5); walk(210,167); upinto(80,range(4,16,2)); need(s.map==0x416,'the stopover'); bird(0x416,0x418)
+    s.leave(k=0); s.loaded(); p.run('down',24); outside(); s.bad.clear(); far(224,55,2); s.map==2 and upinto(3); need(s.map==0x95,'Penginea'); s.box('Item','retty Fl'); s.bad.clear(); n=len(TN.got); need(person(24,25,26,28),'the penguin'); s.story(); need(any('penguin' in x for x in s.got),'the third Starstone')
+    thru(0); s.loot(); s.story(); thru(0); s.leave(k=9); s.loaded(); p.run('down',10); outside(); s.bad.clear(); far(225,44,1); s.map==2 and upinto(82); need(s.map==0x418,'the bird again'); bird(0x418,0x416); s.leave(k=0); s.loaded(); p.run('down',24); outside()
+@leg
+def airsrock():          # round the reef to Australia; the scientist on the rock
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); aboard2(210,178,[211*16+x for x in (0,6,12,-6)]); boat((126,175)); ashore((1998,2001,1995,2004),170); p.run('up',16); p.run('left',44); outside(); O=s.px[0]//4096*4096; walk(114,157); at_x(114*16); slide((114*16+O,157*16)); upinto(76); TN.got.discard('Starstone'); s.loot(); s.story(); need(have('Starstone'),'the fourth Starstone')
+    s.bad.clear(); thru(0); outside(); O=s.px[0]//4096*4096; walk(118,164); slide((1898+O,2640)); p.run('right',50); slide((1998+O,2650))
+    for _ in range(20): p.run('down',8)
+    need(onsea(),'on the ship')
+@leg
+def sahara():          # the bones in the desert
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); boat((33,133)); ashore(range(32*16,35*16,2),130.5); walk(41,110); upinto(52); TN.got.discard('Starstone'); s.go((24,12)); s.loot(); s.story(); need(have('Starstone'),'the fifth Starstone')
+    s.bad.clear(); s.leave(k=3); s.loaded(); p.run('down',20); outside(); aboard2(31,126,[31*16+x for x in (0,-2,2,4)])
+@leg
+def skulls():          # through the gap in the rocks to the graveyard at the end of the world: five stones, the hero, a child, two Elles
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); boat((142,245)); slide((2268+s.px[0]//4096*4096,3920)); at_x(2268); p.save('ice')
+    for a in range(12):
+        if a: p.load('ice'); at_x(2268+(0,2,-2,4,-4,6,-6,8,-8,10,-10,12)[a])
+        for d,n in (('right',8),('up',16),('right',8),('up',16),('right',8),('left',32),('up',70)): p.run(d,n)
+        if s.map!=2: break
+    if s.map==2: need(s.px[1]<237*16,'through the ice'); outside(); upinto(75)
+    arrive(); longscene(idle=300); need(s.map==0x205,'the graveyard'); s.go((3,30)); need(s.box('Item','Starstone'),'a Starstone')          # picked once: to pick it again would put it away
+    for x,y in ((3,27),(9,37),(15,29),(21,37),(27,27)):
+        s.bad.clear(); s.go((x,y+2)); p.run('up',10); p.run('',6); p.run('x',5); p.run('',70); s.story(lim=900)
+    longscene(idle=1500); need(s.map==0x203,'the cellar in Storkolm')
+@leg
+def twoelles():          # chapter 4: Elle and Yomi; the arms of the hero
+    s.bad.clear(); s.go((8,10)); need(person(7,5,10,9),'Elle'); longscene(idle=900); need(person(6,16,9,21),'Elle of the surface'); longscene(idle=900); s.go((8,25)); person(7,22,9,24); longscene(idle=900); need(have('Hero Armor'),'the arms of the hero'); thru(0); longscene(idle=300)
 if __name__=='__main__':
     TRIES=int(os.environ.get('TRIES',3)); kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
@@ -2398,7 +2520,7 @@ if __name__=='__main__':
             except Fail as x:
                 e=x; print('attempt',k+1,'of',f.__name__,repr(x),hex(s.map),s.pos,flush=True)
                 if f is LEGS[0] or k==TRIES-1: break
-                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; s.WEB.clear(); TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))
+                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; s.WEB.clear(); WALL.clear(); TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))
             except Dead as x: e=x; break
         if e: print('FAILED',f.__name__,repr(e)); p.save('failed'); break
         p.save('leg_'+f.__name__); print('leg',f.__name__,'ok',p.f-t,'frames f%d'%p.f,hex(s.map),s.pos,'hp',s.hp,flush=True)
