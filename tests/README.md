@@ -31,4 +31,7 @@ Good places to start:
 | `godmenu.py` | the GOD MODE row in the menu, and that it is kept |
 | `suspend.py` | the program put to sleep for 20 seconds and woken, as on a Steam Deck: pace, picture, sound |
 | `rombytes.py` | looks for pieces of the ROMs in the packages |
+| `play/padmap.py` | a simulated controller without any setup: all twelve buttons, then two changed in the menu with the controller alone, then again after a restart |
+| `play/aside.py` | the app goes to the background and is ended there: the next start goes on from the same place |
+| `../android/check_apk.py` | what is in a finished Android app: entry points, signature, no pieces of the ROM, no personal paths |
 | `pack.py` | makes the packages |

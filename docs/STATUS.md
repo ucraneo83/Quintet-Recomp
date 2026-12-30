@@ -269,3 +269,12 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Soul Blazer's dark caves show a circle of light around the hero. In the wide picture a strip at the right edge was lit too, on the lines above and below the circle, and gave away the map. On those lines the game sets a window one dot wide in the last column, its way of saying "none here"; the widescreen code took a window that touches the last column for one that goes to the edge, and widened it over the whole margin. Such a window counts as empty now, in all three games.
 - `tests/play/dark.py`: build 22 fails in 10 of 24 pictures, the corrected program in none.
 - Still open: in the sunset scene of the ending a strip of Lisa's hair shows at the right edge about a minute before she comes into the picture.
+
+## First Android apps (2026-12-29): Soul Blazer build 23, Gaia 19, Terranigma 18
+
+- One Gradle project for the three (`android/`). Own ROM screen (file chooser, zip, copier header, CRC32), pad on the screen, settings menu by touch or controller, no internet permission.
+- Going to the background writes the battery memory and a resume point; if Android ends the app there, the next start goes on from it. `tests/play/aside.py`: ended without a word, closed for good, and come back, right in all three games (on Linux, with the same code).
+- Controllers: every one is player 1; the phone's motion sensor is not taken for a controller. `tests/play/padmap.py`: 12 of 12 buttons right at the first start, after a change in the menu with the controller alone, and after a restart, in all three games (on Linux, with a simulated controller).
+- `android/check_apk.py`: signed, no pieces of the ROMs, no personal paths, entry points there.
+- **Not run on an Android device or emulator.** Speed, sound, picture shape and touch are open. No CRT filter in Soul Blazer and Terranigma there.
+- The sources also hold the fix for dark caves lit at the right edge in the wide picture; Windows and Linux packages with it follow.

@@ -26,6 +26,7 @@ Notices these projects ask to pass on:
 | Lato, Noto Sans Symbols 2, OpenMoji | fonts of the launcher | SIL OFL 1.1 (Lato, Noto), CC BY-SA 4.0 (OpenMoji) |
 | CRT filter (all three games) and the pixel font of Soul Blazer's launcher | came with soulblazerecomp by NineKain | the filter: GPL-3.0, from "Gunman's Proof Recomp", its files are readable text in `assets/shaders` |
 | Reduced flashing | recomp-ui's flash guard by Matthew Stanley, unchanged; connected as in the maintainer's U.N. Squadron port; the flicker detector in front of it is ours (`shared/flash_flicker.h`) | MIT; our part PolyForm Noncommercial 1.0.0 |
+| Android app (`android/`) | ours, with babel-recomp's Android version by mrOt4 as the model; the on-screen pad comes from the maintainer's Cybernator port; SDL's Java files are added when building | PolyForm Noncommercial 1.0.0; SDL: zlib |
 | Settings menu | grown out of soulblazerecomp's by NineKain | PolyForm Noncommercial 1.0.0 |
 
 ## What we used to build and test

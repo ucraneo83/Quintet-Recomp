@@ -1,0 +1,25 @@
+// One Android project for the three games. build.sh compiles the game to libmain.so with the NDK, puts it, SDL's Java
+// files, the icon and the game's own data beside this file, and names the game here (-Pgame=... and so on).
+plugins { id 'com.android.application' }
+def num = { String v -> def m = (v =~ /(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?/)[0]; m[1].toInteger() * 1000000 + m[2].toInteger() * 10000 + m[3].toInteger() * 1000 + (m[4] ?: '999').toInteger() }
+android {
+    namespace 'io.github.ucraneo83.quintet'
+    compileSdk 34
+    defaultConfig {
+        applicationId "io.github.ucraneo83.quintet.${project.property('game')}"
+        minSdk 24
+        targetSdk 33          // SDL 2.32 breaks two rules of 34 (receivers, USB requests)
+        versionCode num(project.property('ver'))
+        versionName project.property('ver')
+        ndk { abiFilters 'arm64-v8a' }
+        resValue 'string', 'app_name', project.property('title')
+        resValue 'string', 'rom_name', project.property('romname')
+        resValue 'string', 'rom_crc', project.property('romcrc')
+        resValue 'string', 'rom_file', project.property('romfile')
+        resValue 'string', 'exe_name', project.property('exe')
+    }
+    buildFeatures { resValues true }
+    buildTypes { release { minifyEnabled false } }          // unsigned: build.sh signs it
+    packaging { jniLibs { useLegacyPackaging false } }
+    lint { checkReleaseBuilds false; abortOnError false }
+}

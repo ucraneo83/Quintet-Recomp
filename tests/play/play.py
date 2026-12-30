@@ -72,6 +72,7 @@ class Play:
     def tap(s,b,n=4,after=8): s.run(b,n); s.run('',after)
     def poke(s,a,v):
         v=bytes(v); s.h[6]=a; s.h[7]=len(v); s.a[ODATA:ODATA+len(v)]=np.frombuffer(v,np.uint8); s._op(3); s.hist.append(['poke',a,v.hex()])
+    def event(s,n): s.h[6]=n; s._op(6)          # an SDL event, by its number
     def path(s,n): return f'{s.d}/st/{n}'
     def save(s,n):
         os.makedirs(s.d+'/st',exist_ok=True); s._path(s.path(n)+'.sav'); s._op(1); assert s.h[7]==1,'save failed'

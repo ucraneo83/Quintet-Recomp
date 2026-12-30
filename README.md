@@ -1,6 +1,6 @@
 # Quintet Recomp
 
-Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and the Steam Deck. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
+Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the Steam Deck and Android. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
 
 **There are no games here.** You need your own ROMs. The programs contain no code and no data from the games, and none translated from them either: they read your file and run the game's own code from it, step by step, as an emulator does. (The framework, snesrecomp, can also translate a game into a program beforehand; the packages here are built with that switched off.)
 
@@ -10,13 +10,14 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux and 
 | Illusion of Gaia | 1.1.0-rc18 | USA |
 | Terranigma | 0.2.0-rc17, 60 pictures a second (50 as an option) | Europe, English |
 
-These are release candidates. Every map was visited by script and compared with an emulator. Soul Blazer and Illusion of Gaia were also played by script from New Game to the end, with the hero's health refilled; Terranigma not yet. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only.
+These are release candidates. Every map was visited by script and compared with an emulator. Soul Blazer and Illusion of Gaia were also played by script from New Game to the end, with the hero's health refilled; Terranigma not yet. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only. The Android apps have not been run on a real Android device yet.
 
 ## Play
 
 1. Get the package for your system from [Releases](../../releases/latest).
 2. Unpack it, start the game, choose your ROM once, press PLAY.
 3. Steam Deck: do that in Desktop Mode, then add the program to Steam as a non-Steam game.
+4. Android (7 or newer, 64-bit ARM): install the .apk and choose your ROM at the first start. Controllers work at once and every button can be changed in the menu; without one there is a pad on the screen. See `release/Android-README.txt`.
 
 Controller, in all three games: **Select + L3** opens the settings, **Select + R** the save states, **Select + R3** rewinds.
 

@@ -1,0 +1,100 @@
+package io.github.ucraneo83.quintet;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.res.AssetManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import org.libsdl.app.SDLActivity;
+
+/** The game itself. It reads its files "beside the program": here that is the app's own folder, into which the files that
+ *  come with the app are copied once for every version. What the player has there (saves, settings, ROM) is not touched. */
+public class Game extends SDLActivity {
+    @Override protected String[] getLibraries() { return new String[]{"main"}; }          // SDL is linked into it
+    @Override protected String[] getArguments() { return new String[]{"--no-launcher", "--rom", PickRom.rom(this).getPath()}; }
+
+    @Override protected void onCreate(Bundle b) {
+        File root = getExternalFilesDir(null);
+        if (root != null) {
+            unpack(root);
+            env("SNESRECOMP_DATA_DIR", root.getPath());
+        }
+        env("SDL_ACCELEROMETER_AS_JOYSTICK", "0");   // the motion sensor would be the first controller and take player 1
+        env("SDL_JOYSTICK_HIDAPI", "0");              // Android's own controller support, without asking for USB rights
+        super.onCreate(b);
+        if (mBrokenLibraries || mLayout == null) return;
+        pad = new TouchPad(this);
+        pad.setVisibility(View.GONE);
+        mLayout.addView(pad, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+    private static void env(String name, String value) { try { Os.setenv(name, value, true); } catch (ErrnoException e) { Log.w("quintet", e.toString()); } }
+    /** SDL 2 registers its receivers without saying whether other apps may call them, which newer Androids refuse. They may not. */
+    @Override public Intent registerReceiver(BroadcastReceiver r, IntentFilter f) {
+        return Build.VERSION.SDK_INT >= 33 ? registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) : super.registerReceiver(r, f);
+    }
+    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }
+
+    /* The on-screen pad shows while the game runs; with a controller connected only its MENU button stays, for controllers without L3 (after the Cybernator port of the same maintainer). */
+    static native int nativeState();          // 0 not running yet, 1 game, 2 settings menu
+    static native void nativeButtons(int pad);
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private TouchPad pad;
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            int now = nativeState();
+            pad.setMenu(now == 2);
+            pad.setSmall(controller());
+            pad.show(now != 0);
+            handler.postDelayed(this, 200);
+        }
+    };
+    @Override protected void onResume() { super.onResume(); if (pad != null) handler.post(watch); }
+    @Override protected void onPause() { handler.removeCallbacks(watch); if (pad != null) pad.release(); super.onPause(); }
+    private static boolean controller() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) return true;
+        }
+        return false;
+    }
+
+    /** A game that is over must not leave its memory behind for the next start: Android keeps the process, and with it all variables.
+     *  What was going on has been stored when the app went to the background (quintet_menu.c). */
+    @Override protected void onDestroy() { super.onDestroy(); android.os.Process.killProcess(android.os.Process.myPid()); }
+    private void unpack(File root) {
+        String now;
+        try { now = Long.toString(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime); } catch (Exception e) { now = "?"; }
+        File mark = new File(root, ".unpacked");
+        try (InputStream in = new FileInputStream(mark)) { byte[] x = new byte[64]; int n = in.read(x); if (n > 0 && now.equals(new String(x, 0, n))) return; } catch (IOException e) { /* first start */ }
+        for (String d : new String[]{"assets", "i18n", "mods", "licenses"}) copy(getAssets(), d, new File(root, d));
+        try (OutputStream o = new FileOutputStream(mark)) { o.write(now.getBytes()); } catch (IOException e) { Log.w("quintet", e.toString()); }
+    }
+    private static void copy(AssetManager am, String path, File to) {
+        try {
+            String[] c = am.list(path);
+            if (c != null && c.length > 0) { to.mkdirs(); for (String x : c) copy(am, path + "/" + x, new File(to, x)); return; }
+            if (to.getName().equals("state.toml") && to.exists()) return;          // the player's choice of mods
+            try (InputStream in = am.open(path); OutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); }
+        } catch (IOException e) { /* this game has no such folder */ }
+    }
+}

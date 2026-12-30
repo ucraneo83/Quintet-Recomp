@@ -1,8 +1,13 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index a3dc8ca..44c5a05 100644
+index a3dc8ca..4585452 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -40,6 +40,7 @@ add_executable(SoulBlazerSNESRecomp
+@@ -36,14 +36,23 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
+     "Mod package loader + trusted plugins (required for every title)" FORCE)
+ include(${SNESRECOMP_ROOT}/runner/runner.cmake)
+ 
+-add_executable(SoulBlazerSNESRecomp
++set(QUINTET_SOURCES
      ${SNESRECOMP_RUNNER_SOURCES}
      src/main.c
      src/sb_menu.c
@@ -10,13 +15,40 @@ index a3dc8ca..44c5a05 100644
      src/host_contract.c
      src/game_rtl.c
      src/gen_stubs.c
+ )
++if(ANDROID)
++    # Android: the game is the "main" library SDL's activity loads.
++    add_library(SoulBlazerSNESRecomp SHARED ${QUINTET_SOURCES} src/quintet_android.c)
++    set_target_properties(SoulBlazerSNESRecomp PROPERTIES OUTPUT_NAME main)
++    target_link_libraries(SoulBlazerSNESRecomp PRIVATE android log)
++else()
++    add_executable(SoulBlazerSNESRecomp ${QUINTET_SOURCES})
++endif()
+ 
+ # Application icon: embedded in the exe on Windows, and staged beside it for
+ # the launcher window (GameInfo.window_icon_path).
+@@ -145,8 +154,12 @@ recomp_target_launcher_ui(SoulBlazerSNESRecomp CONSOLE snes
+ # project contributes no configuration (snesrecomp_codegen_host_autowire in
+ # src/main.c). recomp-ui/src is on the include path because the host speaks
+ # RecompLauncherCGameInfo.
+-target_sources(SoulBlazerSNESRecomp PRIVATE
+-    ${SNESRECOMP_ROOT}/host/snesrecomp_codegen_host.c)
++if(ANDROID)     # no compiler there: the launcher does not offer it
++    target_sources(SoulBlazerSNESRecomp PRIVATE ${SNESRECOMP_ROOT}/host/snesrecomp_codegen_host_none.c)
++else()
++    target_sources(SoulBlazerSNESRecomp PRIVATE
++        ${SNESRECOMP_ROOT}/host/snesrecomp_codegen_host.c)
++endif()
+ target_include_directories(SoulBlazerSNESRecomp PRIVATE
+     ${SNESRECOMP_ROOT}/host
+     ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index e25d8d9..8624d49 100644
+index e25d8d9..22ec08d 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc22
++1.2.0-rc23
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -2360,8 +2392,45 @@ index cba0633..a091fc6 100644
  region          = USA
 -game_id         = soulblazer-relocalization
 +game_id         = soulblazer-usa
+diff --git a/snesrecomp/host/snesrecomp_codegen_host_none.c b/snesrecomp/host/snesrecomp_codegen_host_none.c
+new file mode 100644
+index 0000000..69bca20
+--- /dev/null
++++ b/snesrecomp/host/snesrecomp_codegen_host_none.c
+@@ -0,0 +1,31 @@
++/* snesrecomp_codegen_host for platforms that ship prebuilt (consoles): there
++ * is no CMake, Python or child process to regenerate and rebuild the game,
++ * so the launcher's Generate & rebuild is simply not offered. */
++#include "snesrecomp_codegen_host.h"
++
++#include <stdio.h>
++#include <stdlib.h>
++
++void snesrecomp_codegen_host_apply(RecompLauncherCGameInfo *gi,
++                                   const SnesrecompCodegenHostConfig *cfg)
++{
++    (void)gi; (void)cfg;
++}
++
++int snesrecomp_codegen_host_sources_missing(const SnesrecompCodegenHostConfig *cfg)
++{
++    (void)cfg;
++    return 0;   /* the generated code is compiled in */
++}
++
++void snesrecomp_codegen_host_relaunch_or_exit(const char *rom_path)
++{
++    (void)rom_path;
++    fprintf(stderr, "codegen host: relaunch is not available on this platform\n");
++    exit(0);
++}
++
++void snesrecomp_codegen_host_autowire(RecompLauncherCGameInfo *gi, const char *display_name)
++{
++    (void)gi; (void)display_name;
++}
 diff --git a/snesrecomp/runner/runner.cmake b/snesrecomp/runner/runner.cmake
-index 40c5539..2cee40e 100644
+index 40c5539..af05c25 100644
 --- a/snesrecomp/runner/runner.cmake
 +++ b/snesrecomp/runner/runner.cmake
 @@ -1012,7 +1012,16 @@ option(SNESRECOMP_SETUP_HOST
@@ -2381,6 +2450,60 @@ index 40c5539..2cee40e 100644
      file(GLOB _gen_sources CONFIGURE_DEPENDS "${gen_dir}/*.c")
      if(_gen_sources)
          if(SNESRECOMP_SETUP_HOST)
+@@ -1335,6 +1344,9 @@ function(snesrecomp_target_desktop_host target)
+         ${SNESRECOMP_RUNNER_ROOT}/src/desktop/host_main.c
+         ${SNESRECOMP_RUNNER_ROOT}/src/desktop/host_clock.c
+         ${SNESRECOMP_RUNNER_ROOT}/src/desktop/host_relaunch.c)
++    if(ANDROID)
++        target_sources(${target} PRIVATE ${SNESRECOMP_RUNNER_ROOT}/src/desktop/android_host.c)
++    endif()
+     target_include_directories(${target} PRIVATE
+         ${SNESRECOMP_RUNNER_ROOT}/src/desktop)
+     snesrecomp_target_mmx_config(${target})
+diff --git a/snesrecomp/runner/src/desktop/android_host.c b/snesrecomp/runner/src/desktop/android_host.c
+new file mode 100644
+index 0000000..63d8f4b
+--- /dev/null
++++ b/snesrecomp/runner/src/desktop/android_host.c
+@@ -0,0 +1,23 @@
++/* Android UI thread requests are consumed only on the emulation thread. */
++#include "android_host.h"
++#include <stdatomic.h>
++#include "common_rtl.h"
++static _Atomic uint32_t buttons;
++static _Atomic int pause_request = -1, quit_request, slot_request = -1;
++void snesrecomp_android_input(uint32_t value) { atomic_store(&buttons,value & 0xfff); }
++void snesrecomp_android_pause(int value) {
++  atomic_store(&buttons,0); atomic_store(&pause_request,!!value);
++}
++void snesrecomp_android_quit(void) {
++  atomic_store(&buttons,0); atomic_store(&quit_request,1);
++}
++void snesrecomp_android_slot(int save) { atomic_store(&slot_request,!!save); }
++uint32_t snesrecomp_android_buttons(void) { return atomic_load(&buttons); }
++int snesrecomp_android_commands(bool *running,uint8_t *paused) {
++  int pause=atomic_exchange(&pause_request,-1);
++  if(pause>=0) *paused=(uint8_t)pause;
++  if(atomic_load(&quit_request)) { *running=false; return 0; }
++  int slot=atomic_exchange(&slot_request,-1);
++  if(slot>=0) RtlSaveLoad(slot ? kSaveLoad_Save : kSaveLoad_Load,0);
++  return slot==0;
++}
+diff --git a/snesrecomp/runner/src/desktop/android_host.h b/snesrecomp/runner/src/desktop/android_host.h
+new file mode 100644
+index 0000000..9ec6ce2
+--- /dev/null
++++ b/snesrecomp/runner/src/desktop/android_host.h
+@@ -0,0 +1,9 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++void snesrecomp_android_input(uint32_t buttons);
++void snesrecomp_android_pause(int paused);
++void snesrecomp_android_quit(void);
++void snesrecomp_android_slot(int save);
++uint32_t snesrecomp_android_buttons(void);
++int snesrecomp_android_commands(bool *running, uint8_t *paused);
 diff --git a/snesrecomp/runner/src/desktop/config.h b/snesrecomp/runner/src/desktop/config.h
 index 11695f5..a6c6879 100644
 --- a/snesrecomp/runner/src/desktop/config.h
@@ -2505,7 +2628,7 @@ index 54f2464..f047bb0 100644
    // Store the input frame in the prev array, and extract the next one.
    if (gs->max_prev_frame != 0) {
 diff --git a/snesrecomp/runner/src/desktop/host_api.h b/snesrecomp/runner/src/desktop/host_api.h
-index 10fe0b5..944e533 100644
+index 10fe0b5..6e97025 100644
 --- a/snesrecomp/runner/src/desktop/host_api.h
 +++ b/snesrecomp/runner/src/desktop/host_api.h
 @@ -39,6 +39,8 @@ bool snesrecomp_host_frame_is_live(void);
@@ -2517,17 +2640,19 @@ index 10fe0b5..944e533 100644
  
  /* Enables or disables fullscreen/borderless mode from dependent project code.
   * Clamps mode to {0,1}: 0 = windowed, 1 = borderless
-@@ -78,6 +80,9 @@ void snesrecomp_set_frame_blend(int enabled);
+@@ -78,6 +80,11 @@ void snesrecomp_set_frame_blend(int enabled);
  
  /* The frame blending currently in effect: 0 = off, 1 = on. */
  int snesrecomp_get_frame_blend(void);
 +/* Reduced flashing: the largest step of the average colour from one shown frame to the next (recomp_flash_guard.h); 0 = off. */
 +void snesrecomp_set_flash_guard(int limit);
++/* After a game has loaded a state by itself: clocks and sound start afresh. */
++void snesrecomp_after_state_load(void);
 +int snesrecomp_get_flash_guard(void);
  
  /* GLSL shader preset, e.g. "assets/shaders/crt-fast.glslp"; "" turns it off.
   * Applied on the next presented frame. Persisted in config.ini. Shaders only
-@@ -104,3 +109,12 @@ void snesrecomp_set_window_scale(int scale);
+@@ -104,3 +111,12 @@ void snesrecomp_set_window_scale(int scale);
  /* The window scale currently in effect: 1..kMaxWindowScale (10).  Ignored
   * while the window is fullscreen, but it is what the windowed window uses. */
  int snesrecomp_get_window_scale(void);
@@ -2541,7 +2666,7 @@ index 10fe0b5..944e533 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..98c3267 100644
+index 280c1b5..bd9ec4a 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -2552,7 +2677,17 @@ index 280c1b5..98c3267 100644
  #include <stdlib.h>
  #include <string.h>
  #include <stdint.h>
-@@ -87,6 +88,9 @@
+@@ -39,6 +40,9 @@
+ #endif
+ 
+ #include "host_main.h"
++#ifdef __ANDROID__
++#include "android_host.h"
++#endif
+ #include "host_clock.h"
+ 
+ #include "snes/ppu.h"
+@@ -87,6 +91,9 @@
  #include "hd_host_mod.h"
  #include "launcher_video.h"
  #include "launcher_profile.h"  /* launcher_profile_apply("snes", &gi) */
@@ -2562,7 +2697,7 @@ index 280c1b5..98c3267 100644
  /* The shared presentation blend is recomp-ui's (src/recomp_frame_blend.h,
   * master since 2026-09). A project pinned to an older recomp-ui builds
   * without it and simply gets no Frame blending row. */
-@@ -481,6 +485,7 @@ void snesrecomp_desktop_set_widescreen(int enabled) {
+@@ -481,6 +488,7 @@ void snesrecomp_desktop_set_widescreen(int enabled) {
    WriteConfigFile(g_active_config_file);
  }
  
@@ -2570,7 +2705,7 @@ index 280c1b5..98c3267 100644
  void snesrecomp_set_fullscreen(int mode)
  {
      if (mode < 0) mode = 0;
-@@ -493,6 +498,7 @@ void snesrecomp_set_fullscreen(int mode)
+@@ -493,6 +501,7 @@ void snesrecomp_set_fullscreen(int mode)
      SDL_SetWindowFullscreen(g_window, want);
      g_cursor = (want == 0);
      snesrecomp_sdl_show_cursor(g_cursor);
@@ -2578,7 +2713,28 @@ index 280c1b5..98c3267 100644
  }
  
  int snesrecomp_get_fullscreen(void)
-@@ -611,6 +617,35 @@ static RecompFrameBlend *g_blend;
+@@ -553,12 +562,20 @@ const char *snesrecomp_get_shader(void)
+ 
+ void snesrecomp_set_shader_param(const char *id, float value)
+ {
++#if !defined(__ANDROID__) && !SNESRECOMP_SDL_GLES2_ONLY
+     OpenGLRenderer_SetShaderParam(id, value);
++#else
++    (void)id; (void)value;
++#endif
+ }
+ 
+ int snesrecomp_shader_supported(void)
+ {
++#if !defined(__ANDROID__) && !SNESRECOMP_SDL_GLES2_ONLY
+     return g_config.output_method == kOutputMethod_OpenGL;
++#else
++    return 0;
++#endif
+ }
+ 
+ void snesrecomp_set_run_ahead(int frames)
+@@ -611,6 +628,35 @@ static RecompFrameBlend *g_blend;
  /* The simulated frame whose picture the blend is currently keeping. */
  static unsigned g_blend_frame;
  #endif
@@ -2614,7 +2770,7 @@ index 280c1b5..98c3267 100644
  static void FrameBlendConfigure(void) {
  #if defined(SNESRECOMP_HOST_HAS_BLEND)
    if (g_config.frame_blend && !g_blend) g_blend = recomp_frame_blend_create();
-@@ -633,6 +668,9 @@ static void GameReset(void) {
+@@ -633,8 +679,13 @@ static void GameReset(void) {
    if (g_blend) recomp_frame_blend_reset(g_blend);   /* never blend across a jump */
    g_blend_frame = 0;
  #endif
@@ -2623,8 +2779,12 @@ index 280c1b5..98c3267 100644
 +  memset(&g_flicker, 0, sizeof g_flicker);
    g_reset_clock = true;
  }
++/* For a game that loads a state by itself (quintet_menu.c, the resume point). */
++void snesrecomp_after_state_load(void) { GameReset(); }
  
-@@ -644,6 +682,55 @@ static void ConsoleReset(void) {
+ /* The Reset hotkey, and the script's `reset`: one path, so a test of the
+  * script command is a test of what the player presses. */
+@@ -644,6 +695,55 @@ static void ConsoleReset(void) {
    GameReset();
  }
  
@@ -2680,7 +2840,7 @@ index 280c1b5..98c3267 100644
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
   * behaviour of a build that never had this control. "opengl" is the
-@@ -1544,6 +1631,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1544,6 +1644,7 @@ static void DrawPpuFrameWithPerf(void) {
    const bool blending = g_config.frame_blend && g_blend &&
                          frame_bytes <= (size_t)kPpuMaxFrameWidth * 4u * 240u;
    staged |= blending;
@@ -2688,7 +2848,7 @@ index 280c1b5..98c3267 100644
  #endif
    if (staged) {
      pixel_buffer = g_frame_stage;
-@@ -1587,6 +1675,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1587,6 +1688,7 @@ static void DrawPpuFrameWithPerf(void) {
      }
    }
  #endif
@@ -2696,7 +2856,7 @@ index 280c1b5..98c3267 100644
    /* Keep a copy of what was just presented. An overlay freezes the guest, and
     * the backdrop behind it has to come from somewhere that is NOT another
     * call to the game's draw_ppu_frame -- that runs guest code, so calling it
-@@ -1607,7 +1696,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1607,7 +1709,7 @@ static void DrawPpuFrameWithPerf(void) {
    }
    const SnesHdFrame *hd = NULL;
    SnesHdView hd_view;
@@ -2705,7 +2865,20 @@ index 280c1b5..98c3267 100644
      hd = g_game->hd_frame ? g_game->hd_frame() :
           !g_custom_frame ? SnesHdCaptureFrame(g_hd_capture) : NULL;
    }
-@@ -2324,6 +2413,7 @@ static void RunGameMenuLoop(bool *running) {
+@@ -1743,7 +1845,11 @@ static void DrawPpuFrameWithPerf(void) {
+ /* Seat-0 input word the overlays navigate with — the same sources the guest
+  * gets, minus the script (an overlay is a human facility). */
+ static uint32 OverlayNavInputs(void) {
+-  return g_input_state | g_pad_buttons | g_gamepad[0].axis_buttons;
++  return g_input_state | g_pad_buttons | g_gamepad[0].axis_buttons
++#ifdef __ANDROID__
++      | snesrecomp_android_buttons()     /* the on-screen pad */
++#endif
++      ;
+ }
+ 
+ /* Controller and joystick events, in ONE place, because the overlays' modal
+@@ -2324,6 +2430,7 @@ static void RunGameMenuLoop(bool *running) {
    }
    g_game_menu_active = false;
    g_overlay_modal = false;
@@ -2713,7 +2886,7 @@ index 280c1b5..98c3267 100644
    ResetAudioTimeline();
    SetAudioPaused(g_paused);
    OverlayNoteClosed();
-@@ -2638,6 +2728,70 @@ static void dump_cpu_state(void) {
+@@ -2638,6 +2745,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -2784,7 +2957,7 @@ index 280c1b5..98c3267 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3484,6 +3638,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3484,6 +3655,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -2792,7 +2965,7 @@ index 280c1b5..98c3267 100644
  #ifdef __ANDROID__
    /* All relative I/O (config.ini, rom.cfg, saves/, last_run_report.json)
     * lands in the app's external files dir, which is adb-pushable. */
-@@ -3612,6 +3767,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3612,6 +3784,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -2804,7 +2977,7 @@ index 280c1b5..98c3267 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -3642,7 +3802,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3642,7 +3819,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -2813,7 +2986,19 @@ index 280c1b5..98c3267 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -3922,6 +4082,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3891,6 +4068,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+   g_ppu_render_flags = g_config.new_renderer * kPpuRenderFlags_NewRenderer |
+     g_config.no_sprite_limits * kPpuRenderFlags_NoSpriteLimits;
+ 
++#ifdef __ANDROID__
++  g_config.fullscreen = 1;     /* a window leaves the system bars over the picture */
++  g_config.enable_gamepad[0] = true;   /* a one-player game: whatever number a controller has, it is player 1 */
++  g_config.enable_gamepad[1] = false;
++#endif
+   if (g_config.fullscreen == 1)
+     g_win_flags ^= SNESRECOMP_SDL_WINDOW_FULLSCREEN_DESKTOP;
+   else if (g_config.fullscreen == 2)
+@@ -3922,6 +4104,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -2821,7 +3006,7 @@ index 280c1b5..98c3267 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4278,15 +4439,23 @@ error_reading:;
+@@ -4278,15 +4461,23 @@ error_reading:;
        if (HandleDeviceEvent(&event))
          continue;
        switch (event.type) {
@@ -2847,7 +3032,7 @@ index 280c1b5..98c3267 100644
            g_paused = 0; blur_paused = 0;
          }
          break;
-@@ -4329,8 +4498,14 @@ error_reading:;
+@@ -4329,8 +4520,14 @@ error_reading:;
          break;
        }
      }
@@ -2862,7 +3047,7 @@ index 280c1b5..98c3267 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4647,6 +4822,7 @@ error_reading:;
+@@ -4647,6 +4844,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -2870,7 +3055,7 @@ index 280c1b5..98c3267 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +4984,7 @@ error_reading:;
+@@ -4808,6 +5006,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -2878,7 +3063,7 @@ index 280c1b5..98c3267 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5041,8 +5218,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5041,8 +5240,8 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -2889,7 +3074,17 @@ index 280c1b5..98c3267 100644
      if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
      return;
    }
-@@ -5280,6 +5457,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
+@@ -5074,6 +5273,9 @@ static uint32 GetActiveControllers(void) {
+   uint32 ctrl = g_script_controllers |
+                 (g_config.player_src[0] == 1 ? 1u : 0u) |
+                 (g_config.player_src[1] == 1 ? 2u : 0u);
++#ifdef __ANDROID__
++  ctrl |= 1;          /* the on-screen pad is a controller */
++#endif
+   ctrl |= g_gamepad[0].joystick_id != -1 ? 1 : 0;
+   ctrl |= g_gamepad[1].joystick_id != -1 ? 2 : 0;
+   return ctrl << 30;
+@@ -5280,6 +5482,25 @@ void snesrecomp_set_no_sprite_limits(int on) {
  }
  int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
  
@@ -2915,7 +3110,7 @@ index 280c1b5..98c3267 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5288,46 +5484,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5288,46 +5509,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -3025,6 +3220,26 @@ index 6b398b2..fff1b43 100644
  
    snesrecomp_sdl_get_drawable_size(g_window, &drawable_width, &drawable_height);
  
+diff --git a/snesrecomp/runner/src/host_paths.c b/snesrecomp/runner/src/host_paths.c
+index 216a8ff..81a2eb9 100644
+--- a/snesrecomp/runner/src/host_paths.c
++++ b/snesrecomp/runner/src/host_paths.c
+@@ -61,6 +61,15 @@ static int get_exe_path(char *out, size_t max_len) {
+ /* Directory containing the executable, with trailing separator.
+  * Falls back to "./" when the executable path cannot be determined. */
+ static void get_exe_dir(char *out, size_t max_len) {
++#ifdef __ANDROID__
++    /* Android's executable is app_process, not the game library. The activity
++     * supplies its private writable directory before entering SDL_main. */
++    const char *storage = getenv("SNESRECOMP_DATA_DIR");
++    if (storage && storage[0] == '/') {
++        snprintf(out, max_len, "%s/", storage);
++        return;
++    }
++#endif
+     char exe_path[1024];
+     if (get_exe_path(exe_path, sizeof(exe_path))) {
+         char *last_sep = NULL;
 diff --git a/snesrecomp/runner/src/launcher_picker.c b/snesrecomp/runner/src/launcher_picker.c
 index 720b16f..79e675c 100644
 --- a/snesrecomp/runner/src/launcher_picker.c
@@ -3494,10 +3709,22 @@ index 7decf68..7fc07f5 100644
        ppu->scrollPrev2 = val;
        break;
 diff --git a/snesrecomp/runner/src/snes/ppu.h b/snesrecomp/runner/src/snes/ppu.h
-index 200fc49..f578483 100644
+index 200fc49..4315d3a 100644
 --- a/snesrecomp/runner/src/snes/ppu.h
 +++ b/snesrecomp/runner/src/snes/ppu.h
-@@ -629,6 +629,9 @@ void ppu_rasterBegin(Ppu *ppu);
+@@ -114,6 +114,11 @@ static inline void PpuWidescreenAdjustPinnedWindowEdges(
+     int *w2r) {
+   if (screen_left == 0 && screen_right == kPpuXPixels)
+     return;
++  /* A window one dot wide in the first or last column is how games say "no
++   * window on this line" (Soul Blazer's dark caves write 255, 255 above and
++   * below the circle of light). Widened, it lit the whole side margin there. */
++  if (*w1l == *w1r && (*w1l == 0 || *w1l == kPpuXPixels - 1)) { *w1l = 1; *w1r = 0; }
++  if (*w2l == *w2r && (*w2l == 0 || *w2l == kPpuXPixels - 1)) { *w2l = 1; *w2r = 0; }
+   if (*w1l == 0) *w1l = screen_left;
+   if (*w1r == kPpuXPixels - 1) *w1r = screen_right - 1;
+   if (*w2l == 0) *w2l = screen_left;
+@@ -629,6 +634,9 @@ void ppu_rasterBegin(Ppu *ppu);
  void ppu_setGuestScope(bool active);
  void ppu_rasterRenderBegin(Ppu *ppu);
  void ppu_rasterRenderEnd(Ppu *ppu);
@@ -3507,7 +3734,7 @@ index 200fc49..f578483 100644
  int  ppu_rasterTakeHdmaen(uint8_t *out);
  void ppu_rasterRecord(uint16_t reg, uint16_t line, uint8_t val);
  void ppu_rasterApplyLine(Ppu *ppu, int line);
-@@ -860,6 +863,10 @@ void PpuSetWidescreenViewAnchor(Ppu *ppu, bool enabled);
+@@ -860,6 +868,10 @@ void PpuSetWidescreenViewAnchor(Ppu *ppu, bool enabled);
  // setters, callers re-apply per frame (ppu_reset zeroes the fields).
  void PpuSetWidescreenHudSplit(Ppu *ppu, uint8_t height, uint8_t left_end,
                                uint8_t right_start);
@@ -4141,12 +4368,40 @@ index 73073ae..916f723 100644
 +    SbMenu_Install();
      return snesrecomp_desktop_main(&kGameHost, argc, argv);
  }
+diff --git a/src/quintet_android.c b/src/quintet_android.c
+new file mode 100755
+index 0000000..3d96935
+--- /dev/null
++++ b/src/quintet_android.c
+@@ -0,0 +1,22 @@
++/* The game's side of the Android app (android/): what the on-screen pad presses, and whether the settings menu is open.
++ * The pad itself is TouchPad.java. */
++#ifdef __ANDROID__
++#include <jni.h>
++#include <stdatomic.h>
++
++#include "android_host.h"
++#include "quintet_menu.h"
++
++static atomic_int s_frames;
++void Qm_AndroidFrame(void) { atomic_store(&s_frames, 1); }
++
++/* 0: the game does not run yet, 1: it runs, 2: the settings menu is open (it listens to keys, not to the pad) */
++JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls) {
++  (void)env; (void)cls;
++  return !atomic_load(&s_frames) ? 0 : Qm_IsOpen() ? 2 : 1;
++}
++JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativeButtons(JNIEnv *env, jclass cls, jint pad) {
++  (void)env; (void)cls;
++  snesrecomp_android_input((uint32_t)pad);
++}
++#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..ac7251b
+index 0000000..f8f478d
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,900 @@
+@@ -0,0 +1,942 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -4171,6 +4426,7 @@ index 0000000..ac7251b
 +#include "keybinds.h"
 +#include "snes_overlay_draw.h"
 +#include "snes_osd.h"
++#include "common_rtl.h"      /* save states, battery memory */
 +
 +#define LW 256
 +#define LH 224
@@ -4243,6 +4499,9 @@ index 0000000..ac7251b
 + * OpenGL, and both count from the next start on. */
 +static void CrtToggle(void) {
 +  const int on = !CrtWanted();
++#ifdef __ANDROID__
++  if (on && !snesrecomp_shader_supported()) return;     /* this build draws without filters */
++#endif
 +  snesrecomp_set_shader(on ? kCrtPath : "");
 +  if (on && !snesrecomp_shader_supported()) snesrecomp_want_opengl();
 +}
@@ -4307,7 +4566,45 @@ index 0000000..ac7251b
 +
 +void Qm_Install(const QmGame *game) { G = game; Pal = game && game->palette ? game->palette : &kColours; }
 +
++/* Put aside (Android): the battery memory and a resume point are written when the app goes to the background, since
++ * the system may end it there without another word. Back in the foreground the point is thrown away; if the app was
++ * ended meanwhile, the next start goes on from it. The watch is set at the first picture of the game, because a launcher
++ * that closes SDL would drop it (told by the ActRaiser 2 project). QM_SUSPEND=1 switches this on elsewhere, for tests. */
++#if !SNESRECOMP_SDL3
++#ifdef __ANDROID__
++void Qm_AndroidFrame(void);     /* quintet_android.c */
++#endif
++#define SUSPEND_FILE "saves/suspend.sav"
++static int SuspendWatch(void *ud, SDL_Event *e) {
++  static volatile int over;              /* closed for good: SDL still reports "foreground" once, so that the program can end */
++  (void)ud;
++  if (e->type == SDL_APP_WILLENTERBACKGROUND) { RtlWriteSram(); RtlSaveSnapshot(SUSPEND_FILE); }
++  else if (e->type == SDL_APP_TERMINATING) over = 1;
++  else if (e->type == SDL_APP_DIDENTERFOREGROUND && !over) remove(SUSPEND_FILE);
++  return 1;
++}
++static void Suspend_Frame(void) {
++  static int n = -1;
++  if (n < 0) {
++#ifdef __ANDROID__
++    n = 1;
++    Qm_AndroidFrame();
++#else
++    n = getenv("QM_SUSPEND") != NULL;
++#endif
++    if (n) SDL_AddEventWatch(SuspendWatch, NULL);
++  }
++  if (n > 0 && n < 4 && n++ == 3) {          /* the third picture: the machine runs */
++    FILE *f = fopen(SUSPEND_FILE, "rb");
++    if (f) { fclose(f); if (RtlLoadSnapshot(SUSPEND_FILE)) snesrecomp_after_state_load(); remove(SUSPEND_FILE); }
++  }
++}
++#else
++static void Suspend_Frame(void) {}
++#endif
++
 +void Qm_Frame(void) {
++  Suspend_Frame();
 +  static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
 +  if (open_at == -2) { const char *e = getenv("QM_OPEN"); open_at = e ? atoi(e) : -1; }
 +  if (open_at >= 0 && open_at-- == 0) snesrecomp_open_game_menu();

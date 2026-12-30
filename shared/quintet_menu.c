@@ -22,6 +22,7 @@
 #include "keybinds.h"
 #include "snes_overlay_draw.h"
 #include "snes_osd.h"
+#include "common_rtl.h"      /* save states, battery memory */
 
 #define LW 256
 #define LH 224
@@ -94,6 +95,9 @@ static void CrtApply(void) {
  * OpenGL, and both count from the next start on. */
 static void CrtToggle(void) {
   const int on = !CrtWanted();
+#ifdef __ANDROID__
+  if (on && !snesrecomp_shader_supported()) return;     /* this build draws without filters */
+#endif
   snesrecomp_set_shader(on ? kCrtPath : "");
   if (on && !snesrecomp_shader_supported()) snesrecomp_want_opengl();
 }
@@ -158,7 +162,45 @@ static void Load(void) {
 
 void Qm_Install(const QmGame *game) { G = game; Pal = game && game->palette ? game->palette : &kColours; }
 
+/* Put aside (Android): the battery memory and a resume point are written when the app goes to the background, since
+ * the system may end it there without another word. Back in the foreground the point is thrown away; if the app was
+ * ended meanwhile, the next start goes on from it. The watch is set at the first picture of the game, because a launcher
+ * that closes SDL would drop it (told by the ActRaiser 2 project). QM_SUSPEND=1 switches this on elsewhere, for tests. */
+#if !SNESRECOMP_SDL3
+#ifdef __ANDROID__
+void Qm_AndroidFrame(void);     /* quintet_android.c */
+#endif
+#define SUSPEND_FILE "saves/suspend.sav"
+static int SuspendWatch(void *ud, SDL_Event *e) {
+  static volatile int over;              /* closed for good: SDL still reports "foreground" once, so that the program can end */
+  (void)ud;
+  if (e->type == SDL_APP_WILLENTERBACKGROUND) { RtlWriteSram(); RtlSaveSnapshot(SUSPEND_FILE); }
+  else if (e->type == SDL_APP_TERMINATING) over = 1;
+  else if (e->type == SDL_APP_DIDENTERFOREGROUND && !over) remove(SUSPEND_FILE);
+  return 1;
+}
+static void Suspend_Frame(void) {
+  static int n = -1;
+  if (n < 0) {
+#ifdef __ANDROID__
+    n = 1;
+    Qm_AndroidFrame();
+#else
+    n = getenv("QM_SUSPEND") != NULL;
+#endif
+    if (n) SDL_AddEventWatch(SuspendWatch, NULL);
+  }
+  if (n > 0 && n < 4 && n++ == 3) {          /* the third picture: the machine runs */
+    FILE *f = fopen(SUSPEND_FILE, "rb");
+    if (f) { fclose(f); if (RtlLoadSnapshot(SUSPEND_FILE)) snesrecomp_after_state_load(); remove(SUSPEND_FILE); }
+  }
+}
+#else
+static void Suspend_Frame(void) {}
+#endif
+
 void Qm_Frame(void) {
+  Suspend_Frame();
   static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
   if (open_at == -2) { const char *e = getenv("QM_OPEN"); open_at = e ? atoi(e) : -1; }
   if (open_at >= 0 && open_at-- == 0) snesrecomp_open_game_menu();

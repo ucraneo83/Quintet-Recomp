@@ -12,7 +12,7 @@ typedef struct {
   uint8_t wram[0x20000], vram[0x10000], cgram[512], oam[544], sram[0x8000];
   uint8_t pix[1024 * 256 * 4];
 } PlayerShm;
-enum { kPlRun, kPlSave, kPlLoad, kPlPoke, kPlQuit, kPlLook };
+enum { kPlRun, kPlSave, kPlLoad, kPlPoke, kPlQuit, kPlLook, kPlEvent };
 static PlayerShm *g_pl;
 static int g_pl_in = -1, g_pl_out = -1, g_pl_on = -1, g_pl_left, g_pl_shot;
 static uint32_t g_pl_old[16];
@@ -99,6 +99,7 @@ static uint32 PlayerTick(void) {
         break;
       case kPlQuit: g_script_quit = 1; return 0;
       case kPlLook: break;
+      case kPlEvent: { SDL_Event e; memset(&e, 0, sizeof e); e.type = g_pl->addr; SDL_PushEvent(&e); break; }          /* e.g. the app goes to the background */
     }
     PlayerPublish(0);
   }

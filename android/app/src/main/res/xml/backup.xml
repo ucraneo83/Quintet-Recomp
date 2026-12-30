@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- saves and settings are backed up, the ROM is not (Android 11 and older) -->
+<full-backup-content>
+    <include domain="external" path="." />
+    <exclude domain="external" path="rom.sfc" />
+</full-backup-content>

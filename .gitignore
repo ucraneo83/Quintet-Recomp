@@ -13,3 +13,5 @@ __pycache__/
 /release/SoulBlazer-*/
 /release/IllusionOfGaia-*/
 /release/Terranigma-*/
+/release/*.apk
+*.idsig
