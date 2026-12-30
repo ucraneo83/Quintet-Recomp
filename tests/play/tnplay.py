@@ -80,7 +80,10 @@ def climb(k,maps,last):
 def climb0(k,maps,last): world(k); need(s.map==maps[0],'tower %x'%maps[0]); tower(maps,last,(3,maps[0]))
 def guardian(top):
     """his test, the gate behind him, a continent rises"""
-    s.go(top); s.story(); p.run('up',12); p.run('a',5); p.run('',50)
+    m0=s.map; s.go(top); s.story()
+    for _ in range(6):          # he answers only once the hero stands still before him
+        p.run('up',12); p.run('',10); p.run('a',5); p.run('',50)
+        if s.boxed() or s.map!=m0: break
     for _ in range(3):
         s.story(); p.run('',240); s.story()
         if s.map>=0x100: s.fight()
@@ -144,15 +147,15 @@ def shaft(k):          # from the room with four pits into pit k
     for _ in range(8):
         if s.map==0x116: s.story(); return
         if s.map!=0x117: down(0x117)
+        s.guardners()          # first of all: in a fight he would stray into its reach
         s.fight(lim=5000)
-        if s.map==0x117: s.guardners()
         if s.map==0x117: s.plunge(k)
     need(s.map==0x116,'pit %d'%k)
 @leg
 def tower4():          # North America: down into the pits, up on the left for the treasures, up on the right to the Guardian; the Crystal Thread
     world(4); need(s.map==0x115,'tower 4'); to(0x118); s.go((23,45)); p.run('up',8); p.run('a',5); p.run('',60)
     for _ in range(3): s.story(); p.run('',60)
-    s.fight(); down(0x117); s.fight(); s.loot()
+    s.fight(); down(0x117); s.guardners(); s.fight(); s.loot()
     for _ in range(6):
         shaft(4); s.bad.clear(); s.go((14,46))
         if s.leave(k=1) is True: break
@@ -503,10 +506,26 @@ def stumps(d):          # room 167: one stump into the river, over it, the other
 def zue1():          # the jungle: four souls, then the first altar gives rain
     TN.CLAWS=TN.swim=TN.rocspear=True; s.leave(k=0); s.story(); world(40); need(s.map==0x15e,'Zue'); s.WEB.clear()
     soul(0x707,0x161,6,55); soul(0x708,0x162,22,37); soul(0x709,0x163,52,42); soul(0x70a,0x164,57,21); altar(0x16c)
+def gust():          # room 167: a frog that is struck blows back; the gust carries him into the weak wall, and it falls (flag 2BC)
+    if s.flag(0x2bc): return
+    guarded(); t=p.f
+    while p.f-t<20000 and s.map==0x167 and not s.flag(0x2bc):
+        if s.boxed(): s.text(); continue
+        s.bad.clear(); o=next((o for o in s.objects() if 0x8e8000<=o['pc']<0x8e9000 and o['f']&0x200 and 36<=o['t'][0]<=46 and 9<=o['t'][1]<=18),None)
+        if not o:
+            if s.go((41,15))!='ok': break
+            p.run('',10); continue
+        dx,dy=o['x']-s.w(0x1000),o['y']-s.w(0x1002)
+        if -52<=dx<=-20 and abs(dy)<12 and 14<=s.pos[1]<=16:          # he stands to its right, in line with the wall
+            s.hit(o); p.run('',90); continue
+        w=s.path((o['t'][0]+2,min(16,max(14,o['t'][1]))))
+        if w: s.step(w[0])
+        else: p.run('',6)
+    p.run('',60); s.story(); guarded(False); s.WEB.clear(); need(s.flag(0x2bc),'the weak wall')
 @leg
 def zue2():
     TN.CLAWS=TN.swim=TN.rocspear=True
-    soul(0x70b,0x165,6,61); soul(0x70c,0x166,9,9); soul(0x70e,0x167,19,41); soul(0x70d,0x167,40,12); altar(0x16d)
+    soul(0x70b,0x165,6,61); need(way(0x165,0x167),'the frog'); gust(); soul(0x70c,0x166,9,9); soul(0x70e,0x167,19,41); soul(0x70d,0x167,40,12); altar(0x16d)
 @leg
 def zue3():          # over the stumps to the eastern bank and back
     TN.CLAWS=TN.swim=TN.rocspear=True
@@ -1002,7 +1021,11 @@ def louran3():          # the southeast: ghosts, crates, Hedyn and the books, th
 @leg
 def louran4():          # the northwest: through the houses to the graves; Temjin's gold; Turbo takes the scent; Meilin
     TN.CLAWS=TN.swim=TN.rocspear=True
-    need(way(0x1a4,0x1a6),'the square'); s.bad.clear(); s.leave(k=1); s.story(); need(way(0x1a5,0x1b6,0x1b7,0x1b8),'the new door')
+    need(way(0x1a4,0x1a6),'the square')
+    for k in range(8):          # the dead behind that door throw him back over the doorstep
+        if s.map==0x1a6: s.bad.clear(); s.go((8+k%3,12)); p.run('',23*k); s.leave(k=1); p.run('left',24)
+        if way(0x1a5,0x1b6,0x1b7,0x1b8): break
+    need(s.map==0x1b8,'the new door')
     for _ in range(8):          # two of them wait behind the next door: at once on
         e=exits(0x1b8)[1]; s.bad.clear(); s.go((e[0],e[1]+e[3])); t=p.f
         while s.map==0x1b8 and p.f-t<200: p.run('up',2)
@@ -1633,11 +1656,26 @@ def floorway(goal,ok=lambda v:0x20<=(v&0xfff)<=0x2f):          # over the tiles 
     w=[]; q=goal
     while q: w.append(q); q=came[q]
     return w[::-1]
+def feel(z,step=8,lim=3000,last=False,near=20):          # over the map to the pixel z: short steps from saved points, the nearest place first. For coasts, where the ground sends him sideways
+    import heapq
+    k=lambda:(s.px[0]//step,s.px[1]//step); d=lambda q:abs(q[0]-z[0])+abs(q[1]-z[1]); base=p.hist; p.hist=[]; p.save('feel0'); Q=[(d(s.px),0,0)]; seen={k()}; n=0          # (the record of all buttons so far is long: set aside meanwhile)
+    while Q and n<lim:
+        _,g,i=heapq.heappop(Q)
+        for b in ('down','right','left','up'):
+            p.load('feel%d'%i); p.run(b,step)
+            if s.map==2 and k() in seen or s.map!=2 and not last: continue
+            seen.add(k()); n+=1; there=s.map!=2 or d(s.px)<=near
+            if there: p.hist=base+p.hist; s.log('felt the way to',s.px,'in',n,'steps'); return True
+            p.save('feel%d'%n); heapq.heappush(Q,(d(s.px)+(g+1)*2,g+1,n))
+    p.load('feel0'); p.hist=base; s.log('no way felt to',z,'nearest',min(((abs(x*step-z[0])+abs(y*step-z[1])),x*step,y*step) for x,y in seen),'places',n); return False
 def shore(*Q):          # over the surface by way of these cells
-    soil(); TN.TREK=45
-    for q in Q:
+    soil(); TN.TREK=20
+    for i,q in enumerate(Q):
         if s.map!=2: return
-        s.trek((q[0]*16+8,q[1]*16+8),wall=WALL,cell=8)
+        z=(q[0]*16+8,q[1]*16+8); p.save('shore'); r=s.trek(z,wall=WALL,cell=8)
+        if s.map==2 and r is not None: continue
+        if s.map!=2 and i==len(Q)-1: return          # there
+        p.load('shore'); need(feel(z,last=i==len(Q)-1),'the shore at %s'%(q,))
 def colorado_in():
     slide((3112,1735),(3104,1714))
     for d in ('up','down','left','right','up'):
@@ -1706,18 +1744,24 @@ def mermaid():          # the captain's boat for whoever beats the monsters of t
         if s.map!=0x21c: break
         pg(q[0]*16,q[1]*16)
     need(s.map==0x21c,'not into the hole'); p.run('down',90); p.run('',60); s.loaded(); s.story(); quiet(3,16); need(s.map==0x3ab and have('Boat'),'a boat')
+@leg
+def lakes():          # on foot from the port to the Great Lakes: through Guiana, along the shore, over the Colorado. (Written in the cloud, walked once on a bench from leg_mermaid; inside the cavern nothing is written yet)
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((29,3)); p.run('up',60); arrive(); need(s.map==2,'out of the port')
+    shore((222,150),(221,146),(218,141),(207,133),(204,132)); arrive(); need(s.map==0x208,'Guiana'); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('left',8)
+    shore((199,131),(197,128),(192,126),(192,122),(188,121),(188,118),(189,114),(190,108),(192,107)); arrive(); need(s.map==0x78,'the Colorado'); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('right',12)
+    shore((198,102),(202,95),(202,90),(202,87)); arrive(); need(s.map==0x21b,'the Great Lakes')
 if __name__=='__main__':
-    kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
+    TRIES=int(os.environ.get('TRIES',3)); kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     for f in LEGS[i0:]:
         t=p.f; e=None; got0=set(TN.got); push0=set(s.pushed)          # what he had when the stage began
-        for k in range(3):
+        for k in range(TRIES):
             try: f(); e=None; break
             except Fail as x:
                 e=x; print('attempt',k+1,'of',f.__name__,repr(x),hex(s.map),s.pos,flush=True)
-                if f is LEGS[0] or k==2: break
-                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))
+                if f is LEGS[0] or k==TRIES-1: break
+                p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; s.WEB.clear(); TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))
             except Dead as x: e=x; break
         if e: print('FAILED',f.__name__,repr(e)); p.save('failed'); break
         p.save('leg_'+f.__name__); print('leg',f.__name__,'ok',p.f-t,'frames f%d'%p.f,hex(s.map),s.pos,'hp',s.hp,flush=True)

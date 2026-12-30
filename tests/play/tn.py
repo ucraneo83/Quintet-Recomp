@@ -863,7 +863,12 @@ class TN:
         for _ in range(12):
             s.p.run(b[2],10)
             if s.map!=m: break
-        s.p.run('',30); s.p.run('down' if s.map==0x117 else '',90)          # (117: a Guardner waits right above the landing place)
+        s.p.run('',30); y1=s.px[1]+64
+        if s.map==0x117:          # a Guardner waits right above the landing place: down, as soon as he obeys, until out of its reach
+            for _ in range(40):
+                if s.map!=0x117 or s.px[1]>=y1: break
+                s.p.run('down',10)
+        else: s.p.run('',90)
         if s.map!=m: s.log('jumped down from %x at %s into %x'%(m,b[1],s.map),s.pos); return True
         return False
     def pit(s,k):
@@ -1095,6 +1100,16 @@ class TN:
                 for c in act: s.tapb(c,90)
                 s.tapb('b',90); s.tapb('select',220); s.log('box:',n); return True
         s.log('box: not found',what,seen); s.tapb('b',90); s.tapb('select',220); return False
+    _box0=box
+    def box(s,room,what,act='aa'):
+        """... once more if the box did not open (a blow or a text came first): close what is open, wait, try again"""
+        for k in range(4):
+            if s._box0(room,what,act): return True
+            for i in range(8):
+                if not s.boxed(): break
+                s.tapb('b' if i%3 else 'select',120)
+            s.p.run('',90+60*k)
+        return False
     def aside(s,n=4):
         """a few steps away from the doorway, so that nothing pushes him back through it"""
         E=[(x+a,y+b) for x,y,w,h,*_ in exits(s.map) if w*h<200 for a in range(w) for b in range(h)]; f=lambda q:min((abs(q[0]-x)+abs(q[1]-y) for x,y in E),default=99)
