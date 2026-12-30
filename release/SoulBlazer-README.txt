@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 23, 1.2.0-rc23, 2026-12-30: Windows 3FEB8175, Linux/Steam Deck 3D0BA6E4
+    New: widescreen: in dark caves the right edge is no longer lit where the light does not reach. controllers: every one now plays player 1, also a second one beside the Steam Deck's own; Select + Start held for a second opens the settings menu, for controllers whose sticks have no buttons; L2 and R2 can be chosen as buttons of the game.
   Build 22, 1.2.0-rc22, 2026-12-29: Windows BC0063FC, Linux/Steam Deck 2C865EE4
     New: save states made at a shrine right after saving: loading one and pressing any button threw you back to the title screen (builds 11 to 21; your saves and states are not harmed, such states load properly now). The port took the Master waiting after your Yes for the Rest well screen.
   Build 21, 1.2.0-rc21, 2026-12-29: Windows A0A2CDF4, Linux/Steam Deck 2DBB1208
@@ -61,7 +63,7 @@ Steam Deck
 
 Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
-  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
+  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert.
   B is the sword and also talks, opens and examines, as on the console; A opens the status window. In conversations both turn the pages and answer questions.
   In other menus A confirms; for B, as on the console, turn off "A CONFIRMS IN MENUS" under GAME OPTIONS.

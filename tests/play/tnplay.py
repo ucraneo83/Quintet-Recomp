@@ -1784,11 +1784,21 @@ def boat(goal,lim=9000):          # sails to a cell of the world map
             if bad or s.map!=2: break
         if not bad: return
     need(False,'the boat at %s'%(goal,))
+def outside():          # on the world map, his place already the one there
+    for _ in range(20):
+        p.run('',20)
+        if s.map==2 and s.px[1]>600: break
+    p.run('',20)
 def land(to):          # from the boat to the shore and in
-    for _ in range(6):
-        p.run('up',30)
-        if s.map!=2: break
-    s.loaded(); need(s.map==to,'landing at %x'%to); p.run('',60)
+    p.save('shore')          # the landing place is a few dots wide: try a little beside it as well
+    for d,n in (('',0),('left',4),('right',6),('left',8),('right',12),('down',6)):
+        if d: p.load('shore'); p.run(d,n)
+        for _ in range(6):
+            p.run('up',30)
+            if s.map!=2: break
+        s.loaded()
+        if s.map==to: break
+    need(s.map==to,'landing at %x'%to); p.run('',60)
 def stones(goal,n=40):          # to a place through rocks (kind 6) that he lifts and throws away
     o=set(s.open_)
     for _ in range(n):
@@ -1871,11 +1881,20 @@ def anchor():          # two waterfalls; the Magic Anchor on a ledge beside the 
 @leg
 def geostaff():          # the frogs' cave, the wall that lets the water in, the lake with the DrgnMail
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); dive((24,124)); thru(2,2); s.loot(); s.story(); need(have('GeoStaff'),'the staff'); thru(2); need(s.map==0x243,'the dripping wall')
-    s.bad.clear(); s.go((11,56)); p.run('left',14); p.run('',4); p.run('a',4); p.run('',34); s.go((24,56)); p.run('up',6); p.run('',6); p.run('a',4); p.run('',560); s.story()
+    for k in range(5):          # a stone from the floor, thrown at the wall; whatever hits him meanwhile makes him drop it
+        s.fight(lim=3000); s.bad.clear(); s.go((11,56)); p.run('left',14); p.run('',4); p.run('a',4); p.run('',34); s.go((24,56)); p.run('up',6); p.run('',6); p.run('a',4); p.run('',90)
+        if not any(o['pc']==0x91be51 for o in s.objects()): break
+    p.run('',560); s.story()
     for _ in range(12):
         p.run('up',12)
         if s.map!=0x243: break
-    p.run('',120); s.loaded(); s.loot(); s.story(); thru(0,1); need(s.box('Item','Anchor'),'the anchor on'); thru(1); need(s.map==0x247,'the wide lake')
+    p.run('',120); s.loaded(); s.loot(); s.story(); thru(0)
+    for k in range(6):          # somebody waits behind the door and pushes him out again
+        if s.map==0x245: thru(1); s.loaded()
+        s.fight(lim=1500)
+        if s.map==0x246 and s.box('Item','Anchor') and s.map==0x246: s.bad.clear(); s.leave(k=1); s.loaded()
+        if s.map==0x247: break
+    need(s.map==0x247,'the wide lake')
     dive((48,6)); s.loot(); s.story(); need(have('Mail'),'DrgnMail'); dive((61,8)); thru(3,1,1); need(s.map==0x24b,'behind the fall')
 @leg
 def hitoderon():          # three starfish that torment the dragon of the lake; Will
@@ -1896,7 +1915,7 @@ def aboard():          # Freedom: down the gangplank, on the boat
 def shoes():          # the Speed Shoes and the Luck Potion on two islands; Yunkou
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); outof(0x3ae); s.bad.clear(); s.leave(to=2); s.loaded(); s.trek((202*16+8,105*16+8)); p.run('down',20); p.run('right',20); p.run('down',30); s.loaded(); s.story(); need(s.map==0x3aa,'the port of Freedom'); aboard()
     boat((101,137)); land(0x2c4); s.loot(); s.story(); need(have('Shoes'),'the Speed Shoes'); thru(0); p.run('',40); slide((1616,2170)); p.run('down',50)
-    boat((99,144)); [p.run('up',30) for _ in range(3)]; s.trek((95*16,139*16)); p.run('up',30); s.loaded(); need(s.map==0x2c5,'the second island'); p.run('',60); s.loot(); s.story(); thru(0); p.run('',40); s.trek((99*16,142*16)); slide((1584,2284)); p.run('down',50)
+    boat((99,144)); [p.run('up',30) for _ in range(3)]; s.trek((95*16,139*16)); p.run('up',30); s.loaded(); need(s.map==0x2c5,'the second island'); p.run('',60); s.loot(); s.story(); s.bad.clear(); s.leave(k=0); p.run('down',30); outside(); s.trek((99*16,142*16)); slide((1584,2284)); p.run('down',50)
     boat((104,116)); land(0x3c8); s.story()
 @leg
 def ginseng():          # Yunkou: Lon, the doctor, Fyda's nightmare, Perel

@@ -277,4 +277,10 @@ Also: a simulated controller can now be attached to the real launchers and games
 - Controllers: every one is player 1; the phone's motion sensor is not taken for a controller. `tests/play/padmap.py`: 12 of 12 buttons right at the first start, after a change in the menu with the controller alone, and after a restart, in all three games (on Linux, with a simulated controller).
 - `android/check_apk.py`: signed, no pieces of the ROMs, no personal paths, entry points there.
 - **Not run on an Android device or emulator.** Speed, sound, picture shape and touch are open. No CRT filter in Soul Blazer and Terranigma there.
-- The sources also hold the fix for dark caves lit at the right edge in the wide picture; Windows and Linux packages with it follow.
+## Release rc27 (2026-12-30): the same builds for Windows, Linux and Android
+
+- Controllers (gaps named by the U.N. Squadron, Cybernator and ActRaiser 2 projects of the same maintainer): a second one plays player 1 too, a third takes over on Android as soon as it is used (phones that list a fingerprint reader); Select + Start for a second opens the menu; L2 and R2 can be chosen; Gaia releases held buttons when a controller goes. `tests/play/padmap.py`, five cases, 12 of 12 buttons in all three games.
+- Soul Blazer, dark caves in the wide picture: `tests/play/dark.py`, a lit strip in 0 of 24 pictures (10 of 24 in build 22).
+- God mode off: memory after the same walk equal to the older builds in 6 places (Gaia, Terranigma). Shrine states, sleep and wake, finished packages on Windows and Linux with the same pictures: as before.
+- Terranigma by script in the emulator: replayed up to the inside of Dragoon Castle, the starfish boss included.
+- Open: a strip of Lisa's hair at the right edge in Soul Blazer's sunset scene in the wide picture.

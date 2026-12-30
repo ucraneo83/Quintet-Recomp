@@ -1,7 +1,8 @@
-# Soul Blazer 1.2.0-rc22: what to test
+# Soul Blazer 1.2.0-rc23: what to test
 
 ## Please try
 
+1. If you have a second controller: connect it beside the first one. Both should play. Does the menu open with Select + Start held for a second?
 1. Save with the Master, answer Yes, make a save state while you still stand there, load it and press buttons: the game must go on.
 1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
 1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?

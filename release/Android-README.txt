@@ -1,10 +1,12 @@
 Soul Blazer, Illusion of Gaia, Terranigma for Android
 =====================================================
 
-Builds of 2026-12-29 (first Android versions)
-  SoulBlazer-Android.apk       build 23   CRC32 DAFB6391
-  IllusionOfGaia-Android.apk   build 19   CRC32 F4D347D7
-  Terranigma-Android.apk       build 18   CRC32 B268F701
+Builds of 2026-12-30
+  SoulBlazer-Android.apk       build 23   CRC32 BFF4F8D5
+  IllusionOfGaia-Android.apk   build 19   CRC32 B41D118A
+  Terranigma-Android.apk       build 18   CRC32 11183E18
+They replace the first ones of 2026-12-29 (DAFB6391, F4D347D7, B268F701), in which a controller could
+do nothing on phones that list their fingerprint reader as a controller. Just install over them.
 
 NOT YET RUN ON A REAL ANDROID DEVICE. Checked by script on a PC only. Please say how it goes.
 
@@ -19,8 +21,9 @@ Install
   A newer version installs over the old one and keeps the saves.
 
 Controls
-  With a controller (Bluetooth or USB): works at once. Select + L3, or the small MENU button on the
-  screen, opens the settings; every button can be changed there: CONTROLS, CONTROLLER. It is remembered.
+  With a controller (Bluetooth or USB): works at once; a second one plays too. Select + L3, or Select + Start
+  held for a second, or the small MENU button on the screen opens the settings. Every button can be changed
+  there, L2 and R2 included: CONTROLS, CONTROLLER. It is remembered.
   Without a controller: a pad on the screen. It goes away when a controller is connected.
   God mode and reduced flashing are in the same menu, both off at first.
 

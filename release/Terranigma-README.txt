@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 18, 0.2.0-rc18, 2026-12-30: Windows 26A84CCA, Linux/Steam Deck 92001124
+    New: controllers: every one now plays player 1, also a second one beside the Steam Deck's own; Select + Start held for a second opens the settings menu, for controllers whose sticks have no buttons; L2 and R2 can be chosen as buttons of the game.
   Build 17, 0.2.0-rc17, 2026-12-29: Windows 43E5389E, Linux/Steam Deck BE016ECE
     New: testing mode: GAME OPTIONS in the settings menu has GOD MODE, off by default. With it on the hero loses no health and does not die, for quicker test runs. It stays as you left it when you close the game.
   Build 16, 0.2.0-rc16, 2026-12-29: Windows 2DCDC4B2, Linux/Steam Deck D85F19FC
@@ -51,7 +53,7 @@ Steam Deck
 
 Controls
   A gamepad works at once. Keys can be changed in the launcher (Configure).
-  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu.
+  Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert.
   F1 to F10 load a save state, Shift+F1 to F10 save one. Tab: fast forward. F12: rewind.
 
