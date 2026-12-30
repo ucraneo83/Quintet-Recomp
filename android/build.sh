@@ -24,7 +24,8 @@ mkdir -p "$M/jniLibs/arm64-v8a" "$M/res/drawable" "$M/assets"; cp -r "$sdl/andro
 cp "${ICON:?a png}" "$M/res/drawable/icon.png"
 # what lies beside the program in the other packages (fonts, pictures, shaders, mods): taken from a finished Linux build
 for d in assets i18n mods licenses; do [ -d "${DATA:?a finished build folder}/$d" ] && cp -r "$DATA/$d" "$M/assets/$d"; done
-cp "$sdl/LICENSE.txt" "$M/assets/licenses/LICENSE-SDL2.txt"
+cp -r "$here/../licenses/." "$M/assets/licenses/"; cp "$sdl/LICENSE.txt" "$M/assets/licenses/LICENSE-SDL2.txt"
+python3 "$here/../tests/licences.py" "$M/assets"
 if grep -rIlE '/home/|/mnt/' "$M/assets" | grep -q .; then echo "personal paths in the assets"; exit 1; fi
 ( cd "$P"; gradle --no-daemon --offline --max-workers=2 --console=plain -q -Pgame=$g -Pver="$ver" -Ptitle="$title" -Promname="$romname" -Promcrc=$crc -Promfile=$romfile -Pexe=$exe assembleRelease )
 a="$P/app/build/outputs/apk/release/app-release-unsigned.apk"; [ -f "$a" ]; mkdir -p "$(dirname "$out")"

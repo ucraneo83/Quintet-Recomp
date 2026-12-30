@@ -1,4 +1,4 @@
-import os,re,shutil,zlib,subprocess,tarfile,zipfile,datetime
+import os,sys,re,shutil,zlib,subprocess,tarfile,zipfile,datetime
 H=os.path.expanduser('~/quintet'); P='/mnt/d/ClaudeCode/QuintetRecomp'; OUT=P+'/release'; TMP=H+'/pkg'; shutil.rmtree(TMP,ignore_errors=True); os.makedirs(TMP); os.makedirs(OUT,exist_ok=True)
 crc=lambda p:'%08X'%zlib.crc32(open(p,'rb').read()); day=datetime.date.today().isoformat()
 OLD=dict(SoulBlazer=['1.2.0-rc2, 2026-12-24: Windows 08ECFA6B, Linux/Steam Deck E07645ED','1.2.0-rc1, 2026-12-23: Windows 0D84068B, Linux/Steam Deck 89F8BCCB'],
@@ -55,6 +55,7 @@ for n,g in ((a,b) for a,b in G.items() if os.environ.get("ONLY","") in a):
             assert 'GLIBC_' in need and not late,(n,'needs a newer system library than 2.35; add to patches/glibc_compat.h:',late)
         for a,t in ((S+'/LICENSE','LICENSE.txt'),(S+'/snesrecomp/LICENSE','LICENSE-snesrecomp.txt'),(S+'/recomp-ui/LICENSE','LICENSE-recomp-ui.txt'),(S+'/snesrecomp/THIRD_PARTY_ATTRIBUTION.md','THIRD_PARTY_ATTRIBUTION.txt'),(S+'/recomp-ui/src/third_party/imgui/LICENSE.txt','LICENSE-imgui.txt'),('/usr/share/common-licenses/GPL-3','LICENSE-crt-filter-GPL-3.txt'),(P+'/CREDITS.md','CREDITS.md')):
             if os.path.exists(a): shutil.copy(a,f'{d}/licenses/{t}')
+        shutil.copytree(P+'/licenses',d+'/licenses',dirs_exist_ok=True); sys.path.insert(0,P+'/tests'); from licences import missing,names; assert not missing(names(d)),missing(names(d))
         r=readme if plat=='Windows' else readme.replace(crc(L),crc(f'{d}/{x}')); open(d+'/README.txt','w',newline='').write(r)
         if plat=='SteamDeck': LC=crc(f'{d}/{x}')
         if plat=='Windows':
