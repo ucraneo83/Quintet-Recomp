@@ -13,7 +13,7 @@
  * the remedy is U.N. Squadron's).
  * tests/flash_unit.c measures all this without a game. It lowers a risk, it is no guarantee.
  *
- * Part of Quintet Recomp. PolyForm Noncommercial 1.0.0.
+ * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0.
  */
 #pragma once
 #include <stddef.h>
