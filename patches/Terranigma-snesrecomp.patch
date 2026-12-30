@@ -1199,6 +1199,32 @@ index 01dcb2c..751b6c5 100644
      printf("[Keybinds] Wrote %s\n", path);
  }
  
+diff --git a/runner/src/launcher_cache.c b/runner/src/launcher_cache.c
+index b425c72..d39225e 100644
+--- a/runner/src/launcher_cache.c
++++ b/runner/src/launcher_cache.c
+@@ -4,6 +4,7 @@
+ 
+ #include <stdio.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ static void rom_cache_path(char *out, size_t max_len) {
+     if (!snesrecomp_exe_dir_path("rom.cfg", out, max_len))
+@@ -35,9 +36,9 @@ int snesrecomp_rom_cache_write(const char *rom_path) {
+ 
+     char cfg_path[512];
+     rom_cache_path(cfg_path, sizeof(cfg_path));
+-    FILE *f = fopen(cfg_path, "w");
++    char tmp[520];
++    FILE *f = SafeOpen(tmp, sizeof tmp, cfg_path, "w");
+     if (!f) return 0;
+-    int ok = fprintf(f, "%s\n", rom_path) >= 0;
+-    if (fclose(f) != 0) ok = 0;
+-    return ok;
++    fprintf(f, "%s\n", rom_path);
++    return SafeClose(f, tmp, cfg_path);
+ }
 diff --git a/runner/src/launcher_picker.c b/runner/src/launcher_picker.c
 index 720b16f..79e675c 100644
 --- a/runner/src/launcher_picker.c

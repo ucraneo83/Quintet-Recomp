@@ -1975,6 +1975,38 @@ index bb61cb4..083c134 100644
          ImGui::End();
          ImGui::Render();
          glViewport(0, 0, platform.pixel_w, platform.pixel_h);
+diff --git a/src/common/kb_profiles.c b/src/common/kb_profiles.c
+index 07496a9..9a57cbb 100644
+--- a/src/common/kb_profiles.c
++++ b/src/common/kb_profiles.c
+@@ -13,6 +13,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+@@ -312,7 +313,8 @@ static char* kbp_trim(char* s) {
+ static int kbp_generic_save(const RuiKbAdapter* a, const char* path, int player,
+                             const char* dst) {
+     int keys[KBP_KEYS];
+-    FILE* f = fopen(dst, "w");
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, dst, "w");
+     if (!f) return 0;
+     kbp_read_keys(a, path, player, keys);
+     fprintf(f,
+@@ -328,8 +330,7 @@ static int kbp_generic_save(const RuiKbAdapter* a, const char* path, int player,
+         else
+             fprintf(f, "%-9s = %s\n", a->button_ids[b], kbp_name_of(a, keys[b * a->slots]));
+     }
+-    const int failed = ferror(f);
+-    return fclose(f) == 0 && !failed;
++    return SafeClose(f, tmp, dst);
+ }
+ 
+ /* Reads the player's section of `src` (else [player1]) into `keys`, where a
 diff --git a/src/common/keybinds.c b/src/common/keybinds.c
 index 80cf1d4..edf51a0 100644
 --- a/src/common/keybinds.c
@@ -2125,18 +2157,19 @@ index 7d2ff69..6b0a492 100644
      free(lines); free(text);
  }
 diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
-index ce8cdd8..13fdce4 100644
+index ce8cdd8..3661833 100644
 --- a/src/common/launcher_model.c
 +++ b/src/common/launcher_model.c
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  #include "launcher_system.h"
  
  #include "crc32.h"
 +#include "rom_zip.h"
++#include "safe_file.h"
  #include "consoles/psx/memcard_format.h"   // PSX-specific; used only under SAVE_MEMCARD
  #include "sha256.h"
  #include "sha1.h"
-@@ -1801,9 +1802,13 @@ void launcher_model_set_rom(LauncherModel* m, const char* path) {
+@@ -1801,9 +1803,13 @@ void launcher_model_set_rom(LauncherModel* m, const char* path) {
                  if (!disc_verify) {
                      fseek(f, 0, SEEK_SET);
                      uint8_t* buf = (uint8_t*)malloc((size_t)n);
@@ -2153,7 +2186,21 @@ index ce8cdd8..13fdce4 100644
                          lm_set_rom_unreadable(m, "This file could not be read.");
                      free(buf);
                  }
-@@ -5068,8 +5073,10 @@ static bool lm_read_whole_file(const char* path, uint8_t** out_data, size_t* out
+@@ -3056,10 +3062,11 @@ static void lm_write_sidecar_in_dir(const char* dir, const char* name,
+         remove(path);
+         return;
+     }
+-    FILE* f = fopen(path, "w");
++    char tmp[1110];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f, "%s\n", value);
+-    fclose(f);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* Dashboard-only cartridge hosts do not run finish_setup(), the wizard's
+@@ -5068,8 +5075,10 @@ static bool lm_read_whole_file(const char* path, uint8_t** out_data, size_t* out
      if (!buf) { fclose(f); return false; }
      if (n > 0 && fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); fclose(f); return false; }
      fclose(f);
@@ -2195,6 +2242,37 @@ index ad5e6ca..3719df8 100644
      if (p && p->window) SDL_GL_SwapWindow(p->window);
  }
  
+diff --git a/src/common/pad_binds.c b/src/common/pad_binds.c
+index 20ecada..6090172 100644
+--- a/src/common/pad_binds.c
++++ b/src/common/pad_binds.c
+@@ -13,6 +13,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ typedef struct {
+     char guid[RUI_PAD_GUID_CAP];
+@@ -303,7 +304,8 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+     }
+ 
+-    FILE* f = fopen(path, "w");
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) {
+         free(preserved);
+         return;
+@@ -348,7 +350,7 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+         fputc('\n', f);
+     }
+-    fclose(f);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* An existing file that predates one of the spec's key groups is rewritten so
 diff --git a/src/common/rom_zip.h b/src/common/rom_zip.h
 new file mode 100755
 index 0000000..99fc2fb

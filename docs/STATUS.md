@@ -287,7 +287,7 @@ Also: a simulated controller can now be attached to the real launchers and games
 ## After rc27, for the next release (in the sources and patches, not built into packages yet)
 
 - Settings menu (both faults named by the maintainer's U.N. Squadron port): holding left or right on a switch or a choice changed it about 11 times a second, with the keyboard faster still; now once a press, and holding goes on only for numbers (volume, dead zone, CRT filter).
-- A full disk could empty `config.ini`, the menu's own file and `keybinds.ini`. They are now written beside the old file, which is replaced only by a complete one (`shared/safe_file.h`; menu, host and launcher).
+- A full disk could empty `config.ini`, the menu's own file and `keybinds.ini`. They are now written beside the old file, which is replaced only by a complete one (`shared/safe_file.h`; menu, host and launcher). The same for the launcher's other small files: remembered ROM, keyboard profiles, Gaia's language, and recomp-ui's `pad_binds.c`, which these three games do not use.
 - `tests/menu_unit.sh` checks both with the ports' own files and without a game: 10 findings with the old sources, none now in the three games. Replacing a file was also run on Windows.
 - Android: the phone's Back opens the settings menu and goes one step back in it; before, SDL swallowed it. Compiled only, not run on a device.
 - Licence texts of the launcher's fonts in every package (`licenses/`).

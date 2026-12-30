@@ -2060,18 +2060,19 @@ index 7d2ff69..6b0a492 100644
      free(lines); free(text);
  }
 diff --git a/recomp-ui/src/common/launcher_model.c b/recomp-ui/src/common/launcher_model.c
-index f2c1c9f..d9b77af 100644
+index f2c1c9f..e57ed0c 100644
 --- a/recomp-ui/src/common/launcher_model.c
 +++ b/recomp-ui/src/common/launcher_model.c
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  #include "launcher_system.h"
  
  #include "crc32.h"
 +#include "rom_zip.h"
++#include "safe_file.h"
  #include "consoles/psx/memcard_format.h"   // PSX-specific; used only under SAVE_MEMCARD
  #include "sha256.h"
  #include "sha1.h"
-@@ -1654,9 +1655,13 @@ void launcher_model_set_rom(LauncherModel* m, const char* path) {
+@@ -1654,9 +1656,13 @@ void launcher_model_set_rom(LauncherModel* m, const char* path) {
                  if (!disc_verify) {
                      fseek(f, 0, SEEK_SET);
                      uint8_t* buf = (uint8_t*)malloc((size_t)n);
@@ -2088,7 +2089,21 @@ index f2c1c9f..d9b77af 100644
                          lm_set_rom_unreadable(m, "This file could not be read.");
                      free(buf);
                  }
-@@ -4511,8 +4516,10 @@ static bool lm_read_whole_file(const char* path, uint8_t** out_data, size_t* out
+@@ -2713,10 +2719,11 @@ static void lm_write_sidecar_in_dir(const char* dir, const char* name,
+         remove(path);
+         return;
+     }
+-    FILE* f = fopen(path, "w");
++    char tmp[1110];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f, "%s\n", value);
+-    fclose(f);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* Dashboard-only cartridge hosts do not run finish_setup(), the wizard's
+@@ -4511,8 +4518,10 @@ static bool lm_read_whole_file(const char* path, uint8_t** out_data, size_t* out
      if (!buf) { fclose(f); return false; }
      if (n > 0 && fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); fclose(f); return false; }
      fclose(f);
@@ -2174,6 +2189,37 @@ index 5de54cf..1420beb 100644
      t.radius_sm = 0.0f; t.radius_lg = 0.0f;                     // square pixels
      t.row_height = 40.0f;
      t.font_body = 16.0f; t.font_title = 32.0f; t.font_small = 16.0f;
+diff --git a/recomp-ui/src/common/pad_binds.c b/recomp-ui/src/common/pad_binds.c
+index 6c7cfc6..3c59670 100644
+--- a/recomp-ui/src/common/pad_binds.c
++++ b/recomp-ui/src/common/pad_binds.c
+@@ -13,6 +13,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ typedef struct {
+     char guid[RUI_PAD_GUID_CAP];
+@@ -303,7 +304,8 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+     }
+ 
+-    FILE* f = fopen(path, "w");
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) {
+         free(preserved);
+         return;
+@@ -348,7 +350,7 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+         fputc('\n', f);
+     }
+-    fclose(f);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* An existing file that predates one of the spec's key groups is rewritten so
 diff --git a/recomp-ui/src/common/rom_zip.h b/recomp-ui/src/common/rom_zip.h
 new file mode 100755
 index 0000000..99fc2fb
@@ -3508,6 +3554,32 @@ index 7844388..17aa79d 100644
      printf("[Keybinds] Wrote %s\n", path);
  }
  
+diff --git a/snesrecomp/runner/src/launcher_cache.c b/snesrecomp/runner/src/launcher_cache.c
+index b425c72..d39225e 100644
+--- a/snesrecomp/runner/src/launcher_cache.c
++++ b/snesrecomp/runner/src/launcher_cache.c
+@@ -4,6 +4,7 @@
+ 
+ #include <stdio.h>
+ #include <string.h>
++#include "safe_file.h"
+ 
+ static void rom_cache_path(char *out, size_t max_len) {
+     if (!snesrecomp_exe_dir_path("rom.cfg", out, max_len))
+@@ -35,9 +36,9 @@ int snesrecomp_rom_cache_write(const char *rom_path) {
+ 
+     char cfg_path[512];
+     rom_cache_path(cfg_path, sizeof(cfg_path));
+-    FILE *f = fopen(cfg_path, "w");
++    char tmp[520];
++    FILE *f = SafeOpen(tmp, sizeof tmp, cfg_path, "w");
+     if (!f) return 0;
+-    int ok = fprintf(f, "%s\n", rom_path) >= 0;
+-    if (fclose(f) != 0) ok = 0;
+-    return ok;
++    fprintf(f, "%s\n", rom_path);
++    return SafeClose(f, tmp, cfg_path);
+ }
 diff --git a/snesrecomp/runner/src/launcher_picker.c b/snesrecomp/runner/src/launcher_picker.c
 index 720b16f..79e675c 100644
 --- a/snesrecomp/runner/src/launcher_picker.c
