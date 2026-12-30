@@ -1,7 +1,8 @@
-# Soul Blazer 1.2.0-rc21: what to test
+# Soul Blazer 1.2.0-rc22: what to test
 
 ## Please try
 
+1. Save with the Master, answer Yes, make a save state while you still stand there, load it and press buttons: the game must go on.
 1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
 1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
 1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)

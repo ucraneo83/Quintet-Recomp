@@ -249,3 +249,16 @@ Also: a simulated controller can now be attached to the real launchers and games
 - By script from New Game to the resurrection of Eurasia (the first tower's Guardian beaten, back in the Underworld), with the game's own God mode on instead of health refilled from outside. Blows push the hero back and show their numbers, his health stays full; being set on fire still shows its message.
 - The script had stopped before the Guardian three times: it pressed the button before the hero stood still. Not a fault of the game or of God mode.
 - Every new place and page of text was photographed (`Eyes` in `tests/play/play.py`, sheets with `tests/play/eyesheet.py`). About 510 of 800 pictures looked at: no wrong graphics, text or menus. The thin light streaks at the windows of the houses are in the original too.
+
+## Soul Blazer: save states made at a shrine led back to the title (2026-12-29, build 22)
+
+- Whoever saved with the Master, answered "Yes" to "Do you wish to continue?", made a save state while still standing there, and loaded it later, fell back to the title screen at the next button. The same when rewinding to such a moment. Builds 11 to 21. Neither the game's own saves nor the states were harmed: they load properly now.
+- Cause: our code for the "Rest well" screen looks, when a state is loaded, whether a script stands in 00:F74E to F763. The rest screen waits at F753. At F75A, in the same script, the Master waits after a "Yes" until the hero steps away. The range ends at F753 now.
+- `tests/play/reststate.py`: both answers, a state, loading, buttons. Build 21 fails at "Yes"; build 22 passes both, and "Rest well" still leads to the title.
+- Found by playing the last boss from a saved position. The full playthrough of 2026-12-28 had not loaded a state there, and the test of build 11 had tried the rest screen only.
+
+## Bosses and scenes with God mode (2026-12-29)
+
+- `tests/play/godlegs.py` plays single stages from the positions the playthroughs kept, with the game's own God mode and pictures of every new place and page of text.
+- Illusion of Gaia: Castoth, the Viper, the Vampires, the Sand Fanger, the Russian Glass, Dao, the Tower of Babel, Dark Gaia with the ending and the staff roll. All go on to the next stage; the health stays full.
+- Terranigma: the first tower with its Guardian and the resurrection of Eurasia.

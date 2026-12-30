@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 22, 1.2.0-rc22, 2026-12-29: Windows BC0063FC, Linux/Steam Deck 2C865EE4
+    New: save states made at a shrine right after saving: loading one and pressing any button threw you back to the title screen (builds 11 to 21; your saves and states are not harmed, such states load properly now). The port took the Master waiting after your Yes for the Rest well screen.
   Build 21, 1.2.0-rc21, 2026-12-29: Windows A0A2CDF4, Linux/Steam Deck 2DBB1208
     New: testing mode: GAME OPTIONS in the settings menu has GOD MODE, off by default. With it on the hero loses no health and does not die, for quicker test runs. It stays as you left it when you close the game.
   Build 20, 1.2.0-rc20, 2026-12-29: Windows 419F7721, Linux/Steam Deck 8ADD2300

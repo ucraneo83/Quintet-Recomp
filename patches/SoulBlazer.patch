@@ -11,12 +11,12 @@ index a3dc8ca..44c5a05 100644
      src/game_rtl.c
      src/gen_stubs.c
 diff --git a/VERSION b/VERSION
-index e25d8d9..30d4e2f 100644
+index e25d8d9..8624d49 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc21
++1.2.0-rc22
 \ No newline at end of file
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index c4eaa0e..c9871de 100644
@@ -3566,7 +3566,7 @@ index ca887fc..d331092 100644
  
  void GameSessionReset(void)
 diff --git a/src/main.c b/src/main.c
-index 73073ae..2f454bd 100644
+index 73073ae..916f723 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -47,12 +47,15 @@
@@ -3782,7 +3782,7 @@ index 73073ae..2f454bd 100644
      return 1;
  }
  static int SbVramIdx(int layer, int tx, int ty)
-@@ -236,37 +275,220 @@ static int SbVramIdx(int layer, int tx, int ty)
+@@ -236,37 +275,221 @@ static int SbVramIdx(int layer, int tx, int ty)
      int sc = g_ppu->bgXsc[layer], base = (sc & 0xFC) << 8;
      return (base + (ty & 31) * 32 + (tx & 31) + (((tx >> 5) & 1) ? 0x400 : 0) + (((ty >> 5) & 1) ? ((sc & 1) ? 0x800 : 0x400) : 0)) & 0x7FFF;
  }
@@ -3918,14 +3918,15 @@ index 73073ae..2f454bd 100644
 +    if ((pc & 0x7FFFFF) != 0x00F74E) return;
 +    g_restTime = 1; g_restGen = RtlStateGeneration();
 +}
-+/* On the rest screen the object at the head of that script stands in 00:F74E..F763 for good. Looked up
++/* On the rest screen the object at the head of that script stands in 00:F74E..F753 for good. (From F754 on
++ * the same script goes on for "Yes": it waits at F75A until the hero leaves the altar.) Looked up
 + * when a state is loaded or the game is rewound: the hook does not run a second time then, and without
 + * this no button and no waiting led back to the title. */
 +static int SbAtRest(void)
 +{
 +    for (int a = 0x800; a < 0x1C00; a += 0x40) {
 +        int at = PW(a + 0x18);
-+        if (g_ram[a + 0x36] == 0 && at >= 0xF74E && at < 0xF764) return 1;
++        if (g_ram[a + 0x36] == 0 && at >= 0xF74E && at < 0xF754) return 1;
 +    }
 +    return 0;
 +}
@@ -4010,7 +4011,7 @@ index 73073ae..2f454bd 100644
          msu1_set_track_resolver(SbMsuResolve, NULL);
          interp_bridge_add_pre_opcode_hook(0x008349, SbMsuNmi);
          interp_bridge_add_pre_opcode_hook(0x02B8F4, SbMsuSelect); interp_bridge_add_pre_opcode_hook(0x00AD33, SbMsuSelect);
-@@ -274,30 +496,16 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -274,30 +497,16 @@ static void SoulBlazerBeginFrame(unsigned n)
          interp_bridge_add_pre_opcode_hook(0x04F583, SbMsuPauseStart); interp_bridge_add_pre_opcode_hook(0x04F5C7, SbMsuPauseEnd); }
      if (!g_ppu) return;
      PpuSetWidescreenViewAnchor(g_ppu, true);
@@ -4050,7 +4051,7 @@ index 73073ae..2f454bd 100644
          /* Scrolling world view: sprites + BG2 on the main screen (menus use BG2+BG3 only), a map wider
           * than one screen, and the displayed BG2 scroll agrees with the game's camera. Anything else
           * (menus, fixed rooms, cutscenes, title) stays the authentic centred 4:3 picture. */
-@@ -306,22 +514,39 @@ static void SoulBlazerBeginFrame(unsigned n)
+@@ -306,22 +515,39 @@ static void SoulBlazerBeginFrame(unsigned n)
          if (gp && span > 0 && !SbMenu_BlackEdges()) {
              SbMargins(camx, mapw, span, &l, &r);
          }
@@ -4096,7 +4097,7 @@ index 73073ae..2f454bd 100644
              PpuSetWidescreenHudBottomBand(g_ppu, 0, 0);
              PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
              PpuSetWidescreenCenterBand(g_ppu, 0, 0, 0, 0);
-@@ -338,9 +563,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
+@@ -338,9 +564,10 @@ static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
      if (a <= 0.0) a = (double)dw / (double)dh;
      int fw = ((int)(a * 224.0 + 0.5) / 2) * 2;
      if (fw < 256) fw = 256;
@@ -4110,7 +4111,7 @@ index 73073ae..2f454bd 100644
      if (fw > kPpuMaxFrameWidth) fw = kPpuMaxFrameWidth;
      *w = fw;
  }
-@@ -446,6 +672,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -446,6 +673,7 @@ static const SnesDesktopHostGame kGameHost = {
      .want_turbo          = SoulBlazerWantTurbo,
      .begin_sim_frame     = SoulBlazerBeginFrame,
      .widescreen_supported = 1, .native_widescreen = 1,
@@ -4118,7 +4119,7 @@ index 73073ae..2f454bd 100644
      .prepare_frame = SoulBlazerPrepareFrame,
      .shader_supported = 1,
      .window_base_width = SoulBlazerWindowBaseWidth,
-@@ -454,10 +681,10 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -454,10 +682,10 @@ static const SnesDesktopHostGame kGameHost = {
      .default_config_ini = kDefaultIni,
      .configure_launcher = SoulBlazerConfigureLauncher,
      .menu_hotkey = SDLK_INSERT,
@@ -4133,7 +4134,7 @@ index 73073ae..2f454bd 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -469,5 +696,6 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -469,5 +697,6 @@ static const SnesDesktopHostGame kGameHost = {
  int main(int argc, char **argv)
  {
      msu1_set_default_auto(true);   /* MSU-1 music: inert unless sb_msu1-<N>.pcm files are present */
