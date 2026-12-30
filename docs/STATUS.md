@@ -243,3 +243,9 @@ Also: a simulated controller can now be attached to the real launchers and games
 ## Suspend and wake (2026-12-29)
 
 - `tests/suspend.py`: the Linux program plays at its real speed, is stopped for 20 seconds and goes on. In all three games it then runs at its usual pace (no fast forward), the picture goes on and no piece of sound repeats. This imitates what a Steam Deck does to a sleeping game; it was not tried on a Deck.
+
+## Terranigma's opening on our version, with God mode (2026-12-29)
+
+- By script from New Game to the resurrection of Eurasia (the first tower's Guardian beaten, back in the Underworld), with the game's own God mode on instead of health refilled from outside. Blows push the hero back and show their numbers, his health stays full; being set on fire still shows its message.
+- The script had stopped before the Guardian three times: it pressed the button before the hero stood still. Not a fault of the game or of God mode.
+- Every new place and page of text was photographed (`Eyes` in `tests/play/play.py`, sheets with `tests/play/eyesheet.py`). About 510 of 800 pictures looked at: no wrong graphics, text or menus. The thin light streaks at the windows of the houses are in the original too.
