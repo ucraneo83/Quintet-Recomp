@@ -262,3 +262,10 @@ Also: a simulated controller can now be attached to the real launchers and games
 - `tests/play/godlegs.py` plays single stages from the positions the playthroughs kept, with the game's own God mode and pictures of every new place and page of text.
 - Illusion of Gaia: Castoth, the Viper, the Vampires, the Sand Fanger, the Russian Glass, Dao, the Tower of Babel, Dark Gaia with the ending and the staff roll. All go on to the next stage; the health stays full.
 - Terranigma: the first tower with its Guardian and the resurrection of Eurasia.
+- Soul Blazer: Solid Arm, the World of Evil, Deathtoll in both forms, the ending and the start of the staff roll (build 22).
+
+## Wide picture: dark caves lit at the side (2026-12-29, corrected in the sources, not yet in a published build)
+
+- Soul Blazer's dark caves show a circle of light around the hero. In the wide picture a strip at the right edge was lit too, on the lines above and below the circle, and gave away the map. On those lines the game sets a window one dot wide in the last column, its way of saying "none here"; the widescreen code took a window that touches the last column for one that goes to the edge, and widened it over the whole margin. Such a window counts as empty now, in all three games.
+- `tests/play/dark.py`: build 22 fails in 10 of 24 pictures, the corrected program in none.
+- Still open: in the sunset scene of the ending a strip of Lisa's hair shows at the right edge about a minute before she comes into the picture.
