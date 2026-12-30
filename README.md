@@ -12,6 +12,10 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the
 
 These are release candidates. Every map was visited by script and compared with an emulator. Soul Blazer and Illusion of Gaia were also played by script from New Game to the end, with the hero's health refilled; Terranigma not yet. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only. The Android apps have not been run on a real Android device yet.
 
+## AI disclosure
+
+What this project adds was written with Claude, an AI model from Anthropic, under the maintainer's supervision.
+
 ## Play
 
 1. Get the package for your system from [Releases](../../releases/latest).
