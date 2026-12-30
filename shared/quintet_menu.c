@@ -1,7 +1,7 @@
 /*
  * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
  *
- * Opened with Select + L3 on a controller, Esc or Insert on the keyboard. The panel is drawn on a 256x224
+ * Opened with Select + L3 on a controller (or Select + Start held for a second), Esc or Insert on the keyboard. The panel is drawn on a 256x224
  * canvas with the shared 8x8 font and doubled to 512x448, so every pixel is a crisp 2x2 block.
  */
 #include "quintet_menu.h"
@@ -174,7 +174,10 @@ void Qm_AndroidFrame(void);     /* quintet_android.c */
 static int SuspendWatch(void *ud, SDL_Event *e) {
   static volatile int over;              /* closed for good: SDL still reports "foreground" once, so that the program can end */
   (void)ud;
-  if (e->type == SDL_APP_WILLENTERBACKGROUND) { RtlWriteSram(); RtlSaveSnapshot(SUSPEND_FILE); }
+  if (e->type == SDL_APP_WILLENTERBACKGROUND) {
+    RtlWriteSram();                      /* finished under another name first: half a file must never count */
+    if (RtlSaveSnapshot(SUSPEND_FILE ".new")) rename(SUSPEND_FILE ".new", SUSPEND_FILE);
+  }
   else if (e->type == SDL_APP_TERMINATING) over = 1;
   else if (e->type == SDL_APP_DIDENTERFOREGROUND && !over) remove(SUSPEND_FILE);
   return 1;
@@ -250,7 +253,7 @@ static const struct { const char *tok, *label; int btn; } kPad[] = {
   { "L3", "L3", kGamepadBtn_L3 }, { "R3", "R3", kGamepadBtn_R3 },
   { "Lb", "L1/LB", kGamepadBtn_L1 }, { "L1", "L1/LB", kGamepadBtn_L1 },
   { "Rb", "R1/RB", kGamepadBtn_R1 }, { "R1", "R1/RB", kGamepadBtn_R1 },
-  { "L2", "L2/LT", -1 }, { "R2", "R2/RT", -1 }, { "Guide", "GUIDE", -1 },
+  { "L2", "L2/LT", kGamepadBtn_L2 }, { "R2", "R2/RT", kGamepadBtn_R2 }, { "Guide", "GUIDE", -1 },
   { "A", "A/CROSS", kGamepadBtn_A }, { "B", "B/CIRCLE", kGamepadBtn_B },
   { "X", "X/SQUARE", kGamepadBtn_X }, { "Y", "Y/TRIANGLE", kGamepadBtn_Y },
 };
@@ -623,6 +626,12 @@ void Qm_Event(const SDL_Event *ev, int pad_button) {
   case SDL_CONTROLLERAXISMOTION: {
     const int ax = SNESRECOMP_SDL_EVENT_AXIS(*ev), v = SNESRECOMP_SDL_EVENT_AXIS_VALUE(*ev);
     const int d = v > 16000 ? 1 : v < -16000 ? -1 : 0;
+    if (M.capture >= 0) {                 /* the lower shoulder buttons are axes; the stick stays the D-pad */
+      if (M.scr == SCR_PADS && v > 16000 && SDL_GetTicks() - M.capture_t > 150 &&
+          (ax == SDL_CONTROLLER_AXIS_TRIGGERLEFT || ax == SDL_CONTROLLER_AXIS_TRIGGERRIGHT))
+        BindPad(ax == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2);
+      return;
+    }
     if (ax == SDL_CONTROLLER_AXIS_LEFTX && d != M.sx) {
       M.sx = d;
       if (d) { Move(d, 0); SetHeld(d, 0); } else M.hdx = 0;
@@ -847,8 +856,8 @@ static void DrawControls(void) {
   Choice(66, b, s == CTL_DEAD, C_BLUE);
   RowAt(CTL_BACK, 82, "BACK", C_LIGHT);
   Text(24, 108, Tr("SHORTCUTS"), C_BLUE);
-  static const char *const cut[3][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" } };
-  for (int i = 0; i < 3; i++) { Text(24, 122 + 14 * i, Tr(cut[i][0]), C_DIM); TextR(122 + 14 * i, cut[i][1], C_DIM); }
+  static const char *const cut[4][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" }, { "OR HOLD", "SELECT + START" } };
+  for (int i = 0; i < 4; i++) { Text(24, 122 + 14 * i, Tr(cut[i][0]), C_DIM); TextR(122 + 14 * i, cut[i][1], C_DIM); }
   Footer(help[s]);
 }
 
