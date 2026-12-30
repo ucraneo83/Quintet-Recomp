@@ -61,12 +61,12 @@ index 380b811..dd96786 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..61b81e4 100644
+index 6e8bf73..f1f7f56 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc18
++0.2.0-rc19
 \ No newline at end of file
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644

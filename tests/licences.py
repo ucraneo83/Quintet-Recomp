@@ -1,7 +1,7 @@
 """Does every font in a finished package come with its licence text?   python3 licences.py PACKAGE ...   (zip, tar.gz, apk or folder)"""
 import os, sys, tarfile, zipfile
 NEED = {'latolatin-regular.ttf': 'LatoLatin-OFL-1.1.txt', 'latolatin-bold.ttf': 'LatoLatin-OFL-1.1.txt', 'notosanssymbols2-regular.ttf': 'Noto-OFL-1.1.txt',
-        'openmoji-black-glyf.ttf': 'CC-BY-SA-4.0.txt', 'gunmanpixel.ttf': 'LICENSE.txt'}
+        'openmoji-black-glyf.ttf': 'CC-BY-SA-4.0.txt'}
 ALWAYS = ['FONTS.md', 'ProggyClean-MIT.txt', 'LICENSE-imgui.txt', 'LICENSE-tinyfiledialogs.txt', 'LICENSE-SDL2.txt', 'CREDITS.md']
 
 def missing(names):

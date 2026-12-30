@@ -2,11 +2,11 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 =====================================================
 
 Builds of 2026-12-30
-  SoulBlazer-Android.apk       build 23   CRC32 BFF4F8D5
-  IllusionOfGaia-Android.apk   build 19   CRC32 B41D118A
-  Terranigma-Android.apk       build 18   CRC32 11183E18
-They replace the first ones of 2026-12-29 (DAFB6391, F4D347D7, B268F701), in which a controller could
-do nothing on phones that list their fingerprint reader as a controller. Just install over them.
+  SoulBlazer-Android.apk       build 24   CRC32 24B562C3
+  IllusionOfGaia-Android.apk   build 20   CRC32 5F54F0EE
+  Terranigma-Android.apk       build 19   CRC32 832D4DD4
+New: the phone's Back opens the settings; holding a direction in the settings changes a switch once.
+They replace builds 23, 19 and 18 (BFF4F8D5, B41D118A, 11183E18). Just install over them.
 
 NOT YET RUN ON A REAL ANDROID DEVICE. Checked by script on a PC only. Please say how it goes.
 
@@ -25,6 +25,7 @@ Controls
   held for a second, or the small MENU button on the screen opens the settings. Every button can be changed
   there, L2 and R2 included: CONTROLS, CONTROLLER. It is remembered.
   Without a controller: a pad on the screen. It goes away when a controller is connected.
+  The phone's Back opens the settings too, and goes one step back in them.
   God mode and reduced flashing are in the same menu, both off at first.
 
 Leaving the app

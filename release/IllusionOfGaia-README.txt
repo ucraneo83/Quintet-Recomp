@@ -2,6 +2,8 @@ Illusion of Gaia - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 20, 1.1.0-rc20, 2026-12-30: Windows A6179FA9, Linux/Steam Deck FCE63D8E
+    New: the launcher shows a Super Nintendo cartridge instead of the plain symbol. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 19, 1.1.0-rc19, 2026-12-30: Windows 51DCF372, Linux/Steam Deck 85CD219A
     New: controllers: every one now plays player 1, also a second one beside the Steam Deck's own; Select + Start held for a second opens the settings menu, for controllers whose sticks have no buttons; L2 and R2 can be chosen as buttons of the game. A button no longer stays held when a controller is disconnected.
   Build 18, 1.1.0-rc18, 2026-12-29: Windows 4C641743, Linux/Steam Deck 2F2DD0EB

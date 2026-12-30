@@ -2,6 +2,8 @@ Terranigma - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 19, 0.2.0-rc19, 2026-12-30: Windows 8C5CB1D0, Linux/Steam Deck 634FBA41
+    New: the launcher shows a Super Nintendo cartridge instead of the plain symbol. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 18, 0.2.0-rc18, 2026-12-30: Windows 26A84CCA, Linux/Steam Deck 92001124
     New: controllers: every one now plays player 1, also a second one beside the Steam Deck's own; Select + Start held for a second opens the settings menu, for controllers whose sticks have no buttons; L2 and R2 can be chosen as buttons of the game.
   Build 17, 0.2.0-rc17, 2026-12-29: Windows 43E5389E, Linux/Steam Deck BE016ECE

@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index a3dc8ca..4585452 100644
+index a3dc8ca..e3df77f 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -36,14 +36,23 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
@@ -27,7 +27,21 @@ index a3dc8ca..4585452 100644
  
  # Application icon: embedded in the exe on Windows, and staged beside it for
  # the launcher window (GameInfo.window_icon_path).
-@@ -145,8 +154,12 @@ recomp_target_launcher_ui(SoulBlazerSNESRecomp CONSOLE snes
+@@ -134,19 +143,21 @@ if(NOT EXISTS "${RECOMP_UI_ROOT}/recomp_ui.cmake")
+         "Run: git submodule update --init --recursive recomp-ui")
+ endif()
+ include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
+-# BOXART stages launcher_assets/img/boxart.tga beside the exe; the launcher
+-# shows assets/img/boxart.tga by default. EXISTS-guarded in recomp_ui.cmake,
+-# so this configures cleanly before any art is fetched.
+-recomp_target_launcher_ui(SoulBlazerSNESRecomp CONSOLE snes
+-    BOXART "${CMAKE_SOURCE_DIR}/launcher_assets/img/boxart.tga")
++# No BOXART: the launcher shows its plain cartridge symbol, as in the ports of
++# Illusion of Gaia and Terranigma.
++recomp_target_launcher_ui(SoulBlazerSNESRecomp CONSOLE snes)
+ 
+ # Generate & rebuild from inside the launcher: pick ROM -> recompile locally
+ # -> cmake --build -> relaunch. The implementation is the framework's; this
  # project contributes no configuration (snesrecomp_codegen_host_autowire in
  # src/main.c). recomp-ui/src is on the include path because the host speaks
  # RecompLauncherCGameInfo.
@@ -43,15 +57,29 @@ index a3dc8ca..4585452 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index e25d8d9..22ec08d 100644
+index e25d8d9..4eca014 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc23
++1.2.0-rc24
 \ No newline at end of file
+diff --git a/recomp-ui/cmake/recomp_ui_assets.cmake b/recomp-ui/cmake/recomp_ui_assets.cmake
+index 58540af..b6a4ca7 100644
+--- a/recomp-ui/cmake/recomp_ui_assets.cmake
++++ b/recomp-ui/cmake/recomp_ui_assets.cmake
+@@ -7,8 +7,7 @@ set(_RUI_COMMON_FONT_ASSETS
+     "${RUI_ASSETS}/common/fonts/LatoLatin-Regular.ttf"
+     "${RUI_ASSETS}/common/fonts/LatoLatin-Bold.ttf"
+     "${RUI_ASSETS}/common/fonts/OpenMoji-black-glyf.ttf"
+-    "${RUI_ASSETS}/common/fonts/NotoSansSymbols2-Regular.ttf"
+-    "${RUI_ASSETS}/common/fonts/GunmanPixel.ttf")
++    "${RUI_ASSETS}/common/fonts/NotoSansSymbols2-Regular.ttf")
+ 
+ set(_RUI_COMMON_IMG_ASSETS
+     "${RUI_ASSETS}/common/img/brand_mark.tga"
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
-index c4eaa0e..c9871de 100644
+index c4eaa0e..459d4f4 100644
 --- a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 +++ b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 @@ -202,6 +202,23 @@ namespace {
@@ -114,7 +142,15 @@ index c4eaa0e..c9871de 100644
          if (standalone_popup) ImGui::CloseCurrentPopup();
          builtin_picker_finish(nullptr);
          return;
-@@ -1867,7 +1884,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
+@@ -1473,7 +1490,6 @@ void apply_scale(const LauncherTheme& th, float scale, const char* font_path,
+     ImGuiIO& io = ImGui::GetIO();
+     io.Fonts->Clear();
+     ImFontConfig cfg; cfg.OversampleH = 2; cfg.OversampleV = 2;
+-    if (font_path && std::strstr(font_path, "GunmanPixel")) { cfg.OversampleH = 1; cfg.OversampleV = 1; cfg.PixelSnapH = true; }
+     // Glyph SIZES stay logical (the layout is DPI-independent); only the
+     // raster density follows the display, so text is sharp rather than a
+     // magnified 100% atlas. Style is not re-scaled either — the frame is,
+@@ -1867,7 +1883,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
          const float want = total_w - bw * 2.0f - gap * 2.0f;
          if (want > fw) fw = want;
      }
@@ -123,7 +159,7 @@ index c4eaa0e..c9871de 100644
      ImGui::SameLine(0, gap);
      // value centered in a fixed-width field so "+" never shifts with the digits
      char buf[32]; snprintf(buf, sizeof(buf), "%d%s", value, suffix);
-@@ -1878,7 +1895,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
+@@ -1878,7 +1894,7 @@ void stepper(const char* id, int value, const char* suffix, int* out_delta,
      ImGui::TextUnformatted(buf);
      ImGui::SameLine(0, 0);
      ImGui::SetCursorPosX(cx + fw + gap);
@@ -132,7 +168,85 @@ index c4eaa0e..c9871de 100644
      ImGui::PopID();
  }
  
-@@ -2384,7 +2401,7 @@ void draw_artwork_gallery(LauncherModel* m,float height,float width) {
+@@ -2136,36 +2152,47 @@ void hero_boxart_centered(const LauncherTexture& t, float box_h, float avail_w)
+         dl->AddRect(mn, mx, imcol(th.border), px(4.0f), 0, px(1.0f));
+         ImGui::Dummy(ImVec2(iw, ih));
+     } else {
+-        // No box art was supplied for this game — draw a tasteful SNES-cartridge
+-        // placeholder so the GAME card never shows dead space. Game-agnostic: any
+-        // title that declares no boxart.tga gets this instead of an empty slot.
+-        float iw = bh * 0.72f;               // match a box-art portrait aspect
+-        if (iw > avail_w) iw = avail_w;
+-        float ih = bh;
+-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail_w - iw) * 0.5f);  // center
+-        ImVec2 p = ImGui::GetCursorScreenPos();
+-        ImVec2 mn = p, mx = ImVec2(p.x + iw, p.y + ih);
+-        dl->AddRectFilled(mn, mx, imcol(th.panel_hovered), px(6.0f));
+-        dl->AddRect(mn, mx, imcol(th.border), px(6.0f), 0, px(1.0f));
+-
+-        // cartridge body, centered in the slot
+-        float cw = iw * 0.52f, ch = cw * 1.04f;
+-        float cx = (mn.x + mx.x) * 0.5f, cy = (mn.y + mx.y) * 0.5f;
+-        ImVec2 bmn = ImVec2(cx - cw * 0.5f, cy - ch * 0.5f);
+-        ImVec2 bmx = ImVec2(cx + cw * 0.5f, cy + ch * 0.5f);
+-        dl->AddRectFilled(bmn, bmx, imcol(th.accent_dim), cw * 0.10f);
+-        // top ridges
+-        for (int i = 0; i < 3; i++) {
+-            float rx = bmn.x + cw * (0.20f + i * 0.24f);
+-            dl->AddRectFilled(ImVec2(rx, bmn.y - ch * 0.05f),
+-                              ImVec2(rx + cw * 0.12f, bmn.y + ch * 0.10f),
+-                              imcol(th.accent), cw * 0.03f);
+-        }
+-        // recessed label window
+-        dl->AddRectFilled(ImVec2(bmn.x + cw * 0.16f, bmn.y + ch * 0.30f),
+-                          ImVec2(bmx.x - cw * 0.16f, bmx.y - ch * 0.16f),
+-                          imcol(th.panel), cw * 0.04f);
+-        ImGui::Dummy(ImVec2(iw, ih));
++        // No box art was supplied for this game: draw a Super Nintendo cartridge
++        // (the American shape: grooved wings, label, recess, two screws) so the
++        // GAME card never shows dead space. The label has the theme's colour.
++        float W = bh * 1.30f;
++        if (W > avail_w * 0.86f) W = avail_w * 0.86f;
++        const float H = W / 1.55f;
++        const float slot = std::min(bh, H * 1.25f);       // no wide gap where the card is narrow
++        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail_w - W) * 0.5f);  // center
++        const ImVec2 p = ImGui::GetCursorScreenPos();
++        const float x0 = p.x, y0 = p.y + (slot - H) * 0.5f, line = std::max(1.0f, H * 0.012f);
++        auto at = [&](float x, float y) { return ImVec2(x0 + W * x, y0 + H * y); };
++        auto grey = [](float v) { return imcol(lng_rgba(v, v, v * 1.03f, 1)); };
++        auto box = [&](float l, float t0, float r, float b, ImU32 c, float round) {
++            dl->AddRectFilled(at(l, t0), at(r, b), c, W * round); };
++        // the wings, a little lower than the middle, each with grooves
++        for (int side = 0; side < 2; side++) {
++            const float l = side ? 0.80f : 0.0f, r = side ? 1.0f : 0.20f;
++            box(l, 0.045f, r, 1.0f, grey(0.36f), 0.018f);
++            dl->AddRectFilled(ImVec2(at(l, 0).x + line, at(0, 0.045f).y + line), ImVec2(at(r, 0).x - line, at(0, 1.0f).y - line), grey(0.58f), W * 0.015f);
++            for (int i = 0; i < 5; i++) {
++                const float y = 0.185f + i * 0.135f, a = side ? 0.835f : 0.008f, b = side ? 0.992f : 0.165f;
++                dl->AddRectFilled(at(a, y), ImVec2(at(b, 0).x, at(0, y).y + line * 1.5f), grey(0.36f));
++                dl->AddRectFilled(ImVec2(at(a, 0).x, at(0, y).y + line * 1.5f), ImVec2(at(b, 0).x, at(0, y).y + line * 2.5f), grey(0.70f));
++            }
++            const ImVec2 s = at(side ? 0.915f : 0.085f, 0.90f);
++            dl->AddCircleFilled(s, W * 0.017f, grey(0.36f), 20);
++            dl->AddCircleFilled(s, W * 0.009f, grey(0.20f), 16);
++        }
++        // the middle
++        box(0.165f, 0.0f, 0.835f, 1.0f, grey(0.36f), 0.018f);
++        dl->AddRectFilled(ImVec2(at(0.165f, 0).x + line, y0 + line), ImVec2(at(0.835f, 0).x - line, y0 + H - line), grey(0.68f), W * 0.015f);
++        dl->AddRectFilled(ImVec2(at(0.185f, 0).x, y0 + line), ImVec2(at(0.815f, 0).x, y0 + line * 2.0f), grey(0.80f));
++        // label
++        box(0.215f, 0.075f, 0.785f, 0.555f, grey(0.40f), 0.014f);
++        dl->AddRectFilled(ImVec2(at(0.215f, 0).x + line, at(0, 0.075f).y + line), ImVec2(at(0.785f, 0).x - line, at(0, 0.555f).y - line), imcol(th.accent_dim), W * 0.012f);
++        box(0.245f, 0.425f, 0.755f, 0.505f, imcol(th.accent), 0.006f);
++        // recess below it, darker towards its upper edge
++        box(0.295f, 0.655f, 0.705f, 0.93f, grey(0.40f), 0.008f);
++        box(0.305f, 0.700f, 0.695f, 0.93f, grey(0.60f), 0.004f);
++        box(0.305f, 0.905f, 0.695f, 0.93f, grey(0.76f), 0.004f);
++        ImGui::Dummy(ImVec2(W, slot));
+     }
+ }
+ 
+@@ -2384,7 +2411,7 @@ void draw_artwork_gallery(LauncherModel* m,float height,float width) {
          if(ImGui::BeginPopupModal("Cover gallery",&g_artwork.enlarged,ImGuiWindowFlags_NoSavedSettings)) {
              const auto available=ImGui::GetContentRegionAvail();
              image(custom?g_artwork.textures[g_artwork.index]:g_boxart,available.x,std::max(1.0f,available.y-ImGui::GetFrameHeightWithSpacing()*2),"##large_cover");
@@ -141,7 +255,7 @@ index c4eaa0e..c9871de 100644
              ImGui::EndPopup();
          }
      } else {
-@@ -2508,7 +2525,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+@@ -2508,7 +2535,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
                   ui_text("Browse For"), ui_text(noun));
      if (m->import_sbi_cb)
          std::strncat(change_label, " / SBI", sizeof(change_label) - std::strlen(change_label) - 1);
@@ -150,7 +264,7 @@ index c4eaa0e..c9871de 100644
          // Native file dialog filter comes from the active console's
          // SystemProfile.rom_filter — never a hardcoded per-system set. Every
          // shipped profile supplies one; the fallback is console-NEUTRAL (all
-@@ -2542,7 +2559,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+@@ -2542,7 +2569,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
          ImGui::Dummy(ImVec2(0, px(2)));
          char builtin_label[64];
          snprintf(builtin_label, sizeof(builtin_label), "%s", "Browse (built-in)");
@@ -159,7 +273,7 @@ index c4eaa0e..c9871de 100644
              const SystemProfile* prof = (const SystemProfile*)m->profile;
              char title[64];
              snprintf(title, sizeof(title), "Select %s", noun);
-@@ -2609,10 +2626,10 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+@@ -2609,10 +2636,10 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
              // Stacked full-width buttons, not side-by-side: "Skip (Play Unpatched)"
              // is long enough that splitting the row in half clips its label at
              // common card widths (verified via the LNG_DEMO_MSU harness).
@@ -172,7 +286,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_skip_msu1_patch(m);
          }
          ImGui::EndChild();
-@@ -2663,7 +2680,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+@@ -2663,7 +2690,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
              if (m->password_text[0]) ImGui::TextUnformatted(m->password_text);
              else ImGui::TextColored(col(th.text_muted), "(Not set)");
              ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
@@ -181,7 +295,7 @@ index c4eaa0e..c9871de 100644
                  snprintf(s_pw_buf, sizeof(s_pw_buf), "%s", m->password_text);
                  s_pw_editing = true;
              }
-@@ -2673,12 +2690,12 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+@@ -2673,12 +2700,12 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
              ImGui::SetNextItemWidth(avail);
              ImGui::InputText("##pwedit", s_pw_buf, sizeof(s_pw_buf));
              ImGui::SameLine(0, px(th.spacing_sm));
@@ -196,7 +310,7 @@ index c4eaa0e..c9871de 100644
                  s_pw_editing = false;
          }
          if (!m->saves_supported) return;   // password-only game: no SRAM row below
-@@ -2731,7 +2748,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+@@ -2731,7 +2758,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
      const float half_w = std::max(bw, (row_w - px(th.spacing_sm)) * 0.5f);
      static const char* kSramPatterns[] = { "*.srm", "*.sav" };
      ImGui::BeginDisabled(!sp[0]);
@@ -205,7 +319,7 @@ index c4eaa0e..c9871de 100644
          ui_pick_file(m, "Import SRAM save", {"*.srm", "*.sav"},
                       "Battery save (.srm .sav)", [m](const char* path) {
                           if (path)
-@@ -2740,7 +2757,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
+@@ -2740,7 +2767,7 @@ void draw_save_row(LauncherModel* m, const LauncherTheme& th) {
      }
      ImGui::SameLine(0, px(th.spacing_sm));
      ImGui::BeginDisabled(!has_save);              // nothing to clear when no save exists
@@ -214,7 +328,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_clear_sram(m);             // backs up to .bak, then deletes
      ImGui::EndDisabled();
      ImGui::EndDisabled();
-@@ -2881,7 +2898,7 @@ void draw_memcard_slot(LauncherModel* m, const LauncherTheme& th, int slot) {
+@@ -2881,7 +2908,7 @@ void draw_memcard_slot(LauncherModel* m, const LauncherTheme& th, int slot) {
      } else {
          ImGui::Dummy(ImVec2(0, btn_gap));
      }
@@ -223,7 +337,7 @@ index c4eaa0e..c9871de 100644
          ui_pick_file(m, "Select memory card image", {"*.mcd", "*.mcr", "*.mc"},
                       "PS1 memory card (.mcd .mcr .mc)",
                       [m, slot](const char* path) {
-@@ -2889,7 +2906,7 @@ void draw_memcard_slot(LauncherModel* m, const LauncherTheme& th, int slot) {
+@@ -2889,7 +2916,7 @@ void draw_memcard_slot(LauncherModel* m, const LauncherTheme& th, int slot) {
                       });
      }
      ImGui::SameLine(0, px(th.spacing_sm));
@@ -232,7 +346,7 @@ index c4eaa0e..c9871de 100644
          // "New" picks a DESTINATION (the file need not exist yet — a save
          // dialog, not the open dialog Browse uses), then writes a real,
          // freshly formatted blank 128KB card there and adopts it.
-@@ -2945,7 +2962,7 @@ static void draw_quick_mods(LauncherModel* m,const LauncherTheme& th);
+@@ -2945,7 +2972,7 @@ static void draw_quick_mods(LauncherModel* m,const LauncherTheme& th);
  void panel_save_draw(LauncherModel* m, const LauncherTheme* th) {
      if (card_manager_ui::available(m)) {
          ImGui::BeginDisabled(m->in_session);
@@ -241,7 +355,7 @@ index c4eaa0e..c9871de 100644
          ImGui::EndDisabled();
          if (m->in_session && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
              ImGui::SetTooltip("Close the game before editing memory cards.");
-@@ -3222,7 +3239,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+@@ -3222,7 +3249,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
  
      // Cartridge actions, still in the right column beside the accessory art.
      ImGui::SetCursorPos(ImVec2(rc_x, top_y + px(48.0f)));
@@ -250,7 +364,7 @@ index c4eaa0e..c9871de 100644
                        ImVec2(rc_w, px(28.0f)))) {
          ui_pick_file(m, "Select Game Boy cartridge", {"*.gb", "*.gbc"},
                       "Game Boy cartridge (.gb .gbc)",
-@@ -3232,7 +3249,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+@@ -3232,7 +3259,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
      }
      if (has_cart) {
          ImGui::SetCursorPos(ImVec2(rc_x, top_y + px(80.0f)));
@@ -259,7 +373,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_clear_tpak(m, port);
              // clear_tpak resets tpak_enabled to 0 (unset), which the resolver
              // reads as off once the ROM path is gone — i.e. the dropdown would
-@@ -3260,7 +3277,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+@@ -3260,7 +3287,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
          elide_left(sv, cw, elided, sizeof(elided));
          ImGui::TextUnformatted(elided);
          const float bw = (cw - px(th.spacing_sm)) * 0.5f;
@@ -268,7 +382,7 @@ index c4eaa0e..c9871de 100644
              ui_pick_file(m, "Select battery save", {"*.srm"},
                           "Game Boy battery save (.srm)",
                           [m, port](const char* path) {
-@@ -3268,7 +3285,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
+@@ -3268,7 +3295,7 @@ static void pak_body_transfer(LauncherModel* m, const LauncherTheme& th, int por
                           });
          }
          ImGui::SameLine(0, px(th.spacing_sm));
@@ -277,7 +391,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_set_tpak_save(m, port, "");
      }
  }
-@@ -3387,7 +3404,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
+@@ -3387,7 +3414,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
              ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col(th.control));
              ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(th.control));
              ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
@@ -286,7 +400,7 @@ index c4eaa0e..c9871de 100644
              ImGui::PopStyleColor(4);
              ImGui::EndDisabled();
          } else {
-@@ -3395,7 +3412,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
+@@ -3395,7 +3422,7 @@ void pad_mode_selector(LauncherModel* m, const LauncherTheme& th, int p, float w
              ImGui::PushStyleColor(ImGuiCol_ButtonHovered, sel ? col(th.accent) : col(th.control_hovered));
              ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(th.accent));
              ImGui::PushStyleColor(ImGuiCol_Text, sel ? col(th.accent_text) : col(th.text));
@@ -295,7 +409,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_set_pad_mode(m, p, segs[i].mode);
              ImGui::PopStyleColor(4);
          }
-@@ -3718,7 +3735,7 @@ void draw_player_panel(LauncherModel* m, const LauncherTheme& th, int p, float w
+@@ -3718,7 +3745,7 @@ void draw_player_panel(LauncherModel* m, const LauncherTheme& th, int p, float w
          const float gap  = px(th.spacing_sm);
          const float half = (cw - gap) * 0.5f;
          const float btnh = px(32);
@@ -304,7 +418,7 @@ index c4eaa0e..c9871de 100644
          ImGui::SameLine(0, gap);
          const bool on = m->s.player_src[p] != 0;
          const char* st = ui_text(on ? "connected" : "not assigned");
-@@ -3772,7 +3789,7 @@ static void draw_player_tabs(LauncherModel* m, const LauncherTheme& th, int n) {
+@@ -3772,7 +3799,7 @@ static void draw_player_tabs(LauncherModel* m, const LauncherTheme& th, int n) {
          ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(th.accent));
          ImGui::PushStyleColor(ImGuiCol_Text,
                                sel ? col(th.accent_text) : (live ? col(th.text) : col(th.text_muted)));
@@ -313,7 +427,7 @@ index c4eaa0e..c9871de 100644
          ImGui::PopStyleColor(4);
      }
  }
-@@ -4000,7 +4017,7 @@ static void draw_aspect_row(LauncherModel* m, const LauncherTheme& th) {
+@@ -4000,7 +4027,7 @@ static void draw_aspect_row(LauncherModel* m, const LauncherTheme& th) {
          ctrl_w += px(8) + ImGui::CalcTextSize("EXPERIMENTAL").x;
      row_label_right(row, th, ctrl_w);
      ImGui::PushID("aspect_ratio");
@@ -322,7 +436,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_cycle_aspect(m);
      if (m->aspect_experimental) {
          ImGui::SameLine(0, px(8));
-@@ -4058,12 +4075,14 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+@@ -4058,12 +4085,14 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
      if (!m || !m->has_shader) return;
      row_label("Shader", th, col_w);
  
@@ -341,7 +455,7 @@ index c4eaa0e..c9871de 100644
  
      refresh_shader_presets();
      std::string current_label = m->s.shader_path[0] ? ui_text("Custom") : ui_text("None");
-@@ -4102,16 +4121,20 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+@@ -4102,16 +4131,20 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
      if (m->s.shader_path[0] && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
          ImGui::SetTooltip("%s", m->s.shader_path);
  
@@ -365,7 +479,7 @@ index c4eaa0e..c9871de 100644
          std::filesystem::path shader_dir = asset("assets/shaders");
          std::error_code ec;
          std::filesystem::create_directories(shader_dir, ec);
-@@ -4123,7 +4146,7 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
+@@ -4123,7 +4156,7 @@ void draw_shader_row(LauncherModel* m, const LauncherTheme& th, float col_w = 0.
          ImGui::SetTooltip("Open assets/shaders to add presets.");
      ImGui::SameLine(0, gap);
      ImGui::BeginDisabled(!m->s.shader_path[0]);
@@ -374,7 +488,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_clear_shader_path(m);
      ImGui::EndDisabled();
  }
-@@ -4213,7 +4236,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4213,7 +4246,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
                  launcher_model_cycle_display_layout, launcher_model_display_layout_label);
              row_label_right("Screen layout", th, lw);
              ImGui::PushID("screen_layout");
@@ -383,7 +497,7 @@ index c4eaa0e..c9871de 100644
                                ImVec2(lw, px(30))))
                  launcher_model_cycle_display_layout(m);
              ImGui::PopID();
-@@ -4228,7 +4251,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4228,7 +4261,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              const float fw = settings_cycle_w(m, "Scaling filter", th,
                  launcher_model_cycle_scaling_filter, launcher_model_scaling_filter_label);
              row_label_right("Scaling filter", th, fw);
@@ -392,7 +506,7 @@ index c4eaa0e..c9871de 100644
                                ImVec2(fw, px(30))))
                  launcher_model_cycle_scaling_filter(m);
          } else if (!m->linear_filter_hidden) {
-@@ -4292,7 +4315,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4292,7 +4325,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              ImGui::AlignTextToFramePadding();
              ImGui::TextColored(col(th.text_muted), "%s", elided);
              ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
@@ -401,7 +515,7 @@ index c4eaa0e..c9871de 100644
                  ui_pick_folder(m, "Select HD pack folder (contains hires.txt)",
                                 [m](const char* path) {
                                     if (path) launcher_model_set_hdpack_dir(m, path);
-@@ -4313,7 +4336,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4313,7 +4346,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          const float ww = settings_cycle_w(m, "Window size", th,
              launcher_model_cycle_window_size, launcher_model_window_size_label);
          row_label_right("Window size", th, ww);
@@ -410,7 +524,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_window_size(m);
      } else {
          row_window_scale(m, th);
-@@ -4404,7 +4427,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4404,7 +4437,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              launcher_model_cycle_supersampling, launcher_model_supersampling_label);
          row_label_right("Supersampling", th, sw);
          ImGui::PushID("supersampling");
@@ -419,7 +533,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_supersampling(m);
          ImGui::PopID();
          if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
-@@ -4428,7 +4451,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4428,7 +4461,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              launcher_model_cycle_display_layout, launcher_model_display_layout_label);
          row_label_right("Screen layout", th, lw);
          ImGui::PushID("screen_layout");
@@ -428,7 +542,7 @@ index c4eaa0e..c9871de 100644
                            ImVec2(lw, px(30))))
              launcher_model_cycle_display_layout(m);
          ImGui::PopID();
-@@ -4439,14 +4462,14 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4439,14 +4472,14 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          const float fw = settings_cycle_w(m, "Scaling filter", th,
              launcher_model_cycle_scaling_filter, launcher_model_scaling_filter_label);
          row_label_right("Scaling filter", th, fw);
@@ -445,7 +559,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_toggle_texture_filter(m);
      } else if (!m->linear_filter_hidden) {
          row_label_right("Linear filtering", th, cb);
-@@ -4472,7 +4495,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4472,7 +4505,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              launcher_model_cycle_aa, launcher_model_aa_label);
          row_label_right("Antialiasing", th, aw);
          ImGui::PushID("antialiasing");
@@ -454,7 +568,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_aa(m);
          ImGui::PopID();
      }
-@@ -4488,7 +4511,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4488,7 +4521,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          ImGui::PushID("fmv_filter");
          const bool aa_off = m->has_antialiasing && m->s.antialiasing == 0;
          if (aa_off) ImGui::BeginDisabled();
@@ -463,7 +577,7 @@ index c4eaa0e..c9871de 100644
                                           : launcher_model_fmv_filter_label(m)),
                            ImVec2(vw, px(30))))
              launcher_model_cycle_fmv_filter(m);
-@@ -4520,7 +4543,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4520,7 +4553,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          const float kw = settings_cycle_w(m, "Screen model", th,
              launcher_model_cycle_screen_kind, launcher_model_screen_kind_label);
          row_label_right("Screen model", th, kw);
@@ -472,7 +586,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_screen_kind(m);
      }
  
-@@ -4559,7 +4582,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4559,7 +4592,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
              const float pw = settings_cycle_w(m, "Presentation target", th,
                  launcher_model_cycle_interp_fps, launcher_model_interp_fps_label);
              row_label_right("Presentation target", th, pw);
@@ -481,7 +595,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_cycle_interp_fps(m);
          }
      }
-@@ -4610,7 +4633,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4610,7 +4643,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          const float bw = settings_cycle_w(m, "Rewind buffer", th,
              launcher_model_cycle_rewind_depth, launcher_model_rewind_depth_label);
          row_label_right("Rewind buffer", th, bw);
@@ -490,7 +604,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_rewind_depth(m);
          if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
              ImGui::SetTooltip(
-@@ -4621,7 +4644,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4621,7 +4654,7 @@ void draw_display_controls(LauncherModel* m, const LauncherTheme& th) {
          const float iw = settings_cycle_w(m, "Rewind interval", th,
              launcher_model_cycle_rewind_interval, launcher_model_rewind_interval_label);
          row_label_right("Rewind interval", th, iw);
@@ -499,7 +613,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_rewind_interval(m);
          if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
              ImGui::SetTooltip(
-@@ -4731,7 +4754,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4731,7 +4764,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
          const float fw = settings_cycle_w(m, "Sample rate", th,
              launcher_model_cycle_freq, launcher_model_freq_label);
          row_label_right("Sample rate", th, fw);
@@ -508,7 +622,7 @@ index c4eaa0e..c9871de 100644
                            ImVec2(fw, px(30))))
              launcher_model_cycle_freq(m);
          if (ImGui::IsItemHovered()) ImGui::SetTooltip("Choose the host audio output sample rate. Game and music speed stay unchanged.");
-@@ -4799,7 +4822,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4799,7 +4832,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
          ImGui::AlignTextToFramePadding();
          ImGui::TextColored(col(th.text_muted), "%s", elided);
          ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - bw);
@@ -517,7 +631,7 @@ index c4eaa0e..c9871de 100644
              ui_pick_folder(m, "Select MSU-1 music folder", [m](const char* path) {
                  if (path) launcher_model_set_msu1_dir(m, path);
              });
-@@ -4814,7 +4837,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4814,7 +4847,7 @@ void draw_audio_controls(LauncherModel* m, const LauncherTheme& th) {
          const float lw = settings_cycle_w(m, "Language", th,
              launcher_model_cycle_language, launcher_model_language_label);
          row_label_right("Language", th, lw);
@@ -526,7 +640,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_cycle_language(m);
      }
      draw_audio_buffer_setting(m, th);
-@@ -4922,7 +4945,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
+@@ -4922,7 +4955,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
      ImGui::TextColored(col(has_pick ? th.text : th.text_muted), "%s", elided);
      ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
                      browse_w);
@@ -535,7 +649,7 @@ index c4eaa0e..c9871de 100644
          request_bios_picker(m, named_bios_picker_title(m), false);
      // The verdict: what the host found or why the pick was refused.
      const bool bad = !m->setup_bios_ok || m->bios_pick_rejected;
-@@ -4936,7 +4959,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
+@@ -4936,7 +4969,7 @@ static void draw_named_system_file(LauncherModel* m, const LauncherTheme& th) {
      ImGui::TextColored(col(bad ? th.warn : th.good), "%s", status);
      ImGui::PopTextWrapPos();
      if (has_pick) {
@@ -544,7 +658,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_request_bios_path(m, "");
          if (ImGui::IsItemHovered())
              ImGui::SetTooltip("Forget this file and look for %s automatically "
-@@ -4976,7 +4999,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4976,7 +5009,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
      ImGui::TextColored(col(has_pick ? th.text : th.text_muted), "%s", elided);
      ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
                      browse_w);
@@ -553,7 +667,7 @@ index c4eaa0e..c9871de 100644
          request_bios_picker(m,
                              is_gba ? "Select Game Boy Advance BIOS (gba_bios.bin)"
                                     : "Select BIOS file",
-@@ -4989,7 +5012,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4989,7 +5022,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
          ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
          if (is_psx) {
              if (!has_pick) ImGui::BeginDisabled();
@@ -562,7 +676,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_request_bios_path(m, "");
              if (!has_pick) ImGui::EndDisabled();
              if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-@@ -4997,7 +5020,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -4997,7 +5030,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
                                        ? "Switch to bundled OpenBIOS (no rebuild)."
                                        : "OpenBIOS is already selected.");
          } else {
@@ -571,7 +685,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_request_bios_path(m, "");
              if (ImGui::IsItemHovered()) {
                  if (is_gba)
-@@ -5025,7 +5048,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5025,7 +5058,7 @@ void draw_system_controls(LauncherModel* m, const LauncherTheme& th) {
                               strcmp(m->rom_size, "--") != 0 &&
                               !m->setup_preparing;
          if (!can_pgo) ImGui::BeginDisabled();
@@ -580,7 +694,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_request_pgo_optimize(m);
          if (!can_pgo) {
              ImGui::EndDisabled();
-@@ -5067,12 +5090,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5067,12 +5100,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
          ImGui::SameLine(ImGui::GetCursorPosX() +
                          ImGui::GetContentRegionAvail().x - bw * 2 -
                          px(th.spacing_sm));
@@ -595,7 +709,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_set_solar_source(m, 1);
          if (ImGui::IsItemHovered())
              ImGui::SetTooltip("Hold a chosen level. Makes no network request.");
-@@ -5106,7 +5129,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5106,7 +5139,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
                                 set ? m->s.solar_zip : "(not set — sensor stays dark)");
              ImGui::SameLine(ImGui::GetCursorPosX() +
                              ImGui::GetContentRegionAvail().x - bw);
@@ -604,7 +718,7 @@ index c4eaa0e..c9871de 100644
                  snprintf(s_zip_buf, sizeof(s_zip_buf), "%s", m->s.solar_zip);
                  s_zip_editing = true;
              }
-@@ -5119,12 +5142,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5119,12 +5152,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::InputText("##solarzip", s_zip_buf, sizeof(s_zip_buf),
                                   ImGuiInputTextFlags_EnterReturnsTrue);
              ImGui::SameLine(0, px(th.spacing_sm));
@@ -619,7 +733,7 @@ index c4eaa0e..c9871de 100644
                  s_zip_editing = false;
          }
      }
-@@ -5142,7 +5165,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5142,7 +5175,7 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
                                 set ? m->s.solar_country : "us");
              ImGui::SameLine(ImGui::GetCursorPosX() +
                              ImGui::GetContentRegionAvail().x - bw);
@@ -628,7 +742,7 @@ index c4eaa0e..c9871de 100644
                  snprintf(s_cc_buf, sizeof(s_cc_buf), "%s", m->s.solar_country);
                  s_cc_editing = true;
              }
-@@ -5155,12 +5178,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5155,12 +5188,12 @@ void draw_solar_controls(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::InputText("##solarcc", s_cc_buf, sizeof(s_cc_buf),
                                   ImGuiInputTextFlags_EnterReturnsTrue);
              ImGui::SameLine(0, px(th.spacing_sm));
@@ -643,7 +757,7 @@ index c4eaa0e..c9871de 100644
                  s_cc_editing = false;
          }
      }
-@@ -5206,9 +5229,6 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5206,9 +5239,6 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
      // mid-game has anything to bind.
      if (m->has_open_launcher_hotkey) mask |= 1u << LNG_HK_OPEN_LAUNCHER;
      // Same responsive grid treatment as the bindings list.
@@ -653,7 +767,7 @@ index c4eaa0e..c9871de 100644
      // Uniform label column: measure the widest bound hotkey name up front so
      // every bind button in the grid starts at the same x within its cell —
      // aligned left edges (and, since the buttons are fixed-width, aligned right
-@@ -5220,6 +5240,14 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5220,6 +5250,14 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
          if (w > label_w) label_w = w;
      }
      label_w += px(16.0f);   // gap between label and its bind button
@@ -668,7 +782,7 @@ index c4eaa0e..c9871de 100644
      if (ImGui::BeginTable("hk", cols)) {
          for (int h = 0; h < LNG_HK_COUNT; ++h) {
              if (!(mask & (1u << h))) continue;
-@@ -5248,7 +5276,7 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
+@@ -5248,7 +5286,7 @@ void draw_hotkeys_controls(LauncherModel* m, const LauncherTheme& th) {
              }
              if (duplicate >= 0) ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
              if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
@@ -677,7 +791,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_begin_hk_capture(m, (LngHotkey)h);
              if (cap) ImGui::PopStyleColor();
              if (duplicate >= 0) {
-@@ -5601,7 +5629,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+@@ -5601,7 +5639,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
               * "(unbound)" twice -- the same ID, and Dear ImGui's conflict
               * warning over the Fast-forward toggle row. Scope each column. */
              ImGui::PushID("key");
@@ -686,7 +800,7 @@ index c4eaa0e..c9871de 100644
                      capture_key ? "[ press a key... ]" :
                          settings_key_label(m->s.assist_key_bind[action]),
                      ImVec2(px(170), 0)))
-@@ -5614,7 +5642,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+@@ -5614,7 +5652,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
                  char pad[112];
                  assist_pad_label(m, m->s.assist_pad_bind[action], pad, sizeof pad);
                  ImGui::PushID("pad");
@@ -695,7 +809,7 @@ index c4eaa0e..c9871de 100644
                          capture_pad ? "[ press a button... ]" : pad,
                          ImVec2(px(170), 0)))
                      launcher_model_begin_assist_capture(m, action, true);
-@@ -5626,7 +5654,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
+@@ -5626,7 +5664,7 @@ void draw_assist_binding_editor(LauncherModel* m, const LauncherTheme& th,
      }
      if (pad_col) draw_assist_pad_chord_hint(m, th);
      else         draw_assist_pad_unavailable_hint(m, th);
@@ -704,7 +818,7 @@ index c4eaa0e..c9871de 100644
                                          ? "Reset Assist Controls"
                                          : "Reset Host Shortcuts")) {
          launcher_model_reset_assist_bindings(m);
-@@ -5658,7 +5686,7 @@ static void draw_fractional_fast_forward(LauncherModel* m) {
+@@ -5658,7 +5696,7 @@ static void draw_fractional_fast_forward(LauncherModel* m) {
      for (int preset = 2; preset <= 5; ++preset) {
          if (preset > 2) ImGui::SameLine();
          char label[8]; snprintf(label, sizeof(label), "%dx", preset);
@@ -713,7 +827,7 @@ index c4eaa0e..c9871de 100644
          if (ImGui::IsItemHovered()) ImGui::SetTooltip("Select this fast-forward speed preset.");
      }
      int mode = m->s.fast_forward_toggle_mode ? 1 : 0;
-@@ -5703,7 +5731,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+@@ -5703,7 +5741,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
                                 !m->capture_pad && m->capture_btn == action;
              /* Per-column IDs: see draw_assist_binding_editor. */
              ImGui::PushID("key");
@@ -722,7 +836,7 @@ index c4eaa0e..c9871de 100644
                      capture_key ? "[ key... ]" :
                          settings_key_label(m->s.assist_key_bind[action]),
                      ImVec2(-FLT_MIN, 0)))
-@@ -5716,7 +5744,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
+@@ -5716,7 +5754,7 @@ void draw_controller_assist_shortcuts(LauncherModel* m,
                  char pad[112];
                  assist_pad_label(m, m->s.assist_pad_bind[action], pad, sizeof pad);
                  ImGui::PushID("pad");
@@ -731,7 +845,7 @@ index c4eaa0e..c9871de 100644
                                    ImVec2(-FLT_MIN, 0)))
                      launcher_model_begin_assist_capture(m, action, true);
                  ImGui::PopID();
-@@ -5849,26 +5877,26 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5849,26 +5887,26 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
  
              ImGui::SameLine();
              if (!can_pad) ImGui::BeginDisabled();
@@ -765,7 +879,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_delete_snes_gamepad(m, p + 1);
                  if (ImGui::IsItemHovered() && can_pad)
                      ImGui::SetTooltip("Forget this controller's saved profile. "
-@@ -5888,14 +5916,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5888,14 +5926,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      sizeof(s_snes_rename_buf),
                      ImGuiInputTextFlags_EnterReturnsTrue);
                  ImGui::Spacing();
@@ -782,7 +896,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_rename_snes_gamepad(m, p + 1,
                                                         s_snes_rename_buf);
                      s_snes_rename_open = false;
-@@ -5920,7 +5948,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5920,7 +5958,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
  
              ImGui::SameLine();
              if (!can_pad) ImGui::BeginDisabled();
@@ -791,7 +905,7 @@ index c4eaa0e..c9871de 100644
                  launcher_binds_save_n64_gamepad(m, p + 1);
                  s_n64_saved_until = ImGui::GetTime() + 2.5;
              }
-@@ -5929,7 +5957,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5929,7 +5967,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                                    "deadzone so it comes back next time it is "
                                    "selected");
              ImGui::SameLine();
@@ -800,7 +914,7 @@ index c4eaa0e..c9871de 100644
                  std::snprintf(s_n64_rename_buf, sizeof(s_n64_rename_buf),
                                "%s", m->player_pad_name[p]);
                  s_n64_rename_open = true;
-@@ -5941,7 +5969,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5941,7 +5979,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      ImGui::SameLine(right - del_w);
                  else
                      ImGui::SameLine();
@@ -809,7 +923,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_delete_n64_gamepad(m, p + 1);
                  if (ImGui::IsItemHovered() && can_pad)
                      ImGui::SetTooltip("Forget this controller's saved mapping, "
-@@ -5963,14 +5991,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5963,14 +6001,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      sizeof(s_n64_rename_buf),
                      ImGuiInputTextFlags_EnterReturnsTrue);
                  ImGui::Spacing();
@@ -826,7 +940,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_rename_n64_gamepad(m, p + 1, s_n64_rename_buf);
                      s_n64_rename_open = false;
                      ImGui::CloseCurrentPopup();
-@@ -5987,7 +6015,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -5987,7 +6025,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                                   m->s.player_gamepad_guid[p][0];
              ImGui::SameLine();
              if (!can_pad) ImGui::BeginDisabled();
@@ -835,7 +949,7 @@ index c4eaa0e..c9871de 100644
                  std::snprintf(s_rename_buf, sizeof(s_rename_buf), "%s",
                                m->player_pad_name[p]);
                  s_rename_open = true;
-@@ -6000,7 +6028,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6000,7 +6038,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                  const float right = ImGui::GetWindowContentRegionMax().x;
                  ImGui::SameLine(right - del_w);
                  if (!can_pad) ImGui::BeginDisabled();
@@ -844,7 +958,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_delete_psx_gamepad(m, p + 1);
                  if (!can_pad) ImGui::EndDisabled();
              }
-@@ -6016,14 +6044,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6016,14 +6054,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      "##rename_pad", s_rename_buf, sizeof(s_rename_buf),
                      ImGuiInputTextFlags_EnterReturnsTrue);
                  ImGui::Spacing();
@@ -861,7 +975,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_rename_psx_gamepad(m, p + 1, s_rename_buf);
                      s_rename_open = false;
                      ImGui::CloseCurrentPopup();
-@@ -6049,6 +6077,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6049,6 +6087,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
              if (ImGui::SliderInt("##dz", &dz, 0, hi, "%d%%",
                                   ImGuiSliderFlags_AlwaysClamp))
                  launcher_model_set_deadzone(m, p, dz);
@@ -870,7 +984,7 @@ index c4eaa0e..c9871de 100644
          }
      } end_panel();
  
-@@ -6270,7 +6300,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6270,7 +6310,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      if (capturing)
                          ImGui::PushStyleColor(
                              ImGuiCol_Button, col(th.accent));
@@ -879,7 +993,7 @@ index c4eaa0e..c9871de 100644
                              capturing ? "[ press a key... ]"
                                        : m->camera_binds[action],
                              ImVec2(-FLT_MIN, 0)))
-@@ -6286,7 +6316,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6286,7 +6326,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::EndTable();
              }
              ImGui::Spacing();
@@ -888,7 +1002,7 @@ index c4eaa0e..c9871de 100644
                  launcher_binds_reset_camera(m);
              if (m->camera_capturing)
                  ImGui::TextColored(
-@@ -6412,7 +6442,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6412,7 +6452,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                                      ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
                                  else if (slot && unbound)
                                      ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
@@ -897,7 +1011,7 @@ index c4eaa0e..c9871de 100644
                                      m->map_all_active = false;
                                      launcher_model_begin_capture_slot(m, b, slot);
                                  }
-@@ -6463,10 +6493,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6463,10 +6503,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      ImGui::EndTable();
                  }
                  ImGui::Spacing();
@@ -910,7 +1024,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_reset_player(m, m->cfg_player + 1);
                  // Save Profile -- keyboard captures already write keybinds.ini
                  // on every rebind, so this is the explicit commit + flush.
-@@ -6475,7 +6505,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6475,7 +6515,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      const float save_w = px(120.0f);
                      const float right = ImGui::GetWindowContentRegionMax().x;
                      ImGui::SameLine(right - save_w);
@@ -919,7 +1033,7 @@ index c4eaa0e..c9871de 100644
                          launcher_binds_save_psx_keyboard(m, p + 1);
                          s_kb_profile_saved_until = ImGui::GetTime() + 2.5;
                      }
-@@ -6527,7 +6557,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6527,7 +6567,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                              const char* chip = wait_rel ? "[ release button... ]"
                                                : cap     ? "[ press a button... ]"
                                                          : pl;
@@ -928,7 +1042,7 @@ index c4eaa0e..c9871de 100644
                                  m->map_all_active = false;
                                  m->map_all_wait_release = false;
                                  launcher_model_begin_pad_capture(m, b);
-@@ -6545,14 +6575,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6545,14 +6585,14 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      ImGui::EndTable();
                  }
                  ImGui::Spacing();
@@ -945,7 +1059,7 @@ index c4eaa0e..c9871de 100644
                      launcher_binds_reset_player(m, m->cfg_player + 1);
                  // Save Profile — name, choice, mappings, and deadzone for this GUID.
                  static double s_profile_saved_until = 0.0;
-@@ -6560,7 +6590,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6560,7 +6600,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      const float save_w = px(120.0f);
                      const float right = ImGui::GetWindowContentRegionMax().x;
                      ImGui::SameLine(right - save_w);
@@ -954,7 +1068,7 @@ index c4eaa0e..c9871de 100644
                          launcher_binds_save_psx_gamepad(m, p + 1);
                          s_profile_saved_until = ImGui::GetTime() + 2.5;
                      }
-@@ -6662,7 +6692,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6662,7 +6702,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
          const bool gba_pad_alternates = pad_src && !settings_player_binds &&
              bind_prof && bind_prof->id && !strcmp(bind_prof->id,"gba");
          const bool two_chip = (bpi >= 2) || gba_pad_alternates;
@@ -963,7 +1077,7 @@ index c4eaa0e..c9871de 100644
          const float chip_gap = px(6.0f);
          const float cell_w = two_chip
              ? (label_col_w + chip_w + chip_gap + chip_w + px(16.0f))
-@@ -6677,8 +6707,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6677,8 +6717,10 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
          // Only when the declared grid matches the buttons actually shown: a pad
          // MODE can reduce the active count, and an order naming a hidden button
          // would put a control on screen for an input this mode does not have.
@@ -975,7 +1089,7 @@ index c4eaa0e..c9871de 100644
  
          int cols;
          if (vertical) {
-@@ -6723,7 +6755,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6723,7 +6765,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                              ? "[ press a key... ]"
                              : (slot == 0 ? m->binds[p][b] : m->binds_alt[p][b]);
                          if (cap) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
@@ -984,7 +1098,7 @@ index c4eaa0e..c9871de 100644
                              launcher_model_begin_capture_slot(m, b, slot);
                          if (cap) ImGui::PopStyleColor();
                          ImGui::PopID();
-@@ -6744,7 +6776,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6744,7 +6786,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                          : (slot ? m->pad_binds_alt[p][b] : m->pad_binds[p][b]);
                      if (!pl[0]) pl="(unbound)";
                      if (cap_pad) ImGui::PushStyleColor(ImGuiCol_Button, col(th.accent));
@@ -993,7 +1107,7 @@ index c4eaa0e..c9871de 100644
                          launcher_model_begin_pad_capture(m, b);
                          m->capture_slot=slot;
                      }
-@@ -6762,7 +6794,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6762,7 +6804,7 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                      const char* key_text = settings_player_binds
                          ? settings_key_label(m->s.player_key_bind[p][b])
                          : m->binds[p][b];
@@ -1002,7 +1116,7 @@ index c4eaa0e..c9871de 100644
                          launcher_model_begin_capture(m, b);
                      if (cap_key) ImGui::PopStyleColor();
                  }
-@@ -6830,16 +6862,16 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
+@@ -6830,16 +6872,16 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
          }
  
          if (automap_running) {
@@ -1022,7 +1136,7 @@ index c4eaa0e..c9871de 100644
              if (settings_player_binds)
                  launcher_model_reset_player_bindings(m, m->cfg_player);
              else
-@@ -7483,7 +7515,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
+@@ -7483,7 +7525,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
              ImGui::SameLine(0, px(6));
              ImGui::TextColored(col(th.text_muted), "@%s", uname);
          }
@@ -1031,7 +1145,7 @@ index c4eaa0e..c9871de 100644
              np->account_sign_out(np->ctx);
              m->netplay_name_error[0] = '\0';
          }
-@@ -7500,7 +7532,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
+@@ -7500,7 +7542,7 @@ static bool draw_account_section(LauncherModel* m, const LauncherTheme& th) {
                             "Sign in with Discord so your name is yours across "
                             "sessions. Online play requires sign-in; LAN does not.");
          ImGui::PopTextWrapPos();
@@ -1040,7 +1154,7 @@ index c4eaa0e..c9871de 100644
              np->account_login_begin) {
              if (np->account_login_begin(np->ctx) != 0) {
                  const char* e = np->account_error ? np->account_error(np->ctx) : nullptr;
-@@ -7555,7 +7587,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7555,7 +7597,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
              ImGui::PopTextWrapPos();
          }
          ImGui::Spacing();
@@ -1049,7 +1163,7 @@ index c4eaa0e..c9871de 100644
              /* "Do they still have no name?" must ask the EFFECTIVE name. A
               * signed-in player's name is the account handle; s.netplay_player_name
               * is only the guest/LAN fallback and is routinely empty for them. Asking
-@@ -7577,7 +7609,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7577,7 +7619,7 @@ void draw_netplay_player_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::SameLine();
          const bool valid_name = m->netplay_name_edit[0] != '\0';
          ImGui::BeginDisabled(!valid_name);
@@ -1058,7 +1172,7 @@ index c4eaa0e..c9871de 100644
              /* Refused: keep the modal open, say so, and keep the old name --
               * the player picks another. Nothing is sent, so a refused name
               * never reaches a peer even for the frame it took to notice. */
-@@ -7774,7 +7806,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7774,7 +7816,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
              if (!np->automatch_ruleset_get || !np->automatch_ruleset_get(np->ctx, i, &r))
                  continue;
              ImGui::PushID(i);
@@ -1067,7 +1181,7 @@ index c4eaa0e..c9871de 100644
                  np_automatch_queue(m, r.id);
                  m->netplay_automatch_picker_open = false;
                  ImGui::CloseCurrentPopup();
-@@ -7788,7 +7820,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7788,7 +7830,7 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
          }
          if (n == 0)
              ImGui::TextColored(col(th.warn), "This server has no automatch queues.");
@@ -1076,7 +1190,7 @@ index c4eaa0e..c9871de 100644
              m->netplay_automatch_picker_open = false;
              ImGui::CloseCurrentPopup();
          }
-@@ -7859,11 +7891,11 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7859,11 +7901,11 @@ void draw_netplay_automatch_modal(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::TextColored(f.accept_secs_left <= 5 ? col(th.warn) : col(th.text),
                                     "Auto-declines in %ds", f.accept_secs_left);
              ImGui::Spacing();
@@ -1090,7 +1204,7 @@ index c4eaa0e..c9871de 100644
                  if (np->automatch_accept) np->automatch_accept(np->ctx, 0);
              }
              /* Say the cost before it is paid. Declining is allowed; being
-@@ -7921,7 +7953,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7921,7 +7963,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::TextColored(col(lvl == RECOMP_MOD_BLOCKED ? th.warn : th.text_muted),
                                     "%s", lvl == RECOMP_MOD_BLOCKED ? "Blocked" : "Ignored");
                  ImGui::TableSetColumnIndex(2);
@@ -1099,7 +1213,7 @@ index c4eaa0e..c9871de 100644
                      recomp_moderation_set(key, name, RECOMP_MOD_NONE);
                      ImGui::PopID();
                      break;   /* the list shifted under us */
-@@ -7932,7 +7964,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -7932,7 +7974,7 @@ void draw_netplay_moderation_modal(LauncherModel* m, const LauncherTheme& th) {
          }
      }
      ImGui::Spacing();
@@ -1108,7 +1222,7 @@ index c4eaa0e..c9871de 100644
          m->netplay_moderation_modal_open = false;
          ImGui::CloseCurrentPopup();
      }
-@@ -8008,7 +8040,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8008,7 +8050,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
      }
  
      ImGui::Spacing();
@@ -1117,7 +1231,7 @@ index c4eaa0e..c9871de 100644
          m->netplay_report_modal_open = false;
          ImGui::CloseCurrentPopup();
      }
-@@ -8016,7 +8048,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8016,7 +8058,7 @@ void draw_netplay_report_modal(LauncherModel* m, const LauncherTheme& th) {
      const auto* np = np_cb(m);
      const bool can_send = np && np->chat_report && m->netplay_report_mid[0];
      ImGui::BeginDisabled(!can_send);
@@ -1126,7 +1240,7 @@ index c4eaa0e..c9871de 100644
          const char* mids[1] = { m->netplay_report_mid };
          const int rc = np->chat_report(np->ctx, mids, 1,
                                         kReasons[m->netplay_report_reason].id,
-@@ -8065,14 +8097,14 @@ void draw_netplay_direct_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8065,14 +8107,14 @@ void draw_netplay_direct_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::Spacing();
          if (m->netplay_status[0])
              ImGui::TextColored(col(th.warn), "%s", m->netplay_status);
@@ -1143,7 +1257,7 @@ index c4eaa0e..c9871de 100644
              const auto* np = np_cb(m);
              if (np && np->join) {
                  char lobby_id[96];
-@@ -8125,7 +8157,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8125,7 +8167,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
                                       sizeof(m->netplay_lobby_url),
                                       ImGuiInputTextFlags_EnterReturnsTrue);
          ImGui::Spacing();
@@ -1152,7 +1266,7 @@ index c4eaa0e..c9871de 100644
              const auto* np = np_cb(m);
              const char* current = np && np->default_url ? np->default_url(np->ctx) : "";
              std::snprintf(m->netplay_lobby_url, sizeof(m->netplay_lobby_url), "%s",
-@@ -8136,7 +8168,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8136,7 +8178,7 @@ void draw_netplay_network_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::SameLine();
          const bool valid_url = m->netplay_lobby_url[0] != '\0';
          ImGui::BeginDisabled(!valid_url);
@@ -1161,7 +1275,7 @@ index c4eaa0e..c9871de 100644
              const auto* np = np_cb(m);
              if (np && np->set_lobby_url)
                  np->set_lobby_url(np->ctx, m->netplay_lobby_url);
-@@ -8360,7 +8392,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8360,7 +8402,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::InputText("##host_password", m->netplay_host_password,
                           sizeof(m->netplay_host_password), ImGuiInputTextFlags_Password);
          ImGui::Spacing();
@@ -1170,7 +1284,7 @@ index c4eaa0e..c9871de 100644
              host_create_status[0] = '\0';
              m->netplay_host_modal_open = false;
              ImGui::CloseCurrentPopup();
-@@ -8373,7 +8405,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8373,7 +8415,7 @@ void draw_netplay_host_modal(LauncherModel* m, const LauncherTheme& th) {
              std::strcmp(m->netplay_host_ip, "Detecting...") != 0 &&
              launcher_model_netplay_disc_ok(m);
          ImGui::BeginDisabled(!can_create);
@@ -1179,7 +1293,7 @@ index c4eaa0e..c9871de 100644
              /* A room title is refused, not masked: it sits in the lobby
               * browser in front of everyone shopping for a game. Caught here
               * so the host renames the room before it is created, rather than
-@@ -8508,12 +8540,12 @@ void draw_netplay_password_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -8508,12 +8550,12 @@ void draw_netplay_password_modal(LauncherModel* m, const LauncherTheme& th) {
          if (m->netplay_status[0])
              ImGui::TextColored(col(th.warn), "%s", m->netplay_status);
          ImGui::Spacing();
@@ -1194,7 +1308,7 @@ index c4eaa0e..c9871de 100644
              const auto* np = np_cb(m);
              RecompLauncherCNetplayLobby row{};
              if (np && np->list_get && np->join &&
-@@ -9121,7 +9153,7 @@ static void draw_lobby_seat_row(LauncherModel* m,
+@@ -9121,7 +9163,7 @@ static void draw_lobby_seat_row(LauncherModel* m,
                  /* Empty label + manual glyph draw: emoji fonts have uneven
                   * metrics so ButtonTextAlign alone leaves the boot off-center. */
                  const bool pressed =
@@ -1203,7 +1317,7 @@ index c4eaa0e..c9871de 100644
                  {
                      const char* boot = reinterpret_cast<const char*>(u8"\U0001F97E");
                      const ImVec2 rmin = ImGui::GetItemRectMin();
-@@ -9442,7 +9474,7 @@ static void draw_lobby_room_panel(LauncherModel* m, const LauncherTheme& th,
+@@ -9442,7 +9484,7 @@ static void draw_lobby_room_panel(LauncherModel* m, const LauncherTheme& th,
              np_copyable_readonly_input("##lobby_public_ip", m->netplay_public_ip,
                                         sizeof(m->netplay_public_ip), th);
              ImGui::SameLine(0, gap);
@@ -1212,7 +1326,7 @@ index c4eaa0e..c9871de 100644
                  /* tooltip on hover only */
              }
              if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
-@@ -9592,7 +9624,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+@@ -9592,7 +9634,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
              ImGui::SameLine();
              {
                  const float help_sz = ImGui::GetFrameHeight();
@@ -1221,7 +1335,7 @@ index c4eaa0e..c9871de 100644
                  }
                  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
                      ImGui::BeginTooltip();
-@@ -9659,7 +9691,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
+@@ -9659,7 +9701,7 @@ static void draw_lobby_match_settings(LauncherModel* m, const LauncherTheme& th,
              ImGui::SameLine();
              {
                  const float help_sz = ImGui::GetFrameHeight();
@@ -1230,7 +1344,7 @@ index c4eaa0e..c9871de 100644
                                   ImVec2(help_sz, help_sz))) {
                  }
                  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
-@@ -9764,10 +9796,10 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -9764,10 +9806,10 @@ static void draw_lobby_game_rom_popup(LauncherModel* m, const LauncherTheme& th,
      ImGui::Spacing();
      char label[64];
      std::snprintf(label, sizeof(label), "Select %s…", noun);
@@ -1243,7 +1357,7 @@ index c4eaa0e..c9871de 100644
          s_lobby_rom_dismissed = true;
          ImGui::CloseCurrentPopup();
      }
-@@ -9833,7 +9865,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -9833,7 +9875,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
                             file.resource.status[0] ? file.resource.status
                                                     : "Not selected");
          ImGui::PopTextWrapPos();
@@ -1252,7 +1366,7 @@ index c4eaa0e..c9871de 100644
                                                  : "Select file"))
              pick_mod_feature_resource(m, file.package_id.c_str(),
                                        file.feature_id.c_str(), file.resource);
-@@ -9841,7 +9873,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
+@@ -9841,7 +9883,7 @@ static void draw_lobby_mod_files_popup(LauncherModel* m, const LauncherTheme& th
      }
      ImGui::Separator();
      ImGui::Spacing();
@@ -1261,7 +1375,7 @@ index c4eaa0e..c9871de 100644
          s_lobby_files_open = false;
          ImGui::CloseCurrentPopup();
      }
-@@ -10097,11 +10129,11 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -10097,11 +10139,11 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                          ImGui::ProgressBar(progress / 100.0f,
                                             ImVec2(px(320), 0));
                          ImGui::SameLine();
@@ -1275,7 +1389,7 @@ index c4eaa0e..c9871de 100644
                                                            : "Download",
                                               ImVec2(px(200), 0))) {
                          const int rc = np->lobby_mods_download
-@@ -10216,7 +10248,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -10216,7 +10258,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
              ImGui::PopTextWrapPos();
          }
          ImGui::Spacing();
@@ -1284,7 +1398,7 @@ index c4eaa0e..c9871de 100644
              m->netplay_lobby_mods_open = false;
              ImGui::CloseCurrentPopup();
          }
-@@ -10252,7 +10284,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -10252,7 +10294,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
          ImGui::TextColored(col(th.accent2), "%s +%d more", first_name, enabled_n - 1);
      /* Mods — host picks the lobby's set; guests get the read-only view of
       * what they will run (the host's plan is authoritative at launch). */
@@ -1293,7 +1407,7 @@ index c4eaa0e..c9871de 100644
                        ImVec2(px(150), px(30))))
          m->netplay_lobby_mods_open = true;
      if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-@@ -10297,7 +10329,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -10297,7 +10339,7 @@ static void draw_lobby_mods_popup(LauncherModel* m, const LauncherTheme& th,
                                     "You need to select: %s. These mods use "
                                     "files from your own copy of those games.",
                                     s.local_missing_labels);
@@ -1302,7 +1416,7 @@ index c4eaa0e..c9871de 100644
                      s_lobby_files_open = true;
              }
          }
-@@ -10620,7 +10652,7 @@ static void draw_chat_panel(LauncherModel* m, const LauncherTheme& th,
+@@ -10620,7 +10662,7 @@ static void draw_chat_panel(LauncherModel* m, const LauncherTheme& th,
                                           emoji_input_callback);
      if (send) *focus = true;
      ImGui::SameLine(0, gap);
@@ -1311,7 +1425,7 @@ index c4eaa0e..c9871de 100644
      if (send) {
          /* Trim; an empty or all-space line is not a message. */
          char* t = edit;
-@@ -10703,7 +10735,7 @@ static void draw_lobby_settings_popup(LauncherModel* m, const LauncherTheme& th,
+@@ -10703,7 +10745,7 @@ static void draw_lobby_settings_popup(LauncherModel* m, const LauncherTheme& th,
      /* Mods have their own footer button and picker; they do not repeat here. */
      (void)s;
      ImGui::Spacing();
@@ -1320,7 +1434,7 @@ index c4eaa0e..c9871de 100644
          m->netplay_lobby_settings_open = false;
          ImGui::CloseCurrentPopup();
      }
-@@ -10800,13 +10832,13 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
+@@ -10800,13 +10842,13 @@ void draw_lobby(LauncherModel* m, const LauncherTheme& th) {
                                         from_pos + 1);
                  }
                  ImGui::Spacing();
@@ -1336,7 +1450,7 @@ index c4eaa0e..c9871de 100644
                      if (np->seat_swap_respond)
                          (void)np->seat_swap_respond(np->ctx, 0);
                      s_swap_decline_until = ImGui::GetTime() + k_swap_decline_s;
-@@ -10849,7 +10881,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -10849,7 +10891,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col(leave_hov));
      ImGui::PushStyleColor(ImGuiCol_ButtonActive, col(leave_act));
      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
@@ -1345,7 +1459,7 @@ index c4eaa0e..c9871de 100644
          np_lobby_leave(m, np);
      ImGui::PopStyleColor(4);
  
-@@ -10859,7 +10891,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -10859,7 +10901,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
      const float settings_w = px(130);
      float next_x = origin.x + leave_w + gap;
      ImGui::SetCursorScreenPos(ImVec2(next_x, cta_y));
@@ -1354,7 +1468,7 @@ index c4eaa0e..c9871de 100644
                        ImVec2(settings_w, play_h))) {
          g_lobby_settings_synced = false;
          m->netplay_lobby_settings_open = true;
-@@ -10872,7 +10904,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
+@@ -10872,7 +10914,7 @@ static void draw_lobby_footer(LauncherModel* m, const LauncherTheme& th,
  #if RECOMP_UI_ENABLE_MODS
      if (m->mods) {
          ImGui::SetCursorScreenPos(ImVec2(next_x, cta_y));
@@ -1363,7 +1477,7 @@ index c4eaa0e..c9871de 100644
                            ImVec2(mods_w, play_h)))
              m->netplay_lobby_mods_open = true;
          if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-@@ -11342,7 +11374,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+@@ -11342,7 +11384,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
          ImGui::PopTextWrapPos();
          if (stalled) {
              ImGui::Spacing();
@@ -1372,7 +1486,7 @@ index c4eaa0e..c9871de 100644
                  np && np->account_login_begin) {
                  s_signin_waiting_since = now; /* the new attempt gets its own clock */
                  np->account_login_begin(np->ctx);
-@@ -11351,7 +11383,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+@@ -11351,7 +11393,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
      } else {
          /* Not waiting: reset the clock so the next attempt starts fresh. */
          s_signin_waiting_since = 0.0;
@@ -1381,7 +1495,7 @@ index c4eaa0e..c9871de 100644
              np && np->account_login_begin) {
              np->account_login_begin(np->ctx);
          }
-@@ -11368,7 +11400,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
+@@ -11368,7 +11410,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
  
      ImGui::Dummy(ImVec2(0, px(20)));
      /* Online always requires sign-in. Back leads to the mode chooser. */
@@ -1390,7 +1504,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_set_view(m, LNG_VIEW_NETPLAY_MODE);
  }
  
-@@ -11555,7 +11587,7 @@ void draw_netplay(LauncherModel* m, const LauncherTheme& th) {
+@@ -11555,7 +11597,7 @@ void draw_netplay(LauncherModel* m, const LauncherTheme& th) {
                                      ImVec2(ImGui::GetStyle().FramePadding.x,
                                             (join_btn_h - text_h) * 0.5f));
                  ImGui::BeginDisabled(!launcher_model_netplay_disc_ok(m));
@@ -1399,7 +1513,7 @@ index c4eaa0e..c9871de 100644
                      if (!launcher_model_netplay_disc_ok(m)) {
                          std::snprintf(m->netplay_status, sizeof(m->netplay_status),
                                        "%s",
-@@ -11897,7 +11929,7 @@ static bool draw_mod_binding_option(const RecompLauncherCModOption& option,
+@@ -11897,7 +11939,7 @@ static bool draw_mod_binding_option(const RecompLauncherCModOption& option,
          if (i) ImGui::SameLine();
          const bool waiting = capture.owner == id && capture.slot == i;
          const std::string label = waiting ? "Press..." : mod_binding_label(tokens[i]);
@@ -1408,7 +1522,7 @@ index c4eaa0e..c9871de 100644
              capture = {}; capture.owner = id; capture.slot = i;
              capture.wheel = option.allow_wheel != 0; capture.last_frame = frame;
          }
-@@ -11998,7 +12030,7 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
+@@ -11998,7 +12040,7 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
                    "%s %s", ui_text("Install"), archive_extension);
      std::snprintf(archive_pattern, sizeof(archive_pattern),
                    "*%s", archive_extension);
@@ -1417,7 +1531,7 @@ index c4eaa0e..c9871de 100644
          ui_pick_file(m, ui_text("Install Mod Package"), {archive_pattern},
                       archive_description, [m, mods](const char* path) {
              if (!path) return;
-@@ -12119,15 +12151,15 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
+@@ -12119,15 +12161,15 @@ static void draw_mod_packages(LauncherModel* m, const LauncherTheme& th) {
              }
              if (package.removable) {
                  ImGui::SameLine();
@@ -1436,7 +1550,7 @@ index c4eaa0e..c9871de 100644
                          if (!mods->remove_package ||
                              !mods->remove_package(mods->ctx, package.id, package.version))
                              mod_note_error(m);
-@@ -12291,6 +12323,15 @@ static void draw_mod_feature_option(LauncherModel* m,
+@@ -12291,6 +12333,15 @@ static void draw_mod_feature_option(LauncherModel* m,
                  break;
              }
          }
@@ -1452,7 +1566,7 @@ index c4eaa0e..c9871de 100644
          if (ImGui::BeginCombo("##choice", preview)) {
              for (int choice_index = 0; choice_index < option.choice_count;
                   ++choice_index) {
-@@ -12542,7 +12583,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12542,7 +12593,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                    "Install %s", archive_extension);
      std::snprintf(archive_pattern, sizeof(archive_pattern),
                    "*%s", archive_extension);
@@ -1461,7 +1575,7 @@ index c4eaa0e..c9871de 100644
          ui_pick_file(m, "Install Mod Package", {archive_pattern},
                       archive_description, [m, mods](const char* path) {
              if (!path) return;
-@@ -12558,13 +12599,14 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12558,13 +12609,14 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
      /* No "Enable all": in a title with many mods it turns on features that
       * need owner files or conflict with each other, all at once. */
      ImGui::SameLine();
@@ -1479,7 +1593,7 @@ index c4eaa0e..c9871de 100644
                               m->mod_search, sizeof(m->mod_search));
      if (m->mod_status[0]) {
          ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
-@@ -12607,7 +12649,17 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12607,7 +12659,17 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
              ? first_listed : visible_features.front().index;
      }
  
@@ -1498,7 +1612,7 @@ index c4eaa0e..c9871de 100644
      if (ImGui::BeginChild("##mod_feature_list", ImVec2(list_w, 0),
                            ImGuiChildFlags_Borders)) {
          size_t first = 0;
-@@ -12712,6 +12764,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12712,6 +12774,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
              }
              if (feature.group[0]) {
                  ImGui::SameLine();
@@ -1506,7 +1620,7 @@ index c4eaa0e..c9871de 100644
                  ImGui::TextColored(col(th.text_muted), "%s", feature.group);
              }
              ImGui::TextColored(
-@@ -12753,7 +12806,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12753,7 +12816,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                          ? ui_text("This mod adds live camera input. Review the current right-stick and keyboard bindings before playing.")
                          : ui_text("Enable this feature to expose its camera bindings on the Controller page."));
                  if (feature.enabled &&
@@ -1515,7 +1629,7 @@ index c4eaa0e..c9871de 100644
                      launcher_model_open_config(m, 0);
                  }
                  ImGui::Spacing();
-@@ -12829,7 +12882,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12829,7 +12892,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                          }
                          const bool directory_resource =
                              mod_resource_is_directory(resource);
@@ -1524,7 +1638,7 @@ index c4eaa0e..c9871de 100644
                                  std::strcmp(resource.file_description,"HD texture pack")==0 ? "Select Texture Pack Folder" :
                                  resource.path[0]
                                      ? (directory_resource ? ui_text("Change folder")
-@@ -12841,7 +12894,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12841,7 +12904,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                          }
                          if (!resource.required && resource.path[0]) {
                              ImGui::SameLine();
@@ -1533,7 +1647,7 @@ index c4eaa0e..c9871de 100644
                                  if (!mods->feature_resource_set_path(
                                          mods->ctx, feature.package_id,
                                          feature.id, resource.id, "")) {
-@@ -12854,7 +12907,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
+@@ -12854,7 +12917,7 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                          }
                          if (directory_resource && resource.path[0]) {
                              ImGui::SameLine();
@@ -1542,7 +1656,7 @@ index c4eaa0e..c9871de 100644
                                  std::string url, error;
                                  if (launcher_directory_url(resource.path, url, error)) {
  #if defined(LNG_SDL3)
-@@ -12904,7 +12957,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
+@@ -12904,7 +12967,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
          const float browse_w = px(95);
          ImGui::SameLine(ImGui::GetContentRegionAvail().x - browse_w - clear_w -
                          px(8));
@@ -1551,7 +1665,7 @@ index c4eaa0e..c9871de 100644
              ui_pick_file(m, "Select ROM patch", {"*.ips", "*.ips32", "*.bps"},
                           "ROM patches", [m](const char* path) {
                               if (path) launcher_model_set_rom_patch(m, path);
-@@ -12912,7 +12965,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
+@@ -12912,7 +12975,7 @@ static void draw_rom_patch(LauncherModel* m, const LauncherTheme& th) {
          }
          ImGui::SameLine(0, px(8));
          ImGui::BeginDisabled(!m->s.rom_patch_path[0]);
@@ -1560,7 +1674,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_clear_rom_patch(m);
          ImGui::EndDisabled();
  
-@@ -13078,7 +13131,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -13078,7 +13141,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
                 launcher_model_can_restore_defaults(m)) {
          ImGui::SetCursorScreenPos(
              ImVec2(origin.x, cta_y + (play_h - px(34.0f)) * 0.5f));
@@ -1569,7 +1683,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_request_restore_defaults(m);
      }
      if (m->view == LNG_VIEW_LOBBY) {
-@@ -13213,17 +13266,17 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -13213,17 +13276,17 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
                           ImVec2(action_w, play_h), true, /*arrow*/false))
                  open_host();
              ImGui::SetCursorScreenPos(ImVec2(origin.x + action_w + gap, cta_y));
@@ -1590,7 +1704,7 @@ index c4eaa0e..c9871de 100644
                      m->netplay_direct_modal_open = true;
              } else {
                  if (neon_cta("##np_automatch", automatch_label,
-@@ -13258,7 +13311,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -13258,7 +13321,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
              /* Narrow window: collapse into a scrollable Actions menu. */
              const float menu_btn_w = px(160.0f);
              ImGui::SetCursorScreenPos(ImVec2(origin.x, cta_y));
@@ -1599,7 +1713,7 @@ index c4eaa0e..c9871de 100644
                  ImGui::OpenPopup("##netplay_footer_menu");
              if (ImGui::BeginPopup("##netplay_footer_menu")) {
                  const float menu_w = px(220.0f);
-@@ -13315,14 +13368,14 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+@@ -13315,14 +13378,14 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
           * from here -- the session it would replace is still alive. */
          const float quit_w = px(170.0f);
          ImGui::SetCursorScreenPos(ImVec2(play_x - quit_w - px(12.0f), cta_y));
@@ -1616,7 +1730,7 @@ index c4eaa0e..c9871de 100644
              /* The fork first. Connecting used to start here, which meant a LAN
               * player dialled a lobby server they were never going to use --
               * np_enter_netplay does it now, and only for online. */
-@@ -13649,7 +13702,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
+@@ -13649,7 +13712,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
              const float avail = ImGui::GetContentRegionAvail().x;
              if (avail > btn_w)
                  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - btn_w);
@@ -1625,7 +1739,7 @@ index c4eaa0e..c9871de 100644
                  char title[96];
                  std::snprintf(title, sizeof(title), "Select %s (.cue/.bin/.car/.chd)",
                                launcher_model_disc_label(m, i));
-@@ -13667,7 +13720,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
+@@ -13667,7 +13730,7 @@ static void draw_setup_disc_frame(LauncherModel* m, const LauncherTheme& th,
       * a button that was not pressed. */
      const bool can_autofill = ready > 0 && ready < count;
      ImGui::BeginDisabled(!can_autofill);
@@ -1634,7 +1748,7 @@ index c4eaa0e..c9871de 100644
          const int filled = launcher_model_autofill_sibling_discs(m);
          std::snprintf(m->setup_status, sizeof(m->setup_status),
                        filled > 0 ? "Located %d more disc image(s)."
-@@ -13802,7 +13855,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -13802,7 +13865,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
                  zelided);
              ImGui::SameLine();
              ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
@@ -1643,7 +1757,7 @@ index c4eaa0e..c9871de 100644
                  PickRequest req;
                  req.title = "Select cmake-clang-v1 toolchain zip";
                  req.patterns = {"*.zip"};
-@@ -13836,7 +13889,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -13836,7 +13899,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::Dummy(ImVec2(0, px(14)));
          const bool can_next = launcher_model_can_advance_toolchain(m);
          if (!can_next) ImGui::BeginDisabled();
@@ -1652,7 +1766,7 @@ index c4eaa0e..c9871de 100644
                            ImVec2(px(140), px(34)))) {
              launcher_model_start_ensure_toolchain(m);
              if (m->setup_preparing) {
-@@ -13854,14 +13907,14 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -13854,14 +13917,14 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          }
          if (want_update) {
              ImGui::SameLine();
@@ -1669,7 +1783,7 @@ index c4eaa0e..c9871de 100644
              m->action = LNG_ACTION_QUIT;
  
          if (m->setup_wizard_open && !ImGui::IsPopupOpen("First-run setup"))
-@@ -13998,14 +14051,14 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -13998,14 +14061,14 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          ImGui::TextColored(col(has_pick ? th.text : th.text_muted), "%s", belided);
          ImGui::SameLine();
          ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
@@ -1686,7 +1800,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_request_bios_path(m, "");
              if (!has_pick) ImGui::EndDisabled();
              if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-@@ -14075,7 +14128,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14075,7 +14138,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
              (plat == SETUP_PLAT_GBA)
                  ? "Select your verified Game Boy Advance ROM (.gba)."
              : (plat == SETUP_PLAT_SNES)
@@ -1695,7 +1809,7 @@ index c4eaa0e..c9871de 100644
                  : "Select your game ROM file.";
          ImGui::TextColored(col(th.text_muted), "%s", media_help);
      }
-@@ -14096,7 +14149,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14096,7 +14159,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          char browse_lbl[48];
          std::snprintf(browse_lbl, sizeof(browse_lbl), "Browse %s##setup", noun);
          ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(12), px(6)));
@@ -1704,7 +1818,7 @@ index c4eaa0e..c9871de 100644
              const SystemProfile* prof = (const SystemProfile*)m->profile;
              char title[96];
              if (plat == SETUP_PLAT_PSX)
-@@ -14179,7 +14232,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14179,7 +14242,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
                                         m->rom_full[0] &&
                                         strcmp(m->rom_size, "--") != 0;
          if (use_selected && !can_prep_selected) ImGui::BeginDisabled();
@@ -1713,7 +1827,7 @@ index c4eaa0e..c9871de 100644
              if (use_selected) {
                  if (can_prep_selected)
                      launcher_model_start_prepare_disc(m, m->rom_full);
-@@ -14234,7 +14287,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14234,7 +14297,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
  
      ImGui::Dummy(ImVec2(0, px(14)));
      if (m->setup_needs_toolchain) {
@@ -1722,7 +1836,7 @@ index c4eaa0e..c9871de 100644
              m->setup_page = 0;
              /* Re-offer the update UI if a newer pack is still available. */
              m->setup_tc_update_skipped = false;
-@@ -14251,7 +14304,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14251,7 +14314,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          const char* regen_lbl = launcher_model_bios_prepare_available(m)
              ? launcher_model_bios_prepare_button(m) : "Generate & rebuild";
          if (blocker) ImGui::BeginDisabled();
@@ -1731,7 +1845,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_setup_start_bios_regen(m);
          if (blocker) {
              ImGui::EndDisabled();
-@@ -14259,7 +14312,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14259,7 +14322,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
                  ImGui::SetTooltip("%s", blocker);
          }
          ImGui::SameLine();
@@ -1740,7 +1854,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_request_bios_path(m, "");
          if (ImGui::IsItemHovered())
              ImGui::SetTooltip("Play now with the bundled OpenBIOS (no rebuild).");
-@@ -14274,7 +14327,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14274,7 +14337,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          }
          const char* continue_lbl = media_confirm ? confirm_lbl : "Continue to launcher";
          if (!ready) ImGui::BeginDisabled();
@@ -1749,7 +1863,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_finish_setup(m);
              ImGui::CloseCurrentPopup();
          }
-@@ -14304,7 +14357,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14304,7 +14367,7 @@ void draw_setup_wizard_modal(LauncherModel* m, const LauncherTheme& th) {
          launcher_model_finish_setup(m);
          ImGui::CloseCurrentPopup();
      }
@@ -1758,7 +1872,7 @@ index c4eaa0e..c9871de 100644
          m->action = LNG_ACTION_QUIT;
  
      if (m->setup_wizard_open && !ImGui::IsPopupOpen("First-run setup"))
-@@ -14362,7 +14415,7 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14362,7 +14425,7 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
                           (m->rom_present && m->rom_full[0] &&
                            (m->prepare_with_progress_cb || m->prepare_disc_cb));
      if (!can_gen) ImGui::BeginDisabled();
@@ -1767,7 +1881,7 @@ index c4eaa0e..c9871de 100644
                                  : "Generate & rebuild…", ImVec2(px(200), px(32))))
          launcher_model_bios_confirm_accept(m);
      if (!can_gen) {
-@@ -14371,12 +14424,12 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14371,12 +14434,12 @@ void draw_bios_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
              ImGui::SetTooltip("%s", generate_disabled_reason(m));
      }
      ImGui::SameLine();
@@ -1782,7 +1896,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_bios_confirm_cancel(m);
      if (!m->bios_confirm_open) ImGui::CloseCurrentPopup();
      ImGui::EndPopup();
-@@ -14416,7 +14469,7 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14416,7 +14479,7 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
                           (m->rom_present && m->rom_full[0] &&
                            (m->prepare_with_progress_cb || m->prepare_disc_cb));
      if (!can_gen) ImGui::BeginDisabled();
@@ -1791,7 +1905,7 @@ index c4eaa0e..c9871de 100644
                                  : "Generate & rebuild…", ImVec2(px(200), px(32))))
          launcher_model_bios_play_generate(m);
      if (!can_gen) {
-@@ -14425,10 +14478,10 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14425,10 +14488,10 @@ void draw_bios_play_modal(LauncherModel* m, const LauncherTheme& th) {
              ImGui::SetTooltip("%s", generate_disabled_reason(m));
      }
      ImGui::SameLine();
@@ -1804,7 +1918,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_bios_play_cancel(m);
      if (!m->bios_play_modal_open) ImGui::CloseCurrentPopup();
      ImGui::EndPopup();
-@@ -14457,10 +14510,10 @@ void draw_pgo_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14457,10 +14520,10 @@ void draw_pgo_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
                         "netplay. Digests must still match.");
      ImGui::PopTextWrapPos();
      ImGui::Dummy(ImVec2(0, px(12)));
@@ -1817,7 +1931,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_pgo_confirm_cancel(m);
      if (!m->pgo_confirm_open) ImGui::CloseCurrentPopup();
      ImGui::EndPopup();
-@@ -14489,10 +14542,10 @@ void draw_fmv_timing_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
+@@ -14489,10 +14552,10 @@ void draw_fmv_timing_confirm_modal(LauncherModel* m, const LauncherTheme& th) {
                         "for matching rollback digests.");
      ImGui::PopTextWrapPos();
      ImGui::Dummy(ImVec2(0, px(12)));
@@ -1830,7 +1944,7 @@ index c4eaa0e..c9871de 100644
          launcher_model_fmv_timing_confirm_cancel(m);
      if (!m->fmv_timing_confirm_open) ImGui::CloseCurrentPopup();
      ImGui::EndPopup();
-@@ -14507,11 +14560,11 @@ void draw_skip_modal(LauncherModel* m) {
+@@ -14507,11 +14570,11 @@ void draw_skip_modal(LauncherModel* m) {
          ImGui::TextWrapped("The launcher will no longer appear - the game boots straight in. "
                             "Run with \"--launcher\" to bring it back.");
          ImGui::Spacing();
@@ -1844,7 +1958,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_skip_confirm(m); ImGui::CloseCurrentPopup();
          }
          ImGui::EndPopup();
-@@ -14528,12 +14581,12 @@ void draw_restore_defaults_modal(LauncherModel* m) {
+@@ -14528,12 +14591,12 @@ void draw_restore_defaults_modal(LauncherModel* m) {
              "This resets display, audio, controller, and launcher choices. "
              "Your selected ROM, SRAM, and save states are not changed.");
          ImGui::Spacing();
@@ -1859,7 +1973,7 @@ index c4eaa0e..c9871de 100644
              launcher_model_restore_defaults(m);
              ImGui::CloseCurrentPopup();
          }
-@@ -14559,7 +14612,7 @@ static void draw_launch_commit_progress(const LauncherTheme& th) {
+@@ -14559,7 +14622,7 @@ static void draw_launch_commit_progress(const LauncherTheme& th) {
          ? "Closing when preparation finishes."
          : "Checking and preparing your selected content. Please wait."));
      if(s_launch_commit->job.can_cancel() && !s_launch_commit->job.cancelled() &&
@@ -1868,7 +1982,7 @@ index c4eaa0e..c9871de 100644
      if(s_launch_commit->job.cancelled())ImGui::TextUnformatted(ui_text("Canceling preparation..."));
      ImGui::End();
      ImGui::PopStyleColor();
-@@ -14674,7 +14727,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -14674,7 +14737,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
              }
              const float total = w * count + gap * (count - 1);
              ImGui::SetCursorPos(ImVec2(right - total, y));
@@ -1877,7 +1991,7 @@ index c4eaa0e..c9871de 100644
                  launcher_model_set_view(m, LNG_VIEW_SETTINGS);
              if (m->mods) {
                  ImGui::SameLine(0, gap);
-@@ -14684,12 +14737,12 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -14684,12 +14747,12 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
              }
              if (m->has_assist_tools) {
                  ImGui::SameLine(0, gap);
@@ -1892,7 +2006,7 @@ index c4eaa0e..c9871de 100644
                      launcher_model_set_view(m, LNG_VIEW_CREDITS);
              }
          } else {
-@@ -14704,7 +14757,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -14704,7 +14767,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
                  char lbl[96];
                  emoji_display(eff && eff[0] ? eff : ui_text("Set player name"),
                                lbl, sizeof(lbl));
@@ -1901,7 +2015,7 @@ index c4eaa0e..c9871de 100644
                      np_open_name_modal(m);
              }
              if (m->view == LNG_VIEW_LOBBY) {
-@@ -14722,7 +14775,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+@@ -14722,7 +14785,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
                  (void)w;
              } else {
                  ImGui::SetCursorPos(ImVec2(right - w, y));
@@ -1910,6 +2024,17 @@ index c4eaa0e..c9871de 100644
                      /* Retrace the netplay fork rather than dropping to the
                       * dashboard from the middle of it: the browser and the
                       * sign-in page were both reached through the chooser. */
+@@ -15331,10 +15394,6 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+     launcher_boot_timing_mark("rui:textures_loaded");
+ 
+     std::string font_path = asset("assets/fonts/LatoLatin-Regular.ttf");
+-    {   // A game may ship a pixel font next to the stock one (Gunman's Proof).
+-        std::string px = asset("assets/fonts/GunmanPixel.ttf");
+-        if (FILE* pf = std::fopen(px.c_str(), "rb")) { std::fclose(pf); font_path = px; }
+-    }
+     // Optional Japanese subset, merged over the Latin base when present (PMS-J).
+     // Games that don't ship it stay Latin-only (fopen in apply_scale fails
+     // silently), so this path is inert for every other console.
 diff --git a/recomp-ui/src/common/keybinds.c b/recomp-ui/src/common/keybinds.c
 index f6af1f0..580e4af 100644
 --- a/recomp-ui/src/common/keybinds.c
@@ -2146,10 +2271,10 @@ index 2595ce3..b7e3e08 100644
  }
  
 diff --git a/recomp-ui/src/common/launcher_theme.h b/recomp-ui/src/common/launcher_theme.h
-index 5de54cf..1420beb 100644
+index 5de54cf..9813f0b 100644
 --- a/recomp-ui/src/common/launcher_theme.h
 +++ b/recomp-ui/src/common/launcher_theme.h
-@@ -308,22 +308,23 @@ static inline LauncherTheme launcher_theme_cdi(void) {
+@@ -308,25 +308,24 @@ static inline LauncherTheme launcher_theme_cdi(void) {
  // the one bold accent (primary action), sky blue marks headings.
  static inline LauncherTheme launcher_theme_gunman(void) {
      LauncherTheme t = launcher_theme_default();
@@ -2187,8 +2312,11 @@ index 5de54cf..1420beb 100644
 +    t.warn            = lng_rgba(0xFF / 255.0f, 0xCD / 255.0f, 0x75 / 255.0f, 1.0f); // #FFCD75
 +    t.focus_ring      = lng_rgba(0xFF / 255.0f, 0xD7 / 255.0f, 0x21 / 255.0f, 1.0f); // #FFD721
      t.radius_sm = 0.0f; t.radius_lg = 0.0f;                     // square pixels
-     t.row_height = 40.0f;
-     t.font_body = 16.0f; t.font_title = 32.0f; t.font_small = 16.0f;
+-    t.row_height = 40.0f;
+-    t.font_body = 16.0f; t.font_title = 32.0f; t.font_small = 16.0f;
+     t.focus_ring_width = 2.0f;
+     t.scanlines = 1;
+     return t;
 diff --git a/recomp-ui/src/common/pad_binds.c b/recomp-ui/src/common/pad_binds.c
 index 6c7cfc6..3c59670 100644
 --- a/recomp-ui/src/common/pad_binds.c
@@ -2661,7 +2789,7 @@ index 11695f5..a6c6879 100644
  // with a surgical, comment-preserving in-place update. Called after the GUI
 diff --git a/snesrecomp/runner/src/desktop/flash_flicker.h b/snesrecomp/runner/src/desktop/flash_flicker.h
 new file mode 100644
-index 0000000..e33df70
+index 0000000..647cf85
 --- /dev/null
 +++ b/snesrecomp/runner/src/desktop/flash_flicker.h
 @@ -0,0 +1,78 @@
@@ -2680,7 +2808,7 @@ index 0000000..e33df70
 + * the remedy is U.N. Squadron's).
 + * tests/flash_unit.c measures all this without a game. It lowers a risk, it is no guarantee.
 + *
-+ * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0.
++ * Part of Quintet Recomp. PolyForm Noncommercial 1.0.0.
 + */
 +#pragma once
 +#include <stddef.h>

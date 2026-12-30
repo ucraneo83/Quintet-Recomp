@@ -2,6 +2,8 @@ Soul Blazer - PC and Steam Deck port
 ========================================
 
 Builds (CRC32 of the program)
+  Build 24, 1.2.0-rc24, 2026-12-30: Windows 835791AA, Linux/Steam Deck CA9DCDCC
+    New: the launcher has the same font as in the other two games; its drawn box picture is gone: the launchers of all three games now show a Super Nintendo cartridge. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 23, 1.2.0-rc23, 2026-12-30: Windows 3FEB8175, Linux/Steam Deck 3D0BA6E4
     New: widescreen: in dark caves the right edge is no longer lit where the light does not reach. controllers: every one now plays player 1, also a second one beside the Steam Deck's own; Select + Start held for a second opens the settings menu, for controllers whose sticks have no buttons; L2 and R2 can be chosen as buttons of the game.
   Build 22, 1.2.0-rc22, 2026-12-29: Windows BC0063FC, Linux/Steam Deck 2C865EE4
