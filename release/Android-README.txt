@@ -1,6 +1,9 @@
 Soul Blazer, Illusion of Gaia, Terranigma for Android
 =====================================================
 
+AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
+under the maintainer's supervision.
+
 Builds of 2026-12-30
   SoulBlazer-Android.apk       build 24   CRC32 24B562C3
   IllusionOfGaia-Android.apk   build 20   CRC32 5F54F0EE
@@ -41,5 +44,4 @@ Please try
 
 Credits and licences are inside the apps (assets/licenses) and in CREDITS.md of the project.
 PolyForm Noncommercial 1.0.0: free to use and share, not to be sold.
-What this project adds was built with Claude, from Anthropic, under the maintainer's supervision.
 Unofficial fan project; the games belong to their rights holders.
