@@ -1104,7 +1104,7 @@ static void DrawGame(void) {
 }
 
 static void DrawControls(void) {
-  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK FOR THE PC", "" };
+  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK", "" };
   const int s = M.sel[SCR_CONTROLS];
   char b[16];
   TextC(14, "CONTROLS", C_GOLD);

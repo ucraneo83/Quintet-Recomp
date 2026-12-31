@@ -348,7 +348,7 @@ index b7458f0..283110d 100644
    "if((visible&99u)!=0u){ivec2 t=ivec2(coord(a.x,a.z,b.x,x,sx,sy),coord(a.y,a.w,b.y,x,sx,sy));\n"
    "#ifdef HD_AFFINE\n"
 diff --git a/runner/src/desktop/host_api.h b/runner/src/desktop/host_api.h
-index 9c93152..fed840c 100644
+index 9c93152..26ac0a5 100644
 --- a/runner/src/desktop/host_api.h
 +++ b/runner/src/desktop/host_api.h
 @@ -39,6 +39,8 @@ bool snesrecomp_host_frame_is_live(void);
@@ -372,7 +372,7 @@ index 9c93152..fed840c 100644
  
  /* Frames of local input-latency hiding.  frames: 0 = off.  Negative values
   * are clamped to 0. */
-@@ -97,3 +104,28 @@ void snesrecomp_set_window_scale(int scale);
+@@ -97,3 +104,32 @@ void snesrecomp_set_window_scale(int scale);
  /* The window scale currently in effect: 1..kMaxWindowScale (10).  Ignored
   * while the window is fullscreen, but it is what the windowed window uses. */
  int snesrecomp_get_window_scale(void);
@@ -394,6 +394,10 @@ index 9c93152..fed840c 100644
 +/* A point of the window (as SDL's mouse events have it) in the dots of the game's own menu, 256 x 224. 0: not known yet. */
 +/* The page the game's own menu was asked for: 1 save states (Select + R), 0 its first page. */
 +int snesrecomp_menu_page(void);
++/* The renderer for the next start, moved by step through those there are; its name. */
++const char *snesrecomp_renderer(int step);
++/* The finer 3D ground (HD Mode 7): 1 on, 0 off, -1 this program has no such setting here; toggle: change it first. */
++int snesrecomp_hd_ground(int toggle);
 +int snesrecomp_menu_point(int x, int y, int *menu_x, int *menu_y);
 +void snesrecomp_open_game_menu(void);
 +void snesrecomp_reset_game(void);
@@ -402,7 +406,7 @@ index 9c93152..fed840c 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
-index 4dd413c..91b44a7 100644
+index 4dd413c..1222ac7 100644
 --- a/runner/src/desktop/host_main.c
 +++ b/runner/src/desktop/host_main.c
 @@ -101,6 +101,11 @@
@@ -817,15 +821,19 @@ index 4dd413c..91b44a7 100644
    SDL_DestroyTexture(g_texture);
    SDL_DestroyRenderer(g_renderer);
  }
-@@ -3007,6 +3222,7 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
+@@ -3007,6 +3222,11 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
    g_sdl_present_rect.y = viewport.y;
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
++#ifdef __ANDROID__
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP) */
++    g_sdl_present_rect.y = (viewport.y * 2 + viewport.height) / 20;
++#endif
 +  g_picture_rect = g_sdl_present_rect;
    g_sdl_renderer_rect.w = width;
    g_sdl_renderer_rect.h = height;
    if (!snesrecomp_sdl_lock_texture(g_texture, &g_sdl_renderer_rect,
-@@ -3053,8 +3269,10 @@ static void SdlRenderer_EndDraw(void) {
+@@ -3053,8 +3273,10 @@ static void SdlRenderer_EndDraw(void) {
    SDL_UnlockTexture(g_texture);
    SDL_RenderClear(g_renderer);
    /* SDL3's SDL_RenderTexture takes SDL_FRect, not SDL_Rect. */
@@ -838,7 +846,7 @@ index 4dd413c..91b44a7 100644
    if (HeadlessCapture_FrameWanted(g_present_frame))
      CaptureSdlFrame(g_present_frame);
    SDL_RenderPresent(g_renderer);
-@@ -3095,6 +3313,70 @@ static void dump_cpu_state(void) {
+@@ -3095,6 +3317,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -909,7 +917,7 @@ index 4dd413c..91b44a7 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3753,6 +4035,7 @@ static void LauncherCommit(const RecompLauncherCSettings *ls, const char *config
+@@ -3753,6 +4039,7 @@ static void LauncherCommit(const RecompLauncherCSettings *ls, const char *config
  #endif
    }
    g_config.gamepad_deadzone    = (ls->deadzone[0] * 32767 + 50) / 100;
@@ -917,7 +925,7 @@ index 4dd413c..91b44a7 100644
    g_config.skip_launcher       = ls->skip_launcher != 0;
    g_config.frame_blend         = ls->frame_blend != 0;
    g_config.run_ahead           = ls->run_ahead;
-@@ -4039,6 +4322,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4039,6 +4326,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -925,7 +933,16 @@ index 4dd413c..91b44a7 100644
  #ifdef __ANDROID__
    /* Match the Java launcher's private storage and host_paths.c. A consumer
     * can explicitly select a different private root before entering the host. */
-@@ -4180,6 +4464,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4102,7 +4390,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+     HeadlessCapture_Finish();
+     return 3;
+   }
+-  const int no_launcher = args.no_launcher || capture_mode;
++  int no_launcher = args.no_launcher || capture_mode;
+   const int start_paused = args.start_paused;
+   const char *script_file = args.script_file;
+   const char *framedump_dir = args.framedump_dir;
+@@ -4180,6 +4468,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -937,7 +954,7 @@ index 4dd413c..91b44a7 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -4210,7 +4499,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4210,7 +4503,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -946,7 +963,38 @@ index 4dd413c..91b44a7 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -4459,6 +4748,10 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4254,6 +4547,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+     if (!have_positional)
+       FindRomBesideExe(beside_exe, sizeof(beside_exe));
+ 
++    {
++      const char *vd = getenv("SDL_VIDEODRIVER"), *no = getenv("SNESRECOMP_NO_LAUNCHER"), *app = getenv("START_ROM");
++      const bool quiet = start_paused || script_file != NULL || framedump_dir != NULL || (vd && !strcmp(vd, "dummy") && !getenv("START_SCRIPT"));
++      if (game->start_screen && !quiet && !no_launcher && !(no && *no) && (force_launcher || !have_positional)) {
++        char known[1024] = "";
++        if (have_positional) snprintf(known, sizeof known, "%s", arg_rom);
++        else if (beside_exe[0]) snprintf(known, sizeof known, "%s", beside_exe);
++        else if (!snesrecomp_rom_cache_read(known, sizeof known)) known[0] = 0;
++        if (app && app[0]) {          /* the Android app keeps the ROM in its own folder */
++          FILE *there = fopen(app, "rb");
++          if (there) { fclose(there); snprintf(known, sizeof known, "%s", app); }
++        }
++        const bool skipped = !force_launcher && known[0] && game->start_skipped && game->start_skipped(known);
++        const int act = skipped ? 1 : game->start_screen(known[0] ? known : NULL, rom_path_buf, sizeof rom_path_buf);
++        host_report_breadcrumb("start screen: %s", skipped ? "skipped" : act == 1 ? "play" : act == 0 ? "left" : "not available");
++        if (act == 0) return 0;
++        if (act == 1) {
++          if (skipped) snprintf(rom_path_buf, sizeof rom_path_buf, "%s", known);
++          snesrecomp_rom_cache_write(rom_path_buf);
++          rom_resolved_by_launcher = 1;
++        }
++        no_launcher = 1;          /* not recomp-ui's window after it */
++      }
++    }
+ #if defined(RECOMP_LAUNCHER)
+     {
+       /* A dummy video driver means CI or a screenshot harness: there is no
+@@ -4459,6 +4776,10 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    g_ppu_render_flags = g_config.new_renderer * kPpuRenderFlags_NewRenderer |
      g_config.no_sprite_limits * kPpuRenderFlags_NoSpriteLimits;
  
@@ -957,7 +1005,7 @@ index 4dd413c..91b44a7 100644
    if (capture_mode) {
      g_config.fullscreen = 0;
      g_win_flags = SDL_WINDOW_HIDDEN;
-@@ -4501,6 +4794,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -4501,6 +4822,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -965,7 +1013,7 @@ index 4dd413c..91b44a7 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4946,8 +5240,14 @@ error_reading:;
+@@ -4946,8 +5268,14 @@ error_reading:;
          break;
        }
      }
@@ -980,7 +1028,7 @@ index 4dd413c..91b44a7 100644
  #if SNESRECOMP_TRACE
      /* Match the existing frozen-overlay headless qualification route. */
      static long raster_selftest_frame = -2;
-@@ -4997,7 +5297,7 @@ error_reading:;
+@@ -4997,7 +5325,7 @@ error_reading:;
  
      StateMenuPadPoll();
      if (g_paused && !g_savestate_menu_hotkey && !g_state_menu_pad_hotkey && !g_rewind_hotkey &&
@@ -989,7 +1037,7 @@ index 4dd413c..91b44a7 100644
        snes_host_clock_reset(&video_clock, MonotonicSeconds(), g_simulation_hz, presentation_hz);
        SDL_Delay(16);
        continue;
-@@ -5201,7 +5501,7 @@ error_reading:;
+@@ -5201,7 +5529,7 @@ error_reading:;
  
      uint32 human = OverlayFilterGuestInput(
          snes_savestate_menu_filter_guest_input(OverlayNavInputs()));
@@ -998,7 +1046,7 @@ index 4dd413c..91b44a7 100644
  
      /* Overlay self-test (SNESRECOMP_OVERLAY_SELFTEST=<frame>, off by default).
       * The overlays can only be driven by a human, so nothing automated ever
-@@ -5283,6 +5583,14 @@ error_reading:;
+@@ -5283,6 +5611,14 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -1013,7 +1061,7 @@ index 4dd413c..91b44a7 100644
      if (RunRewindRequest(&running))
        continue;   /* guest was frozen: no frame to run or present */
      /* Exactly ONE poll_open per frame: it latches the previous word to edge
-@@ -5437,6 +5745,7 @@ error_reading:;
+@@ -5437,6 +5773,7 @@ error_reading:;
    }
    lua_bridge_shutdown();
    HeadlessCapture_Finish();
@@ -1021,7 +1069,7 @@ index 4dd413c..91b44a7 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5675,6 +5984,11 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5675,6 +6012,11 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -1033,7 +1081,7 @@ index 4dd413c..91b44a7 100644
    int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
    if (j != 0)
      HandleCommand(j, pressed);
-@@ -5703,8 +6017,11 @@ static uint32 GetActiveControllers(void) {
+@@ -5703,8 +6045,11 @@ static uint32 GetActiveControllers(void) {
    uint32 ctrl = g_script_controllers |
                  (g_config.player_src[0] == 1 ? 1u : 0u) |
                  (g_config.player_src[1] == 1 ? 2u : 0u);
@@ -1046,7 +1094,7 @@ index 4dd413c..91b44a7 100644
    return ctrl << 30;
  }
  
-@@ -5752,7 +6069,7 @@ static void OpenOneGamepad(int i) {
+@@ -5752,7 +6097,7 @@ static void OpenOneGamepad(int i) {
    const int seats = HostConfiguredSeats();
    /* The seat the launcher picked this very device for comes first. */
    for (int j = 0; j < seats; ++j)
@@ -1055,7 +1103,7 @@ index 4dd413c..91b44a7 100644
          g_gamepad[j].joystick_id == -1) {
        found_idx = j;
        break;
-@@ -5763,7 +6080,7 @@ static void OpenOneGamepad(int i) {
+@@ -5763,7 +6108,7 @@ static void OpenOneGamepad(int i) {
     * device the launcher picked. */
    for (int k = 0; found_idx < 0 && k < 1 + kSnesHostPadSeats; k++) {
      uint8 j = scan_order[k];
@@ -1064,7 +1112,7 @@ index 4dd413c..91b44a7 100644
          !SeatHeldForOtherPad(j, joystick_id)) {
        found_idx = j;
        break;
-@@ -5774,7 +6091,7 @@ static void OpenOneGamepad(int i) {
+@@ -5774,7 +6119,7 @@ static void OpenOneGamepad(int i) {
    if (found_idx >= 0) {
      GamepadInfo *gi = &g_gamepad[found_idx];
      memset(gi, 0, sizeof(GamepadInfo));
@@ -1073,7 +1121,7 @@ index 4dd413c..91b44a7 100644
      gi->joystick_id = joystick_id;
    }
  }
-@@ -5879,6 +6196,60 @@ static void ApplyVolume(void) {
+@@ -5879,6 +6224,75 @@ static void ApplyVolume(void) {
  #endif
    g_sdl_audio_mixer_volume = (v * SNESRECOMP_SDL_MIX_MAXVOLUME + 50) / 100;
  }
@@ -1120,6 +1168,21 @@ index 4dd413c..91b44a7 100644
 +void snesrecomp_window_size(int *w, int *h) { SDL_GetWindowSize(g_window, w, h); }
 +int snesrecomp_vsync_modes(void) { return 3; }
 +/* Filters need the OpenGL presenter, which is chosen when the program starts. */
++const char *snesrecomp_renderer(int step) {
++  int at = 0;
++  RendererEnumerate();
++  for (int i = 0; i < g_renderer_count; i++) if (!strcmp(g_config.renderer, g_renderer_id[i])) at = i;
++  if (step) {
++    at = (at + step + g_renderer_count) % g_renderer_count;
++    snprintf(g_config.renderer, sizeof g_config.renderer, "%s", g_renderer_id[at]);
++    g_config_dirty = true;
++  }
++  return g_renderer_label[at];
++}
++int snesrecomp_hd_ground(int toggle) {
++  if (toggle) { g_config.mode7.enabled = !g_config.mode7.enabled; g_config_dirty = true; }
++  return g_config.mode7.enabled ? 1 : 0;
++}
 +void snesrecomp_want_opengl(void) {
 +  snprintf(g_config.renderer, sizeof(g_config.renderer), "opengl");
 +  g_config_dirty = true;
@@ -1134,7 +1197,7 @@ index 4dd413c..91b44a7 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5887,52 +6258,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5887,52 +6301,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -1207,7 +1270,7 @@ index 4dd413c..91b44a7 100644
      *(axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? &gi->left_trigger : &gi->right_trigger) =
          value > 0 ? value : 0;
 diff --git a/runner/src/desktop/host_main.h b/runner/src/desktop/host_main.h
-index f2af365..733da6d 100644
+index f2af365..ccf0d26 100644
 --- a/runner/src/desktop/host_main.h
 +++ b/runner/src/desktop/host_main.h
 @@ -42,6 +42,8 @@
@@ -1227,7 +1290,7 @@ index f2af365..733da6d 100644
    int msu1_supported;            /* launcher: show the MSU-1 panel */
    double simulation_hz;          /* 0 = NTSC (60.0988 Hz) */
    /* Guest-side polling that decides the default frame width. Left at 0 the
-@@ -247,6 +250,19 @@ typedef struct SnesDesktopHostGame {
+@@ -247,6 +250,23 @@ typedef struct SnesDesktopHostGame {
     * The title consumes them after recording, before guest controller reads. */
    const char *const *input_action_labels;
    int input_action_count;
@@ -1240,6 +1303,10 @@ index f2af365..733da6d 100644
 +  void (*menu_open)(void);
 +  int  (*menu_is_open)(void);
 +  int menu_states;                   /* the menu has a page for save states (snesrecomp_menu_page) */
++  /* The game's own start screen in place of the launcher: 1 play the ROM put into rom, 0 leave, -1 it could not be shown.
++   * start_skipped: the player goes straight to the game with this ROM. */
++  int (*start_screen)(const char *known, char *rom, size_t cap);
++  int (*start_skipped)(const char *known);
 +  /* Every SDL event while open, before the host's own handling. `pad_button` is the kGamepadBtn_* of a
 +   * controller button press, else -1. */
 +  void (*menu_event)(const union SDL_Event *ev, int pad_button);
@@ -1247,7 +1314,7 @@ index f2af365..733da6d 100644
  } SnesDesktopHostGame;
  
  /* The whole program. Returns the process exit code. */
-@@ -257,6 +273,8 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -257,6 +277,8 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  int snesrecomp_desktop_frame_width(void);
  int snesrecomp_desktop_frame_height(void);
  void snesrecomp_desktop_set_widescreen(int enabled);
@@ -2266,40 +2333,73 @@ index 7715bf2..60c45cc 100644
  /* The first refresh point after master clock `after`. */
  uint64_t snes_next_refresh(const Snes *snes, uint64_t after);
  
+diff --git a/runner/src/snes_osd.c b/runner/src/snes_osd.c
+index 62d5e74..fd86a05 100644
+--- a/runner/src/snes_osd.c
++++ b/runner/src/snes_osd.c
+@@ -289,19 +289,19 @@ void snes_osd_push(const char *msg, int duration_ms) {
+ 
+ void snes_osd_push_slot_saved(int slot) {
+     char buf[OSD_MAX_CHARS];
+-    snprintf(buf, sizeof(buf), "Slot %d saved", slot);
++    snprintf(buf, sizeof(buf), "Slot %d saved", slot + 1);
+     snes_osd_push(buf, 0);
+ }
+ 
+ void snes_osd_push_slot_loaded(int slot) {
+     char buf[OSD_MAX_CHARS];
+-    snprintf(buf, sizeof(buf), "Slot %d loaded", slot);
++    snprintf(buf, sizeof(buf), "Slot %d loaded", slot + 1);
+     snes_osd_push(buf, 0);
+ }
+ 
+ void snes_osd_push_slot_empty(int slot) {
+     char buf[OSD_MAX_CHARS];
+-    snprintf(buf, sizeof(buf), "Slot %d empty", slot);
++    snprintf(buf, sizeof(buf), "Slot %d empty", slot + 1);
+     snes_osd_push(buf, 0);
+ }
+ 
 diff --git a/runner/src/ui_buttons.h b/runner/src/ui_buttons.h
 new file mode 100755
-index 0000000..cd1cf5c
+index 0000000..1d966c4
 --- /dev/null
 +++ b/runner/src/ui_buttons.h
-@@ -0,0 +1,29 @@
-+/* ui_buttons.h - which button accepts in our own screens (settings menu, launcher, start screen), and one place that remembers it.
-+ * (PolyForm Noncommercial 1.0.0)
-+ * The lower button (A on an Xbox controller, Cross) accepts and the right one (B, Circle) goes back; an option swaps them. The buttons in the game are another matter. The choice is a line in ui.ini beside the saves; the Android start screen
-+ * (PickRom.java) reads it too. Call UiButtons_Load() when a screen opens, then ask UiButtons_LowerAccepts(). */
+@@ -0,0 +1,35 @@
++/* ui_buttons.h - what our own screens (start screen, settings menu, Android start screen) remember together: which button accepts,
++ * and whether the start screen is skipped.   (PolyForm Noncommercial 1.0.0)
++ * The lower button (A on an Xbox controller, Cross) accepts and the right one (B, Circle) goes back; an option swaps them. The buttons in
++ * the game are another matter. Kept in ui.ini beside the saves. Call UiButtons_Load() when a screen opens, then ask. */
 +#ifndef UI_BUTTONS_H
 +#define UI_BUTTONS_H
 +#include <stdio.h>
 +#include <string.h>
 +#include "safe_file.h"
 +#define UI_BUTTONS_FILE "ui.ini"
-+static int s_ui_lower_accepts = -1;
++static int s_ui_lower_accepts = -1, s_ui_skip_start;
 +static inline void UiButtons_Load(void) {
 +  char line[80];
 +  FILE *f = fopen(UI_BUTTONS_FILE, "r");
 +  s_ui_lower_accepts = 1;
++  s_ui_skip_start = 0;
 +  if (!f) return;
-+  while (fgets(line, sizeof line, f)) if (!strncmp(line, "accept=right", 12)) s_ui_lower_accepts = 0;
++  while (fgets(line, sizeof line, f)) {
++    if (!strncmp(line, "accept=right", 12)) s_ui_lower_accepts = 0;
++    if (!strncmp(line, "skipstart=1", 11)) s_ui_skip_start = 1;
++  }
 +  fclose(f);
 +}
 +static inline int UiButtons_LowerAccepts(void) { if (s_ui_lower_accepts < 0) UiButtons_Load(); return s_ui_lower_accepts; }
-+static inline void UiButtons_Set(int lower) {
++static inline int UiButtons_SkipStart(void) { if (s_ui_lower_accepts < 0) UiButtons_Load(); return s_ui_skip_start; }
++static inline void UiButtons_Save(void) {
 +  char tmp[64];
 +  FILE *f = SafeOpen(tmp, sizeof tmp, UI_BUTTONS_FILE, "w");
-+  s_ui_lower_accepts = lower != 0;
 +  if (!f) return;
-+  fprintf(f, "accept=%s\n", lower ? "lower" : "right");
++  fprintf(f, "accept=%s\nskipstart=%d\n", s_ui_lower_accepts ? "lower" : "right", s_ui_skip_start);
 +  SafeClose(f, tmp, UI_BUTTONS_FILE);
 +}
++static inline void UiButtons_Set(int lower) { UiButtons_SkipStart(); s_ui_lower_accepts = lower != 0; UiButtons_Save(); }
++static inline void UiButtons_SetSkipStart(int skip) { UiButtons_SkipStart(); s_ui_skip_start = skip != 0; UiButtons_Save(); }
 +#endif
 diff --git a/runner/src/util.c b/runner/src/util.c
 index d5d1dab..85141da 100644

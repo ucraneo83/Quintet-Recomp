@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 23, 0.2.0-rc23, 2026-12-30: Windows C3FA700D, Linux/Steam Deck 680BE294
+    New: a start screen of our own in place of the launcher window: the game's name, the cartridge, CHOOSE ROM with a list that works with a controller, IMPORT SAVE (the present save is kept), PLAY, EXIT GAME, and a box to skip it next time. New lines in the settings menu: START SCREEN and RENDERER and FINE 3D GROUND under PICTURE, RUN-AHEAD (less delay, off by default) under CONTROLS. The message after saving a state names the right slot. No longer there: installing mod packages, controller profiles, choosing one controller, own shader files; see the notes.
   Build 22, 0.2.0-rc22, 2026-12-30: Windows 5F14324F, Linux/Steam Deck 7FE867EC
     New: Buttons in menus: A/Cross accepts and B/Circle goes back; a new option swaps them, for the settings menu and the launcher alike (MENU ACCEPTS under CONTROLS, or the box at the bottom of the launcher). The buttons in the game stay as they are. Select + R opens the new page of save states. Save states: the line in the settings menu opens a page of its own, with the same buttons as the rest and with picture and date; before, the button that opened the list closed it again. Settings menu: lines can be tapped or clicked; holding a direction moves more slowly. Widescreen: no more blue strips beside the ground when Africa returns. Windows: on some PCs the launcher or the game stayed black, although nothing failed; the picture is then shown through Direct3D 11. At every size the picture's lines and columns are now evenly wide, also with smoothing off: no shimmering while scrolling (with the HD filter of the 3D ground, figures and text still have the old scaling). Settings menu: one push of the stick moves one line; the start says how to open the menu (hold Select + Start, or Esc). The launcher has an Exit button. The ROM is found inside a zip among other games by its checksum.
   Build 19, 0.2.0-rc19, 2026-12-30: Windows 8C5CB1D0, Linux/Steam Deck 634FBA41
@@ -50,16 +52,16 @@ What you need
   It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
-  Unpack the zip, start TerranigmaSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+  Unpack the zip, start TerranigmaSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
   This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
-  2. Start TerranigmaSNESRecomp once, choose the ROM, press PLAY. Tick "Skip launcher on boot" if you like.
+  2. Start TerranigmaSNESRecomp once, choose the ROM, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
   3. In Steam: Add a Non-Steam Game, pick TerranigmaSNESRecomp. Then play it from Gaming Mode.
 
 Controls
-  A gamepad works at once. Keys can be changed in the launcher (Configure).
+  A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert.
   F1 to F10 load a save state, Shift+F1 to F10 save one. Tab: fast forward. F12: rewind.
@@ -68,7 +70,7 @@ New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).
   - Music packs (MSU-1), optional. Make a folder "msu1" beside the game and put the pack's .pcm files in it; any file name that ends in -<number>.pcm works, the number is the track. Track N replaces the game's song N (1 to 58), as in the existing Terranigma packs; a song without a file keeps the game's own music. Sound effects stay the game's. No pack is included.
   - Stick: a straight direction covers 50 degrees and a diagonal 40; the direction you hold reaches 5 degrees further.
-  - Stick: it reacts from 30% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: it reacts from 30% of its travel (settings menu, CONTROLS, STICK DEAD ZONE). The old 10% of the first builds could survive every update; it no longer does.
   - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
   - The picture fills the screen of a Steam Deck (16:10) and of a 16:9 screen. Before, it was a little too wide and had black bars above and below. In a window, changing the window size no longer narrows the view.
   - The ROM can stay in its zip file.
@@ -90,6 +92,6 @@ Known
 Credits and licence
   Based on Terranigma-Recomp 0.1.0 by Benexdrake (github.com/Benexdrake/Terranigma-Recomp)
   and on snesrecomp (RetroPortingToolKit): PolyForm Noncommercial 1.0.0, free to use and
-  share, not to be sold. The launcher is recomp-ui by Matthew Stanley, under the MIT licence.
+  share, not to be sold. The start screen is our own; the program still contains recomp-ui by Matthew Stanley, under the MIT licence.
   Other parts have their own licences: see CREDITS.md and the folder licenses.
   Terranigma belongs to its rights holders. This is an unofficial fan project.

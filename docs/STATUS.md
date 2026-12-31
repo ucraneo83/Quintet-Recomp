@@ -316,3 +316,9 @@ Builds 25 and 26, 21 and 22, 20 and 21 went out for Android only.
 - Terranigma, wide picture: when the map appears after a continent has returned, both sides have its brown at once; the right one stayed black for half a second.
 - Known: the message after saving a state counts the slots from 0, the page from 1 ("Slot 0 saved" for SLOT 1).
 - Known: in Gaia's dark rooms the area beside the room is pure black while the room's own dark is a shade lighter.
+## Release rc31 (2026-12-30): Soul Blazer build 28, Gaia 24, Terranigma 23
+
+- A start screen of our own (`shared/start_screen.c`), the same source on Windows, Linux and Android, in place of recomp-ui's window; drawn in the menu's dots and colours. The host asks it before anything of recomp-ui (`start_screen`, `start_skipped` in `SnesDesktopHostGame`); recomp-ui is still linked in but no longer opens. `tests/start_unit.c` works it without a game.
+- Android: `PickRom.java` is gone; the start screen runs in the game's activity and asks the phone for a file (`Game.pick`). An alias keeps old icons working. The on-screen buttons follow the one layout of all the maintainer's games (`PadLayout.java`, from the ActRaiser 2 port), sideways and upright.
+- Settings menu: START SCREEN, RENDERER, FINE 3D GROUND (Soul Blazer, Terranigma), RUN-AHEAD; Soul Blazer's TEXT SPEED under ACCESSIBILITY. The message after saving a state counts the slots from 1, as the page does.
+- Open: a page in Gaia's menu for the randomizer's seed and the Apocalypse patch, which the old window could choose.

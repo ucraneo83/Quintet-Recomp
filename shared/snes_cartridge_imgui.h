@@ -1,7 +1,6 @@
 // A Super Nintendo cartridge (the American shape: grooved wings, label, recess, two screws), drawn with Dear ImGui.
 // For launchers without box art. No picture file, any size; the label takes the colours of the game.
 //   SnesCartridge(ImGui::GetWindowDrawList(), pos, width, label, stripe);      its height is width / kSnesCartridgeAspect
-// The same drawing for Android: android/app/src/main/java/io/github/ucraneo83/quintet/CartView.java.
 //
 // Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0.
 #pragma once

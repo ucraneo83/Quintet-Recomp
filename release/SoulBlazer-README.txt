@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 28, 1.2.0-rc28, 2026-12-30: Windows C5918DFD, Linux/Steam Deck 986304DE
+    New: a start screen of our own in place of the launcher window: the game's name, the cartridge, CHOOSE ROM with a list that works with a controller, IMPORT SAVE (the present save is kept), PLAY, EXIT GAME, and a box to skip it next time. New lines in the settings menu: START SCREEN and RENDERER and FINE 3D GROUND under PICTURE, RUN-AHEAD (less delay, off by default) under CONTROLS. The message after saving a state names the right slot. No longer there: installing mod packages, controller profiles, choosing one controller, own shader files; see the notes. TEXT SPEED is under ACCESSIBILITY now.
   Build 27, 1.2.0-rc27, 2026-12-30: Windows E2000E16, Linux/Steam Deck 65C6C6B1
     New: Buttons in menus: A/Cross accepts and B/Circle goes back; a new option swaps them, for the settings menu and the launcher alike (MENU ACCEPTS under CONTROLS, or the box at the bottom of the launcher). The buttons in the game stay as they are. Select + R opens the new page of save states. Save states: the line in the settings menu opens a page of its own, with the same buttons as the rest and with picture and date; before, the button that opened the list closed it again. Settings menu: lines can be tapped or clicked; holding a direction moves more slowly. Windows: on some PCs the launcher or the game stayed black, although nothing failed; the picture is then shown through Direct3D 11. At every size the picture's lines and columns are now evenly wide, also with smoothing off: no shimmering while scrolling (with the HD filter of the 3D ground, figures and text still have the old scaling). Settings menu: one push of the stick moves one line; the start says how to open the menu (hold Select + Start, or Esc). The launcher has an Exit button. The ROM is found inside a zip among other games by its checksum.
   Build 24, 1.2.0-rc24, 2026-12-30: Windows 835791AA, Linux/Steam Deck CA9DCDCC
@@ -60,16 +62,16 @@ What you need
   It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
-  Unpack the zip, start SoulBlazerSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
+  Unpack the zip, start SoulBlazerSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
   This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
-  2. Start SoulBlazerSNESRecomp once, choose the ROM, press PLAY. Tick "Skip launcher on boot" if you like.
+  2. Start SoulBlazerSNESRecomp once, choose the ROM, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
   3. In Steam: Add a Non-Steam Game, pick SoulBlazerSNESRecomp. Then play it from Gaming Mode.
 
 Controls
-  A gamepad works at once. Keys can be changed in the launcher (Configure).
+  A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert.
   B is the sword and also talks, opens and examines, as on the console; A opens the status window. In conversations both turn the pages and answer questions.
@@ -80,7 +82,7 @@ New in this build, compared with the original port
   - Music packs (MSU-1, optional files the original port can play instead of the game's music) work again. With a pack present the game was silent.
   - Ultra-wide screens (21:9): no strip of wrong tiles at the left edge. The picture is 496 columns wide at most, so a 21:9 screen has narrow black bars left and right.
   - Stick: four clean directions, no diagonals. The hero walks in four directions only and the game turned every diagonal into a step to the side.
-  - Stick: it reacts from 40% of its travel (launcher, Controller page, Deadzone). The old 10% of the first builds could survive every update; it no longer does. The slider keeps its value without "Save Profile".
+  - Stick: it reacts from 40% of its travel (settings menu, CONTROLS, STICK DEAD ZONE). The old 10% of the first builds could survive every update; it no longer does.
   - Stick: after you let go, the hero stops. In the last build a stick that rests a little off centre could keep him walking, and a stick swinging back could make him step the other way.
   - Widescreen: monsters and people at the sides of the picture are drawn now. The game tested every piece of a figure against the old screen width, so they stood there invisible. A monster that has just left its lair still blinks for a moment; that is the original.
   - The ROM can stay in its zip file.
@@ -105,6 +107,6 @@ Known
 Credits and licence
   Based on soulblazerecomp 1.1.5 by NineKain (github.com/NineKain/soulblazerecomp)
   and on snesrecomp (RetroPortingToolKit): PolyForm Noncommercial 1.0.0, free to use and
-  share, not to be sold. The launcher is recomp-ui by Matthew Stanley, under the MIT licence.
+  share, not to be sold. The start screen is our own; the program still contains recomp-ui by Matthew Stanley, under the MIT licence.
   Other parts have their own licences: see CREDITS.md and the folder licenses.
   Soul Blazer belongs to its rights holders. This is an unofficial fan project.

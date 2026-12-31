@@ -5,12 +5,18 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-30
-  SoulBlazer-Android.apk       build 27   CRC32 7FB6CA77
-  IllusionOfGaia-Android.apk   build 23   CRC32 DF2E329F
-  Terranigma-Android.apk       build 22   CRC32 15017A9D
+  SoulBlazer-Android.apk       build 28   CRC32 @SB
+  IllusionOfGaia-Android.apk   build 24   CRC32 @IOG
+  Terranigma-Android.apk       build 23   CRC32 @TN
 New:
-  - Menus: A (Cross) accepts, B (Circle) goes back, as before. New: CONTROLS, MENU ACCEPTS swaps them.
-    The buttons in the game stay as they are.
+  - A new start screen, the same as on the PC: CHOOSE ROM and IMPORT SAVE open the phone's file chooser.
+    It comes at every start; tick SKIP THIS SCREEN NEXT TIME to go straight to the game.
+    START SCREEN in the settings menu (PICTURE) brings it back.
+  - New places for the buttons on the screen: SELECT under L, START under R.
+  - The phone can be held upright: the picture at the top, the buttons below.
+  - RUN-AHEAD in the settings menu (CONTROLS): less delay after a button, more work for the phone. Off at first.
+New in the builds before (27, 23, 22):
+  - CONTROLS, MENU ACCEPTS swaps the two buttons that accept and go back in menus.
 New in the builds before (26, 22, 21):
   - SAVE STATES in the menu works: choose a slot, SAVE or LOAD, with picture and date.
   - The lines of the menu can be tapped with the finger.
@@ -20,7 +26,7 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 26, 22 and 21 (BAA0AC92, A1852680, DC9D1A67). Just install over them.
+They replace builds 27, 23 and 22 (7FB6CA77, DF2E329F, 15017A9D). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC (menu, save states). On a real phone only an earlier
 build of Terranigma has run so far.
@@ -32,12 +38,12 @@ What you need
 
 Install
   Open the .apk on the device and allow the installation from this source if Android asks.
-  At the first start press "Choose ROM" and pick your file. After that the game starts at once.
+  At the first start press CHOOSE ROM, pick your file, then PLAY. The app remembers the ROM.
   A newer version installs over the old one and keeps the saves.
 
 Controls
   With a controller (Bluetooth or USB): works at once; a second one plays too. Select + L3, or Select + Start
-  held for a second, or the MENU button on the left of the screen opens the settings. Every button can be changed
+  held for a second, or the MENU button on the screen opens the settings. Every button can be changed
   there, L2 and R2 included: CONTROLS, CONTROLLER. It is remembered.
   Without a controller: a pad on the screen. It goes away when a controller is connected.
   The phone's Back opens the settings too, and goes one step back in them.
@@ -51,8 +57,8 @@ Known
   Soul Blazer and Terranigma have no CRT filter on Android.
 
 Please try
-  1. Choosing the ROM   2. Speed and sound   3. A controller, and changing one button
-  4. The pad on the screen   5. Leaving the app and coming back   6. Closing it completely and starting again
+  1. The start screen, choosing the ROM   2. Speed and sound   3. A controller, and changing one button
+  4. The pad on the screen, sideways and upright   5. Leaving the app and coming back   6. Closing it completely and starting again
 
 Credits and licences are inside the apps (assets/licenses) and in CREDITS.md of the project.
 PolyForm Noncommercial 1.0.0: free to use and share, not to be sold.

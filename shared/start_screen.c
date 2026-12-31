@@ -44,7 +44,22 @@ static const char *Tr(const char *s) { const char *t = S.g->translate ? S.g->tra
 static int Len(const char *s) { int n = 0; for (; *s; s++) n += ((unsigned char)*s & 0xC0) != 0x80; return n; }
 static void Fill(int x, int y, int w, int h, uint32_t c) { snes_ovl_fill_rect(C, S.w, S.h, x, y, w, h, c); }
 static void Box(int x, int y, int w, int h, uint32_t c) { snes_ovl_stroke_rect(C, S.w, S.h, x, y, w, h, c); }
-static void Text(int x, int y, const char *s, uint32_t c, int k) {
+/* File names have characters the menu's letters lack: brackets become round, \\ becomes /, the underscore is a line drawn here,
+ * accented letters lose the accent, and any other foreign character is one question mark. */
+static void Text(int x, int y, const char *name, uint32_t c, int k) {
+  static const char *const from = "[]{}\\|~`^_", *const to = "()()/!-'' ";
+  char s[256];
+  int at = 0, n = 0;
+  static const char plain[] = "AAAAAAACEEEEIIIIDNOOOOO*OUUUUY?SAAAAAAACEEEEIIIIDNOOOOO/OUUUUY?Y";          /* U+00C0 to U+00FF */
+  for (const char *p = name; *p && n < (int)sizeof s - 1; p++) {
+    const unsigned char b = (unsigned char)*p;
+    const char *f = strchr(from, *p);
+    if ((b & 0xC0) == 0x80) continue;          /* the rest of a character already drawn */
+    s[n++] = b == 0xC3 && ((unsigned char)p[1] & 0xC0) == 0x80 ? plain[(unsigned char)p[1] & 63] : b >= 0x80 ? '?' : f ? to[f - from] : *p;
+    if (*p == '_') Fill(x + at * 8 * k, y + 7 * k, 7 * k, k, c);
+    at++;
+  }
+  s[n] = 0;
   snes_ovl_draw_text(C, S.w, S.h, x + k, y + k, s, Col(S.g->palette->shadow), k);
   snes_ovl_draw_text(C, S.w, S.h, x, y, s, c, k);
 }
@@ -95,33 +110,33 @@ static const char *Fit(const char *s, int chars, int end) {
   else snprintf(o, 128, "%.*s...", chars - 3, s);
   return o;
 }
-enum { R_PLAY, R_ROM, R_SAVE, R_EXIT, R_SKIP, R_OK, R_N };
+enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
 static void DrawStart(void) {
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
   const int side = S.touch && S.h <= 260 && S.w >= 472, tall = S.h > 260;
-  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / R_N, 11, 30) : 11, top = side ? 14 : tall ? (S.h - 172 - (step - 11) * R_N) / 3 : 0;
-  const int end = side ? top + 140 : top + 125 + step * R_N, chars = side ? 29 : S.w / 8 - 2;
+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
+  const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
   S.cx = side ? S.w / 4 : S.w / 2;
   char b[200];
-  if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 3, S.g->version, Col(p->mid), 1);
-  Mid(top + 10, S.g->title, Col(p->title), Len(S.g->title) * 16 <= (side ? 236 : S.w - 16) ? 2 : 1);
+  if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 1, S.g->version, Col(p->mid), 1);
+  Mid(top + 12, S.g->title, Col(p->title), Len(S.g->title) * 16 <= (side ? 236 : S.w - 16) ? 2 : 1);
   Cartridge(S.cx - 42, top + 31, S.state == 1);
   if (S.state == 1) { Mid(top + 101, Fit(S.g->rom_name, chars, 0), Col(p->text), 1); Mid(top + 111, Tr(S.note ? S.note : "ROM FOUND"), Col(S.note && S.bad ? p->alarm : p->on), 1); }
   else {
-    snprintf(b, sizeof b, "%s %s", Tr("NEEDED:"), S.g->rom_name); Mid(top + 101, Fit(b, chars, 0), Col(p->text), 1);
+    snprintf(b, sizeof b, "%s %s", Tr("NEEDED:"), S.g->rom_name); if (Len(b) > chars) snprintf(b, sizeof b, "%s", S.g->rom_name); Mid(top + 101, Fit(b, chars, 0), Col(p->text), 1);
     if (S.state == 2) { snprintf(b, sizeof b, "%s %s", Tr("ANOTHER FILE:"), S.wrong); Mid(top + 111, Fit(b, chars, 0), Col(p->alarm), 1); }
     else Mid(top + 111, Tr(S.note ? S.note : "YOUR OWN ROM, ALSO IN A ZIP"), Col(!S.note ? p->dim : S.bad ? p->alarm : p->on), 1);
   }
   S.row_h = step > 12 ? step - 2 : step;
   const int y = side ? 16 + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
   if (side) S.cx = S.w - 124;
-  Row(R_PLAY, y, "PLAY", S.state == 1, -1);
-  Row(R_ROM, y + step, "CHOOSE ROM", 1, -1);
-  Row(R_SAVE, y + step * 2, "IMPORT SAVE", S.g->save_file != NULL, -1);
-  Row(R_EXIT, y + step * 3, "EXIT GAME", 1, -1);
-  Row(R_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-  Row(R_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
+  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
+  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
+  Row(L_SAVE, y + step * 2, "IMPORT SAVE", S.g->save_file != NULL, -1);
+  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
+  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
+  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
   S.cx = left;
 #ifdef __ANDROID__
   Mid(end + 10, Tr(side ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -229,8 +244,8 @@ int StartScreen_RomIsRight(const StartGame *g, const char *path) {
 int StartScreen_Skipped(const StartGame *g, const char *rom) { UiButtons_Load(); return UiButtons_SkipStart() && StartScreen_RomIsRight(g, rom); }
 
 static void Take(const char *path) {
-  if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = R_PLAY; }
-  else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", Base(path)); S.sel = R_ROM; }
+  if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = L_PLAY; }
+  else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", Base(path)); S.sel = L_ROM; }
 }
 /* A save of the same game from elsewhere. The present one stays beside it as ...before. */
 static void Import(const char *path) {
@@ -239,7 +254,7 @@ static void Import(const char *path) {
   const size_t n = f && d ? fread(d, 1, S.g->save_size + 1, f) : 0;
   char tmp[300], old[300];
   if (f) fclose(f);
-  S.sel = R_SAVE; S.bad = 1;
+  S.sel = L_SAVE; S.bad = 1;
   S.note = "THIS IS NOT A SAVE OF THE GAME";
   if (n == S.g->save_size) {
     S.note = "THE SAVE COULD NOT BE STORED";
@@ -315,18 +330,18 @@ static void Accept(void) {
     return;
   }
   switch (S.sel) {
-  case R_PLAY: if (S.state == 1) S.play = 1; else S.sel = R_ROM; break;
-  case R_ROM: S.saves = 0; S.note = NULL; Files(); break;
-  case R_SAVE: if (S.g->save_file) { S.saves = 1; S.note = NULL; Files(); } break;
-  case R_EXIT: S.quit = 1; break;
-  case R_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
-  case R_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
+  case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
+  case L_ROM: S.saves = 0; S.note = NULL; Files(); break;
+  case L_SAVE: if (S.g->save_file) { S.saves = 1; S.note = NULL; Files(); } break;
+  case L_EXIT: S.quit = 1; break;
+  case L_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
+  case L_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
   }
 }
-static void Back(void) { if (S.page) Up(); else S.sel = R_EXIT; }          /* never out of the program by a slip */
+static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 static void Move(int d) {
   if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-  else S.sel = (S.sel + (d > 0 ? 1 : R_N - 1)) % R_N;
+  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
 }
 /* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 static int Mine(int src) {
@@ -442,7 +457,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   int result = kStart_NoWindow, tw = 0, th = 0;
   if (r) {
     for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
-    S.sel = R_ROM;
+    S.sel = L_ROM;
     if (first && first[0]) { if (StartScreen_RomIsRight(g, first)) Take(first); }
     while (!S.quit && !S.play) {
       int ow, oh, cw, ch;

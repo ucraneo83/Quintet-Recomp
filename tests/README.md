@@ -37,6 +37,7 @@ Good places to start:
 | `play/shapes.py` | every picture shape (4:3, 16:9, 16:10, 21:9) at many places of a played game, alone and with other options; sheets of the whole pictures and of the left and right edges while walking. To be looked at after every change that reaches a build |
 | `play/scroll.py` | walks in all directions, picture by picture, in every shape: the margins must move with the middle, no late or jumping columns, the same steps as in 4:3 |
 | `sharp_unit.c` | `shared/sharp_scale.h` without a game: lines and columns of the picture have the same thickness on any screen |
+| `start_unit.c` | the start screen without a game: a script presses its buttons and pictures of it are kept (`START_SCRIPT`, `START_SHOTS`, `START_SIZE`, `START_TOUCH`; see the top of `shared/start_screen.c`) |
 | `play/states_menu.py` | the menu's page SAVE STATES worked with buttons and taps in the finished program: save, walk on, save elsewhere, load; pictures of the pages |
 | `play/ui_shots.py` | the start and every page of the settings menu from the finished Steam Deck packages, at 1280 x 800 as they reach the screen |
 | `play/statescene.py` | save states of many scenes loaded one after another, forwards and backwards: nothing of the scene before may stay in the picture |

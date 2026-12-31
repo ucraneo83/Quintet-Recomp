@@ -1,19 +1,19 @@
-# Soul Blazer 1.2.0-rc27: what to test
+# Soul Blazer 1.2.0-rc28: what to test
 
 ## Please try
 
-1. The launcher has a new font: is every text easy to read and whole?
+1. The start screen is new: choose the ROM, import a save, skip the screen and bring it back (settings menu, PICTURE). Is everything easy to find?
 1. If you have a second controller: connect it beside the first one. Both should play. Does the menu open with Select + Start held for a second?
 1. Save with the Master, answer Yes, make a save state while you still stand there, load it and press buttons: the game must go on.
 1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
-1. The new colours: is every text in the launcher and in the settings menu easy to read, also on the marked row?
+1. The new colours: is every text on the start screen and in the settings menu easy to read, also on the marked row?
 1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. The staff roll after the last boss: names must stay whole when they leave at the top.
 1. Conversations: talk to people, turn the pages and answer questions with one button only, B or A. It must never start the same talk again by itself.
 1. GreenWood: say Yes to the dog who wants to take a walk with you, follow him and talk to him where he waits. B must turn every page to the end.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
 1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
-1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the launcher, Controller page, Deadzone should say 40% unless you chose another value yourself.
+1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the settings menu, CONTROLS, STICK DEAD ZONE should say 40% unless you chose another value yourself.
 1. Stick: push up and down without taking care to be exact. The hero must not turn to the side.
 1. Select + L3 opens the settings menu, Select + R the save states, Select + R3 rewinds.
 1. Underground Castle and other places with monsters: watch them at the left and right ends of the picture. They must be complete and must not vanish there (except the short blinking right after they leave a lair).
@@ -46,7 +46,7 @@ If something is wrong, make a save state just before it and send the file from t
 - Save states loaded at 11 moments of a map change: no freeze.
 - Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
-- Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is explained in the launcher.
+- Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is refused on the start screen.
 
 ## Known
 
