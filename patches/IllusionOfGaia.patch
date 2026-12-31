@@ -3595,7 +3595,7 @@ index 0000000..8eeb939
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..a3d954e 100644
+index 0fdbc4d..6b38b1c 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -3772,7 +3772,7 @@ index 0fdbc4d..a3d954e 100644
    RtlWidescreenPresent(pixel_buffer, pitch, g_my_pixels, g_snes_width, g_snes_height);
  }
  
-+#ifdef __ANDROID__
++#if defined(__ANDROID__) || defined(OSD_LEFT_TEST)      /* (the second: to measure it on a PC, with QM_TEST_PHONE=1) */
 +extern SDL_Rect g_picture_rect;
 +/* The phone held sideways: messages start to the right of the MENU button, which sits in the upper left corner. */
 +static int OsdLeft(int dst_w, int panel_w, int x) {
