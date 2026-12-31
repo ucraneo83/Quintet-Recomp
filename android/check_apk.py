@@ -8,7 +8,7 @@ for a in sys.argv[2:]:
         d=z.read(n); paths|={(n,m.decode()) for m in re.findall(rb'(?:/home/|/mnt/[a-z]/|C:\\\\Users)[\w./-]{0,40}',d)}
         hits+=[n for s in seen if s in d]
         if n.endswith('libmain.so'): open('/tmp/libmain_chk.so','wb').write(d)
-    sy=subprocess.run([NM+'llvm-nm','-D','--defined-only','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout; need=['SDL_main','JNI_OnLoad','Java_org_libsdl_app_SDLActivity_nativeRunMain','Java_io_github_ucraneo83_quintet_Game_nativeState','Java_io_github_ucraneo83_quintet_Game_nativeButtons']; miss=[x for x in need if not re.search(r'\b%s\b'%x,sy)]
+    sy=subprocess.run([NM+'llvm-nm','-D','--defined-only','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout; need=['SDL_main','JNI_OnLoad','Java_org_libsdl_app_SDLActivity_nativeRunMain','Java_io_github_ucraneo83_quintet_Game_nativeState','Java_io_github_ucraneo83_quintet_Game_nativeButtons','Java_io_github_ucraneo83_quintet_Game_nativePicked']; miss=[x for x in need if not re.search(r'\b%s\b'%x,sy)]
     al={l.split()[-1] for l in subprocess.run([NM+'llvm-readelf','-lW','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout.split('\n') if l.strip().startswith('LOAD')}
     lib=re.findall(r'NEEDED.*\[(.*)\]',subprocess.run([NM+'llvm-readelf','-dW','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout)
     sig=subprocess.run([BT+'/apksigner','verify',a],capture_output=True,text=True).returncode; b=subprocess.run([BT+'/aapt2','dump','badging',a],capture_output=True,text=True).stdout

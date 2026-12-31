@@ -9,15 +9,15 @@
     <application android:label="@string/app_name" android:icon="@drawable/icon" android:allowBackup="true" android:fullBackupContent="@xml/backup" android:dataExtractionRules="@xml/extraction"
         android:hasFragileUserData="true" android:appCategory="game" android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <!-- first: the player's own ROM; from then on it goes straight to the game -->
-        <activity android:name=".PickRom" android:exported="true">
+        <activity android:name=".Game" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:alwaysRetainTaskState="true" android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+        <!-- the name the icon had up to build 27: icons on the phone's screen keep working -->
+        <activity-alias android:name=".PickRom" android:targetActivity=".Game" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
-        <activity android:name=".Game" android:exported="false" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:alwaysRetainTaskState="true" android:preferMinimalPostProcessing="true"
-            android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+        </activity-alias>
     </application>
 </manifest>

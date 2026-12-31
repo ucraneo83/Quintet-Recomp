@@ -32,7 +32,7 @@ import org.libsdl.app.SDLControllerManager;
  *  come with the app are copied once for every version. What the player has there (saves, settings, ROM) is not touched. */
 public class Game extends SDLActivity {
     @Override protected String[] getLibraries() { return new String[]{"main"}; }          // SDL is linked into it
-    @Override protected String[] getArguments() { return new String[]{"--no-launcher", "--rom", PickRom.rom(this).getPath()}; }
+    @Override protected String[] getArguments() { return new String[0]; }          // the start screen (shared/start_screen.c) comes first
 
     @Override protected void onCreate(Bundle b) {
         File root = getExternalFilesDir(null);
@@ -41,6 +41,7 @@ public class Game extends SDLActivity {
             env("SNESRECOMP_DATA_DIR", root.getPath());
         }
         env("SDL_ACCELEROMETER_AS_JOYSTICK", "0");   // the motion sensor would be the first controller and take player 1
+        env("START_ROM", new File(root == null ? getFilesDir() : root, "rom.sfc").getPath());
         env("SDL_JOYSTICK_HIDAPI", "0");              // Android's own controller support, without asking for USB rights
         super.onCreate(b);
         if (mBrokenLibraries || mLayout == null) return;
@@ -53,7 +54,7 @@ public class Game extends SDLActivity {
     @Override public Intent registerReceiver(BroadcastReceiver r, IntentFilter f) {
         return Build.VERSION.SDK_INT >= 33 ? registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) : super.registerReceiver(r, f);
     }
-    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }
+    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER); }          // upright the picture is at the top, the buttons below
 
     /* The on-screen pad shows while the game runs; with a controller connected only its MENU button stays, for controllers without L3 (after the Cybernator port of the same maintainer). */
     static native int nativeState();          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
@@ -85,6 +86,31 @@ public class Game extends SDLActivity {
             if (d != null && !d.isVirtual() && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]) return true;
         }
         return false;
+    }
+
+    /** CHOOSE ROM and IMPORT SAVE of the start screen (called from the game's thread): the phone's own file chooser. What is chosen is copied
+     *  into the app's folder; the start screen looks at it there and says whether it is the right one. */
+    static final int FILE = 83;
+    public void pick() {
+        runOnUiThread(() -> {
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), FILE); }
+            catch (RuntimeException e) { nativePicked("", "NO FILE CHOOSER ON THIS DEVICE"); }
+        });
+    }
+    static native void nativePicked(String path, String name);          // "" as path: nothing was chosen
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request != FILE) { super.onActivityResult(request, result, data); return; }
+        if (result != RESULT_OK || data == null || data.getData() == null) { nativePicked("", ""); return; }
+        final android.net.Uri u = data.getData();
+        new Thread(() -> {
+            File to = new File(getExternalFilesDir(null), "picked.tmp"); String name = u.getLastPathSegment();
+            try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst()) name = c.getString(0); } catch (RuntimeException e) { /* the last part of its address then */ }
+            try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(to)) {
+                byte[] b = new byte[65536]; long all = 0;
+                for (int n; (n = in.read(b)) > 0; ) { o.write(b, 0, n); if ((all += n) > (256L << 20)) throw new IOException(); }
+                nativePicked(to.getPath(), name == null ? "?" : name);
+            } catch (IOException | RuntimeException e) { nativePicked("", "THE FILE COULD NOT BE READ"); }
+        }).start();
     }
 
     /** A game that is over must not leave its memory behind for the next start: Android keeps the process, and with it all variables.

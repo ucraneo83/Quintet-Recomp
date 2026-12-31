@@ -3,6 +3,8 @@
 #ifdef __ANDROID__
 #include <jni.h>
 #include <stdatomic.h>
+#include <stdio.h>
+#include <SDL.h>
 
 #include "android_host.h"
 #include "quintet_menu.h"
@@ -15,6 +17,29 @@ void Qm_AndroidFrame(void) { atomic_store(&s_frames, 1); }
 JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls) {
   (void)env; (void)cls;
   return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
+}
+/* Files for the start screen: Game.pick() asks the phone, nativePicked() brings the copy and the file's own name. */
+static char s_path[600], s_name[300];
+static atomic_int s_picked;
+void StartScreen_AndroidPick(void) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  jobject game = (jobject)SDL_AndroidGetActivity();
+  jclass cls = (*env)->GetObjectClass(env, game);
+  atomic_store(&s_picked, 0);
+  (*env)->CallVoidMethod(env, game, (*env)->GetMethodID(env, cls, "pick", "()V"));
+  (*env)->DeleteLocalRef(env, cls); (*env)->DeleteLocalRef(env, game);
+}
+int StartScreen_AndroidPicked(const char **path, const char **name) {
+  if (!atomic_exchange(&s_picked, 0)) return 0;
+  *path = s_path; *name = s_name;
+  return 1;
+}
+JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativePicked(JNIEnv *env, jclass cls, jstring path, jstring name) {
+  const char *p = (*env)->GetStringUTFChars(env, path, NULL), *n = (*env)->GetStringUTFChars(env, name, NULL);
+  (void)cls;
+  snprintf(s_path, sizeof s_path, "%s", p); snprintf(s_name, sizeof s_name, "%s", n);
+  (*env)->ReleaseStringUTFChars(env, path, p); (*env)->ReleaseStringUTFChars(env, name, n);
+  atomic_store(&s_picked, 1);
 }
 JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativeButtons(JNIEnv *env, jclass cls, jint pad) {
   (void)env; (void)cls;

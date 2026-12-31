@@ -18,6 +18,10 @@
 #include "start_screen.h"
 #include "ui_buttons.h"
 
+#ifdef __ANDROID__
+void StartScreen_AndroidPick(void);                    /* quintet_android.c */
+int StartScreen_AndroidPicked(const char **path, const char **name);
+#endif
 enum { kMaxW = 600, kMaxH = 640, kNames = 2000, kPath = 1024 };
 typedef struct { char name[256]; int dir; } Entry;
 static uint32_t C[kMaxW * kMaxH];
@@ -259,6 +263,10 @@ static void Import(const char *path) {
   free(d);
 }
 static void Files(void) {
+#ifdef __ANDROID__
+  StartScreen_AndroidPick();          /* the phone has its own list; the answer comes to Picked() */
+  return;
+#endif
   if (!S.dir[0]) {
     const char *home = getenv(kSlash == '/' ? "HOME" : "USERPROFILE");
     snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : home ? home : "");
@@ -267,6 +275,19 @@ static void Files(void) {
   }
   List(); S.page = 1;
 }
+#ifdef __ANDROID__
+/* The copy the app made is kept as the ROM, a zip as it is; anything else goes again. */
+static void Picked(void) {
+  const char *path, *name, *keep = getenv("START_ROM");
+  if (!StartScreen_AndroidPicked(&path, &name)) return;
+  S.note = NULL;
+  if (!path[0]) { static char why[80]; snprintf(why, sizeof why, "%s", name); if (why[0]) { S.note = why; S.bad = 1; } return; }
+  if (S.saves) Import(path);
+  else if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
+  else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", name); if (S.state == 1) { S.note = "ANOTHER FILE, THE ROM STAYS"; S.bad = 1; } }
+  remove(path);
+}
+#endif
 static void Up(void) {
   char was[256];
   const size_t n = strlen(S.dir);
@@ -433,6 +454,9 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       if (S.w * oh > S.h * ow) { to.h = S.h * ow / S.w; to.y = (oh - to.h) / 2; } else { to.w = S.w * oh / S.h; to.x = (ow - to.w) / 2; }
       const SDL_Rect in = { to.x * cw / ow, to.y * ch / oh, SDL_max(1, to.w * cw / ow), SDL_max(1, to.h * ch / oh) };
       while (SDL_PollEvent(&e)) Event(&e, &in);
+#ifdef __ANDROID__
+      Picked();
+#endif
       const uint32_t now = SDL_GetTicks();
       if (S.hold && now - S.hold_t > 450 && now - S.step_t > 170) { S.step_t = now; Move(S.hold); }
       Fill(0, 0, S.w, S.h, Col(g->palette->bg));
