@@ -3595,7 +3595,7 @@ index 0000000..8eeb939
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..e26ec54 100644
+index 0fdbc4d..8c0c14f 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -4769,16 +4769,15 @@ index 0fdbc4d..e26ec54 100644
    } else if ((axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
      if (value < 12000 || value >= 16000)  // hysteresis
        HandleGamepadInput(gi, axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2, value >= 12000);
-@@ -4895,6 +5405,13 @@ static const char kDefaultConfigIniContent[] =
+@@ -4895,6 +5405,12 @@ static const char kDefaultConfigIniContent[] =
    "# Window scale (1=100%, 2=200%, 3=300%, etc.)\n"
    "WindowScale = 3\n"
    "\n"
 +  "# Show more of the map at the sides (0 = the original 4:3 picture)\n"
 +  "Widescreen = 1\n"
 +  "\n"
-+  "# auto, opengl, software or an SDL driver. SDL's own Windows driver took two\n"
-+  "# screen refreshes per picture here, which halved the game's speed.\n"
-+  "Renderer = opengl\n"
++  "# auto (OpenGL, else SDL's own), opengl, software or an SDL driver\n"
++  "Renderer = auto\n"
 +  "\n"
    "# Use the optimized SNES PPU implementation\n"
    "NewRenderer = 1\n"

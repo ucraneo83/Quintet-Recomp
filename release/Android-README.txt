@@ -6,7 +6,7 @@ under the maintainer's supervision.
 
 Builds of 2026-12-31
   SoulBlazer-Android.apk       build 30   CRC32 412D7868
-  IllusionOfGaia-Android.apk   build 26   CRC32 551D0894
+  IllusionOfGaia-Android.apk   build 26   CRC32 55EFA577
   Terranigma-Android.apk       build 25   CRC32 009B2F92
 New:
   - Terranigma: smoother, above all in fights at 60 Hz; about a quarter less work for the phone in each picture.
