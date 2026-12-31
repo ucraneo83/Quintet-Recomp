@@ -430,7 +430,7 @@ enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC
 /* rows this program has no use for */
 static int PicHidden(int i) {
 #ifdef __ANDROID__
-  if (i == PIC_RENDERER || i == PIC_SIZE) return 1;
+  if (i == PIC_RENDERER || i == PIC_SIZE || (i == PIC_CRT && !snesrecomp_shader_supported())) return 1;
 #endif
   return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
 }

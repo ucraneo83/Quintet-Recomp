@@ -110,12 +110,13 @@ static const char *Fit(const char *s, int chars, int end) {
   else snprintf(o, 128, "%.*s...", chars - 3, s);
   return o;
 }
+static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
 enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
 static void DrawStart(void) {
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
-  const int side = S.touch && S.h <= 260 && S.w >= 472, tall = S.h > 260;
-  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
+  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
   const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
   S.cx = side ? S.w / 4 : S.w / 2;
   char b[200];
@@ -129,7 +130,7 @@ static void DrawStart(void) {
     else Mid(top + 111, Tr(S.note ? S.note : "YOUR OWN ROM, ALSO IN A ZIP"), Col(!S.note ? p->dim : S.bad ? p->alarm : p->on), 1);
   }
   S.row_h = step > 12 ? step - 2 : step;
-  const int y = side ? 16 + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
+  const int y = side ? 16 + down + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
   if (side) S.cx = S.w - 124;
   Row(L_PLAY, y, "PLAY", S.state == 1, -1);
   Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
@@ -139,7 +140,7 @@ static void DrawStart(void) {
   Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
   S.cx = left;
 #ifdef __ANDROID__
-  Mid(end + 10, Tr(side ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
+  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
 #else
   Mid(end + 3, Tr("MENU IN THE GAME: ESC"), Col(p->dim), 1);
   Mid(end + 12, Tr("OR HOLD SELECT + START"), Col(p->dim), 1);
@@ -351,7 +352,7 @@ static int Mine(int src) {
   return 1;
 }
 static void Tap(int x, int y) {
-  if (!S.page && S.touch && S.h <= 260 && S.w >= 472 && x < S.w / 2) return;          /* beside the cartridge there are no lines */
+  if (!S.page && Side() && x < S.w / 2) return;          /* beside the cartridge there are no lines */
   for (int i = 0; i < S.rows; i++) if (y >= S.row_y[i] - (S.row_h - 8) / 2 && y < S.row_y[i] - (S.row_h - 8) / 2 + S.row_h) {
     if (!Mine(3)) return;
     if (S.page) { const int at = S.top + i; if (at < S.n) { S.at = at; Accept(); } } else { S.sel = i; Accept(); }
@@ -450,7 +451,12 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   int ww = SDL_min(1280, d.w * 9 / 10), wh = SDL_min(800, d.h * 9 / 10);
   const char *force = getenv("START_SIZE");
   if (force) sscanf(force, "%dx%d", &ww, &wh);
-  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI) : NULL;
+#ifdef __ANDROID__
+  const Uint32 whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
+#else
+  const Uint32 whole = 0;
+#endif
+  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole) : NULL;
   SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
   if (w && !r) r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
   SDL_Texture *t = NULL;
@@ -464,7 +470,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       SDL_Event e;
       SDL_GetRendererOutputSize(r, &ow, &oh); SDL_GetWindowSize(w, &cw, &ch);
       if (ow < 1 || oh < 1) { ow = ww; oh = wh; }
-      if (oh > ow) { S.w = 256; S.h = SDL_clamp(256 * oh / ow, 240, kMaxH); } else { S.h = 224; S.w = SDL_clamp(224 * ow / oh, 256, kMaxW); }
+      if (oh > ow) { S.w = 256; S.h = SDL_clamp(256 * oh / ow, 240, kMaxH); } else { S.h = 224; S.w = SDL_clamp(224 * ow / oh, 256, kMaxW); if (S.touch && S.w < 472) { S.w = 472; S.h = SDL_min(472 * oh / ow, kMaxH); } }
       SDL_Rect to = { 0, 0, ow, oh };          /* the canvas has the window's shape, but for the limits above */
       if (S.w * oh > S.h * ow) { to.h = S.h * ow / S.w; to.y = (oh - to.h) / 2; } else { to.w = S.w * oh / S.h; to.x = (ow - to.w) / 2; }
       const SDL_Rect in = { to.x * cw / ow, to.y * ch / oh, SDL_max(1, to.w * cw / ow), SDL_max(1, to.h * ch / oh) };
@@ -472,6 +478,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
 #ifdef __ANDROID__
       Picked();
 #endif
+      DrawLock(true);
       const uint32_t now = SDL_GetTicks();
       if (S.hold && now - S.hold_t > 450 && now - S.step_t > 170) { S.step_t = now; Move(S.hold); }
       Fill(0, 0, S.w, S.h, Col(g->palette->bg));
@@ -480,7 +487,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       if (!t || tw != S.w || th != S.h) {
         if (t) SDL_DestroyTexture(t);
         t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, S.w, S.h); tw = S.w; th = S.h;
-        if (!t) break;
+        if (!t) { DrawLock(false); break; }
         SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
       }
       SDL_UpdateTexture(t, NULL, C, S.w * 4);
@@ -489,6 +496,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       SDL_RenderClear(r);
       if (!SharpScale_Copy(r, t, &from, &to)) { SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); SDL_RenderCopy(r, t, &from, &to); }
       SDL_RenderPresent(r);
+      DrawLock(false);
       ScriptStep(&in);
       SDL_Delay(8);
     }

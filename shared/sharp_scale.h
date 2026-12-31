@@ -14,6 +14,16 @@
 #ifndef SHARP_SCALE_H
 #define SHARP_SCALE_H
 #include <stdlib.h>
+/* Android tells SDL about a new size of the window (the phone turned, the status bar gone) on a thread of its own, and SDL then
+ * changes the drawing target and the list of drawing commands at once. In the middle of a frame that leaves a picture upside down
+ * with red and blue exchanged, or a standstill. SDL holds its own lock meanwhile, so a frame is drawn under the same lock:
+ * DrawLock(true) before the first call for a frame, DrawLock(false) after SDL_RenderPresent. Not around SDL_PollEvent. */
+#if defined(__ANDROID__) && !SNESRECOMP_SDL3
+extern SDL_mutex *Android_ActivityMutex;
+static inline void DrawLock(bool on) { if (on) SDL_LockMutex(Android_ActivityMutex); else SDL_UnlockMutex(Android_ActivityMutex); }
+#else
+static inline void DrawLock(bool on) { (void)on; }
+#endif
 
 #if SNESRECOMP_SDL3
 static inline bool SharpScale_Copy(SDL_Renderer *r, SDL_Texture *picture, const SDL_Rect *from, const SDL_Rect *to) {
@@ -59,6 +69,9 @@ static inline bool SharpScale_Copy(SDL_Renderer *r, SDL_Texture *picture, const 
   }
   SDL_SetTextureScaleMode(picture, SDL_ScaleModeNearest);
   if (SDL_SetRenderTarget(r, s_sharp.big) != 0) { s_sharp.off = true; return false; }
+#ifdef DRAW_LOCK_TEST                /* for a test only: the moment in which a turn of the phone does harm, made long */
+  SDL_Delay(12);
+#endif
   SDL_RenderCopy(r, picture, from, NULL);
   SDL_SetRenderTarget(r, NULL);
   SDL_RenderCopy(r, s_sharp.big, NULL, to);

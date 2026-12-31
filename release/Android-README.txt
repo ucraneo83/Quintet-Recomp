@@ -5,9 +5,9 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-30
-  SoulBlazer-Android.apk       build 28   CRC32 @SB
-  IllusionOfGaia-Android.apk   build 24   CRC32 @IOG
-  Terranigma-Android.apk       build 23   CRC32 @TN
+  SoulBlazer-Android.apk       build 28   CRC32 693D7C3B
+  IllusionOfGaia-Android.apk   build 24   CRC32 9D70245D
+  Terranigma-Android.apk       build 23   CRC32 4B908EE0
 New:
   - A new start screen, the same as on the PC: CHOOSE ROM and IMPORT SAVE open the phone's file chooser.
     It comes at every start; tick SKIP THIS SCREEN NEXT TIME to go straight to the game.
@@ -28,8 +28,8 @@ New in the builds before (25, 21, 20):
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
 They replace builds 27, 23 and 22 (7FB6CA77, DF2E329F, 15017A9D). Just install over them: ROM and saves stay.
 
-All three were worked by touch in the Android 14 emulator on a PC (menu, save states). On a real phone only an earlier
-build of Terranigma has run so far.
+All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
+menu, save states, turning the phone many times). On a real phone only earlier builds have run so far.
 
 What you need
   Android 7 or newer on a 64-bit ARM device, and your own ROM. No game is in the apps.

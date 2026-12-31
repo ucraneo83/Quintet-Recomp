@@ -3360,7 +3360,7 @@ index 10fe0b5..7b08d99 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..1ee2582 100644
+index 280c1b5..ba2355d 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -3709,7 +3709,15 @@ index 280c1b5..1ee2582 100644
    SDL_DestroyTexture(g_texture);
    SDL_DestroyRenderer(g_renderer);
  }
-@@ -2584,6 +2744,11 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
+@@ -2560,6 +2720,7 @@ static void SdlRenderer_GetOutputSize(int *width, int *height) {
+ }
+ 
+ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pitch) {
++  DrawLock(true);
+   /* SDL_QueryTexture is gone in SDL3; the shim reads w/h either way. */
+   int texture_width = 0, texture_height = 0;
+   snesrecomp_sdl_get_texture_size(g_texture, &texture_width, &texture_height);
+@@ -2584,23 +2745,33 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
    g_sdl_present_rect.y = viewport.y;
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
@@ -3721,7 +3729,17 @@ index 280c1b5..1ee2582 100644
    g_sdl_renderer_rect.w = width;
    g_sdl_renderer_rect.h = height;
    if (!snesrecomp_sdl_lock_texture(g_texture, &g_sdl_renderer_rect,
-@@ -2598,8 +2763,10 @@ static void SdlRenderer_EndDraw(void) {
+                                    (void **)pixels, pitch)) {
+     printf("Failed to lock texture: %s\n", SDL_GetError());
+     *pixels = NULL;
+-    return;
++    { DrawLock(false); return; }
+   }
++  DrawLock(false);
+ }
+ 
+ static void SdlRenderer_EndDraw(void) {
++  DrawLock(true);
    SDL_UnlockTexture(g_texture);
    SDL_RenderClear(g_renderer);
    /* SDL3's SDL_RenderTexture takes SDL_FRect, not SDL_Rect. */
@@ -3732,9 +3750,11 @@ index 280c1b5..1ee2582 100644
 +    snesrecomp_sdl_render_texture(g_renderer, g_texture, &g_sdl_renderer_rect,
 +                                  &g_sdl_present_rect);
    SDL_RenderPresent(g_renderer);
++  DrawLock(false);
  }
  
-@@ -2638,6 +2805,70 @@ static void dump_cpu_state(void) {
+ /* SDL_Renderer re-activates its own context on every call, so only the
+@@ -2638,6 +2809,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -3805,7 +3825,7 @@ index 280c1b5..1ee2582 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3484,6 +3715,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3484,6 +3719,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -3813,7 +3833,7 @@ index 280c1b5..1ee2582 100644
  #ifdef __ANDROID__
    /* All relative I/O (config.ini, rom.cfg, saves/, last_run_report.json)
     * lands in the app's external files dir, which is adb-pushable. */
-@@ -3537,7 +3769,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3537,7 +3773,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      return 2;
    argc--, argv++;
    const int force_launcher = args.force_launcher;
@@ -3822,7 +3842,7 @@ index 280c1b5..1ee2582 100644
    const int start_paused = args.start_paused;
    const char *script_file = args.script_file;
    const char *framedump_dir = args.framedump_dir;
-@@ -3612,6 +3844,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3612,6 +3848,11 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
        fprintf(stderr, "[keymap] %s = %s\n", kProbe[i].name, bound);
      }
    }
@@ -3834,7 +3854,7 @@ index 280c1b5..1ee2582 100644
    if (ConfigKeyMapMigrated()) {
      /* A [KeyMap] line still spelled a former generated default; the binding
       * is the current one and the file is made to agree, once. */
-@@ -3642,7 +3879,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3642,7 +3883,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
  #endif
    PadGestureConfigure(&g_rewind_gesture, g_config.rewind_gesture, "Select+R3",
                        "rewind", "RewindGesture");
@@ -3843,7 +3863,7 @@ index 280c1b5..1ee2582 100644
      PadGestureConfigure(&g_launcher_gesture, g_config.launcher_gesture,
                          "Select+L3", "launcher", "LauncherGesture");
    tier2_capture_configure(args.expose_coverage_mod || g_config.expose_coverage_mod,
-@@ -3686,6 +3923,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3686,6 +3927,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      if (!have_positional)
        FindRomBesideExe(beside_exe, sizeof(beside_exe));
  
@@ -3874,7 +3894,7 @@ index 280c1b5..1ee2582 100644
  #if defined(RECOMP_LAUNCHER)
      {
        /* A dummy video driver means CI or a screenshot harness: there is no
-@@ -3891,6 +4152,10 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3891,6 +4156,10 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    g_ppu_render_flags = g_config.new_renderer * kPpuRenderFlags_NewRenderer |
      g_config.no_sprite_limits * kPpuRenderFlags_NoSpriteLimits;
  
@@ -3885,7 +3905,7 @@ index 280c1b5..1ee2582 100644
    if (g_config.fullscreen == 1)
      g_win_flags ^= SNESRECOMP_SDL_WINDOW_FULLSCREEN_DESKTOP;
    else if (g_config.fullscreen == 2)
-@@ -3922,6 +4187,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3922,6 +4191,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -3893,7 +3913,7 @@ index 280c1b5..1ee2582 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -4278,15 +4544,23 @@ error_reading:;
+@@ -4278,15 +4548,23 @@ error_reading:;
        if (HandleDeviceEvent(&event))
          continue;
        switch (event.type) {
@@ -3919,7 +3939,7 @@ index 280c1b5..1ee2582 100644
            g_paused = 0; blur_paused = 0;
          }
          break;
-@@ -4329,8 +4603,14 @@ error_reading:;
+@@ -4329,8 +4607,14 @@ error_reading:;
          break;
        }
      }
@@ -3934,7 +3954,7 @@ index 280c1b5..1ee2582 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4565,7 +4845,7 @@ error_reading:;
+@@ -4565,7 +4849,7 @@ error_reading:;
  
      uint32 human = OverlayFilterGuestInput(
          snes_savestate_menu_filter_guest_input(OverlayNavInputs()));
@@ -3943,7 +3963,7 @@ index 280c1b5..1ee2582 100644
  
      /* Overlay self-test (SNESRECOMP_OVERLAY_SELFTEST=<frame>, off by default).
       * The overlays can only be driven by a human, so nothing automated ever
-@@ -4647,6 +4927,7 @@ error_reading:;
+@@ -4647,6 +4931,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -3951,7 +3971,7 @@ index 280c1b5..1ee2582 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +5089,7 @@ error_reading:;
+@@ -4808,6 +5093,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -3959,7 +3979,7 @@ index 280c1b5..1ee2582 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5041,8 +5323,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5041,8 +5327,8 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -3970,7 +3990,7 @@ index 280c1b5..1ee2582 100644
      if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
      return;
    }
-@@ -5074,8 +5356,11 @@ static uint32 GetActiveControllers(void) {
+@@ -5074,8 +5360,11 @@ static uint32 GetActiveControllers(void) {
    uint32 ctrl = g_script_controllers |
                  (g_config.player_src[0] == 1 ? 1u : 0u) |
                  (g_config.player_src[1] == 1 ? 2u : 0u);
@@ -3983,7 +4003,7 @@ index 280c1b5..1ee2582 100644
    return ctrl << 30;
  }
  
-@@ -5123,7 +5408,7 @@ static void OpenOneGamepad(int i) {
+@@ -5123,7 +5412,7 @@ static void OpenOneGamepad(int i) {
    const int seats = HostConfiguredSeats();
    /* The seat the launcher picked this very device for comes first. */
    for (int j = 0; j < seats; ++j)
@@ -3992,7 +4012,7 @@ index 280c1b5..1ee2582 100644
          g_gamepad[j].joystick_id == -1) {
        found_idx = j;
        break;
-@@ -5134,7 +5419,7 @@ static void OpenOneGamepad(int i) {
+@@ -5134,7 +5423,7 @@ static void OpenOneGamepad(int i) {
     * device the launcher picked. */
    for (int k = 0; found_idx < 0 && k < 1 + kSnesHostPadSeats; k++) {
      uint8 j = scan_order[k];
@@ -4001,7 +4021,7 @@ index 280c1b5..1ee2582 100644
          !SeatHeldForOtherPad(j, joystick_id)) {
        found_idx = j;
        break;
-@@ -5145,7 +5430,7 @@ static void OpenOneGamepad(int i) {
+@@ -5145,7 +5434,7 @@ static void OpenOneGamepad(int i) {
    if (found_idx >= 0) {
      GamepadInfo *gi = &g_gamepad[found_idx];
      memset(gi, 0, sizeof(GamepadInfo));
@@ -4010,7 +4030,7 @@ index 280c1b5..1ee2582 100644
      gi->joystick_id = joystick_id;
    }
  }
-@@ -5280,6 +5565,56 @@ void snesrecomp_set_no_sprite_limits(int on) {
+@@ -5280,6 +5569,56 @@ void snesrecomp_set_no_sprite_limits(int on) {
  }
  int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
  
@@ -4067,7 +4087,7 @@ index 280c1b5..1ee2582 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5288,46 +5623,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5288,46 +5627,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -4209,7 +4229,7 @@ index d7ca56b..b81c883 100644
      fprintf(stderr, "Warning: unable to write config file %s\n", filename);
    }
 diff --git a/snesrecomp/runner/src/desktop/opengl.c b/snesrecomp/runner/src/desktop/opengl.c
-index 6b398b2..6aacce5 100644
+index 6b398b2..661d3c5 100644
 --- a/snesrecomp/runner/src/desktop/opengl.c
 +++ b/snesrecomp/runner/src/desktop/opengl.c
 @@ -27,6 +27,8 @@
@@ -4237,15 +4257,19 @@ index 6b398b2..6aacce5 100644
  
    snesrecomp_sdl_get_drawable_size(g_window, &drawable_width, &drawable_height);
  
-@@ -447,6 +451,7 @@ static void OpenGLRenderer_EndDraw(void) {
+@@ -447,6 +451,11 @@ static void OpenGLRenderer_EndDraw(void) {
        g_config.ignore_aspect_ratio, false, &viewport);
    if (g_compute_viewport)
      g_compute_viewport(g_draw_width, g_draw_height, drawable_width, drawable_height, &viewport);
++#ifdef __ANDROID__
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP); y counts from below here */
++    viewport.y = drawable_height - drawable_height / 20 - viewport.height;
++#endif
 +  g_picture_rect = (SDL_Rect){viewport.x, drawable_height - viewport.y - viewport.height, viewport.width, viewport.height};
  
    GlTextureWithSize image = g_texture;
    SnesHdGpuImage hd_image;
-@@ -481,7 +486,9 @@ static void OpenGLRenderer_EndDraw(void) {
+@@ -481,7 +490,9 @@ static void OpenGLRenderer_EndDraw(void) {
      glUseProgram(g_program);
      glUniform1i(glGetUniformLocation(g_program,"exactNearest"),enhanced && !g_config.linear_filtering);
      glUniform4i(glGetUniformLocation(g_program,"nearestViewport"),viewport.x,viewport.y,viewport.width,viewport.height);
@@ -4256,7 +4280,7 @@ index 6b398b2..6aacce5 100644
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
      glBindVertexArray(g_VAO);
-@@ -502,7 +509,7 @@ static void OpenGLRenderer_EndDraw(void) {
+@@ -502,7 +513,7 @@ static void OpenGLRenderer_EndDraw(void) {
        g_screenshot_flash_start_time = -1.0;
    }
  
@@ -4310,10 +4334,10 @@ index 6054092..3e940a3 100644
                             : SDL_RENDERER_ACCELERATED |
 diff --git a/snesrecomp/runner/src/desktop/sharp_scale.h b/snesrecomp/runner/src/desktop/sharp_scale.h
 new file mode 100755
-index 0000000..98f7d91
+index 0000000..5b7efcc
 --- /dev/null
 +++ b/snesrecomp/runner/src/desktop/sharp_scale.h
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,81 @@
 +/* Even pixels at any size of the screen (SDL2's own renderer).
 + *
 + * The picture's 224 lines seldom fit the screen a whole number of times: on a Steam Deck a line is 3.57 dots
@@ -4330,6 +4354,16 @@ index 0000000..98f7d91
 +#ifndef SHARP_SCALE_H
 +#define SHARP_SCALE_H
 +#include <stdlib.h>
++/* Android tells SDL about a new size of the window (the phone turned, the status bar gone) on a thread of its own, and SDL then
++ * changes the drawing target and the list of drawing commands at once. In the middle of a frame that leaves a picture upside down
++ * with red and blue exchanged, or a standstill. SDL holds its own lock meanwhile, so a frame is drawn under the same lock:
++ * DrawLock(true) before the first call for a frame, DrawLock(false) after SDL_RenderPresent. Not around SDL_PollEvent. */
++#if defined(__ANDROID__) && !SNESRECOMP_SDL3
++extern SDL_mutex *Android_ActivityMutex;
++static inline void DrawLock(bool on) { if (on) SDL_LockMutex(Android_ActivityMutex); else SDL_UnlockMutex(Android_ActivityMutex); }
++#else
++static inline void DrawLock(bool on) { (void)on; }
++#endif
 +
 +#if SNESRECOMP_SDL3
 +static inline bool SharpScale_Copy(SDL_Renderer *r, SDL_Texture *picture, const SDL_Rect *from, const SDL_Rect *to) {
@@ -4375,6 +4409,9 @@ index 0000000..98f7d91
 +  }
 +  SDL_SetTextureScaleMode(picture, SDL_ScaleModeNearest);
 +  if (SDL_SetRenderTarget(r, s_sharp.big) != 0) { s_sharp.off = true; return false; }
++#ifdef DRAW_LOCK_TEST                /* for a test only: the moment in which a turn of the phone does harm, made long */
++  SDL_Delay(12);
++#endif
 +  SDL_RenderCopy(r, picture, from, NULL);
 +  SDL_SetRenderTarget(r, NULL);
 +  SDL_RenderCopy(r, s_sharp.big, NULL, to);
@@ -5819,7 +5856,7 @@ index 0000000..2c9e9cd
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..f440a73
+index 0000000..a9ffac4
 --- /dev/null
 +++ b/src/quintet_menu.c
 @@ -0,0 +1,1228 @@
@@ -6255,7 +6292,7 @@ index 0000000..f440a73
 +/* rows this program has no use for */
 +static int PicHidden(int i) {
 +#ifdef __ANDROID__
-+  if (i == PIC_RENDERER || i == PIC_SIZE) return 1;
++  if (i == PIC_RENDERER || i == PIC_SIZE || (i == PIC_CRT && !snesrecomp_shader_supported())) return 1;
 +#endif
 +  return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
 +}
@@ -8153,10 +8190,10 @@ index 21f03d0..2dd9adb 100644
  }
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..e3be019
+index 0000000..9151cbb
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,514 @@
+@@ -0,0 +1,522 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -8269,12 +8306,13 @@ index 0000000..e3be019
 +  else snprintf(o, 128, "%.*s...", chars - 3, s);
 +  return o;
 +}
++static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
 +enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
 +static void DrawStart(void) {
 +  const QmPalette *p = S.g->palette;
 +  /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
-+  const int side = S.touch && S.h <= 260 && S.w >= 472, tall = S.h > 260;
-+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
++  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
++  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
 +  const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
 +  S.cx = side ? S.w / 4 : S.w / 2;
 +  char b[200];
@@ -8288,7 +8326,7 @@ index 0000000..e3be019
 +    else Mid(top + 111, Tr(S.note ? S.note : "YOUR OWN ROM, ALSO IN A ZIP"), Col(!S.note ? p->dim : S.bad ? p->alarm : p->on), 1);
 +  }
 +  S.row_h = step > 12 ? step - 2 : step;
-+  const int y = side ? 16 + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
++  const int y = side ? 16 + down + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
 +  if (side) S.cx = S.w - 124;
 +  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
 +  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
@@ -8298,7 +8336,7 @@ index 0000000..e3be019
 +  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
 +  S.cx = left;
 +#ifdef __ANDROID__
-+  Mid(end + 10, Tr(side ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
++  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
 +#else
 +  Mid(end + 3, Tr("MENU IN THE GAME: ESC"), Col(p->dim), 1);
 +  Mid(end + 12, Tr("OR HOLD SELECT + START"), Col(p->dim), 1);
@@ -8510,7 +8548,7 @@ index 0000000..e3be019
 +  return 1;
 +}
 +static void Tap(int x, int y) {
-+  if (!S.page && S.touch && S.h <= 260 && S.w >= 472 && x < S.w / 2) return;          /* beside the cartridge there are no lines */
++  if (!S.page && Side() && x < S.w / 2) return;          /* beside the cartridge there are no lines */
 +  for (int i = 0; i < S.rows; i++) if (y >= S.row_y[i] - (S.row_h - 8) / 2 && y < S.row_y[i] - (S.row_h - 8) / 2 + S.row_h) {
 +    if (!Mine(3)) return;
 +    if (S.page) { const int at = S.top + i; if (at < S.n) { S.at = at; Accept(); } } else { S.sel = i; Accept(); }
@@ -8609,7 +8647,12 @@ index 0000000..e3be019
 +  int ww = SDL_min(1280, d.w * 9 / 10), wh = SDL_min(800, d.h * 9 / 10);
 +  const char *force = getenv("START_SIZE");
 +  if (force) sscanf(force, "%dx%d", &ww, &wh);
-+  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI) : NULL;
++#ifdef __ANDROID__
++  const Uint32 whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
++#else
++  const Uint32 whole = 0;
++#endif
++  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole) : NULL;
 +  SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
 +  if (w && !r) r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
 +  SDL_Texture *t = NULL;
@@ -8623,7 +8666,7 @@ index 0000000..e3be019
 +      SDL_Event e;
 +      SDL_GetRendererOutputSize(r, &ow, &oh); SDL_GetWindowSize(w, &cw, &ch);
 +      if (ow < 1 || oh < 1) { ow = ww; oh = wh; }
-+      if (oh > ow) { S.w = 256; S.h = SDL_clamp(256 * oh / ow, 240, kMaxH); } else { S.h = 224; S.w = SDL_clamp(224 * ow / oh, 256, kMaxW); }
++      if (oh > ow) { S.w = 256; S.h = SDL_clamp(256 * oh / ow, 240, kMaxH); } else { S.h = 224; S.w = SDL_clamp(224 * ow / oh, 256, kMaxW); if (S.touch && S.w < 472) { S.w = 472; S.h = SDL_min(472 * oh / ow, kMaxH); } }
 +      SDL_Rect to = { 0, 0, ow, oh };          /* the canvas has the window's shape, but for the limits above */
 +      if (S.w * oh > S.h * ow) { to.h = S.h * ow / S.w; to.y = (oh - to.h) / 2; } else { to.w = S.w * oh / S.h; to.x = (ow - to.w) / 2; }
 +      const SDL_Rect in = { to.x * cw / ow, to.y * ch / oh, SDL_max(1, to.w * cw / ow), SDL_max(1, to.h * ch / oh) };
@@ -8631,6 +8674,7 @@ index 0000000..e3be019
 +#ifdef __ANDROID__
 +      Picked();
 +#endif
++      DrawLock(true);
 +      const uint32_t now = SDL_GetTicks();
 +      if (S.hold && now - S.hold_t > 450 && now - S.step_t > 170) { S.step_t = now; Move(S.hold); }
 +      Fill(0, 0, S.w, S.h, Col(g->palette->bg));
@@ -8639,7 +8683,7 @@ index 0000000..e3be019
 +      if (!t || tw != S.w || th != S.h) {
 +        if (t) SDL_DestroyTexture(t);
 +        t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, S.w, S.h); tw = S.w; th = S.h;
-+        if (!t) break;
++        if (!t) { DrawLock(false); break; }
 +        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
 +      }
 +      SDL_UpdateTexture(t, NULL, C, S.w * 4);
@@ -8648,6 +8692,7 @@ index 0000000..e3be019
 +      SDL_RenderClear(r);
 +      if (!SharpScale_Copy(r, t, &from, &to)) { SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); SDL_RenderCopy(r, t, &from, &to); }
 +      SDL_RenderPresent(r);
++      DrawLock(false);
 +      ScriptStep(&in);
 +      SDL_Delay(8);
 +    }
