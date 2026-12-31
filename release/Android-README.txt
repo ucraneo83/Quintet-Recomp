@@ -22,7 +22,8 @@ New in the builds before (25, 21, 20):
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
 They replace builds 26, 22 and 21 (BAA0AC92, A1852680, DC9D1A67). Just install over them.
 
-An earlier build of Terranigma ran on a real phone; these new builds have only been checked by script on a PC.
+Terranigma's new build was worked by finger in the Android emulator (menu, save states); on a real phone only an
+earlier one has run so far. Soul Blazer and Illusion of Gaia have not been run on Android by us.
 
 What you need
   Android 7 or newer on a 64-bit ARM device, and your own ROM. No game is in the apps.
