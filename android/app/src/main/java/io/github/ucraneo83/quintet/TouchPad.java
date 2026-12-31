@@ -24,7 +24,7 @@ final class TouchPad extends View {
     };
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private PadLayout place = new PadLayout(1, 1);
+    private PadLayout place = new PadLayout(1, 1, false);
     private int held;
     private int stale;          /* held when the menu opened or closed: counts again only after the finger has left it */
     private boolean menu, small, tapping, swapped;

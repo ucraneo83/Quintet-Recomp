@@ -112,12 +112,15 @@ static const char *Fit(const char *s, int chars, int end) {
 }
 static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
 enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
+/* A game without a save file (ActRaiser 2 keeps none) has no line IMPORT SAVE. */
+static int Lacks(int i) { return i == L_SAVE && !S.g->save_file; }
 static void DrawStart(void) {
+  const int n = L_N - (S.g->save_file == NULL);
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
   const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
-  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
-  const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
+  const int end = side ? top + 140 : top + 125 + step * n, chars = side ? 29 : S.w / 8 - 2;
   S.cx = side ? S.w / 4 : S.w / 2;
   char b[200];
   if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 1, S.g->version, Col(p->mid), 1);
@@ -134,10 +137,11 @@ static void DrawStart(void) {
   if (side) S.cx = S.w - 124;
   Row(L_PLAY, y, "PLAY", S.state == 1, -1);
   Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-  Row(L_SAVE, y + step * 2, "IMPORT SAVE", S.g->save_file != NULL, -1);
-  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
-  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
+  S.row_y[L_SAVE] = -1000;
+  if (!Lacks(L_SAVE)) Row(L_SAVE, y + step * 2, "IMPORT SAVE", 1, -1);
+  Row(L_EXIT, y + step * (n - 3), "EXIT GAME", 1, -1);
+  Row(L_SKIP, y + step * (n - 2), "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
+  Row(L_OK, y + step * (n - 1), UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
   S.cx = left;
 #ifdef __ANDROID__
   Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -342,7 +346,7 @@ static void Accept(void) {
 static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 static void Move(int d) {
   if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
+  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Lacks(S.sel));
 }
 /* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 static int Mine(int src) {
@@ -408,7 +412,22 @@ static void Event(const SDL_Event *e, const SDL_Rect *at) {
 }
 
 /* For tests: START_SCRIPT="..Ds" presses one button every few pictures (U D, A accept, B back, . wait), s writes the screen to
- * $START_SHOTS/start_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
+ * $START_SHOTS/start_<n>.ppm, w the whole window to window_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
+static int s_shoot;
+static void WindowShot(SDL_Renderer *r) {
+  static int n;
+  char f[600];
+  const char *d = getenv("START_SHOTS");
+  int w = 0, h = 0;
+  if (!s_shoot) return;
+  s_shoot = 0;
+  SDL_GetRendererOutputSize(r, &w, &h);
+  uint8_t *dots = w > 0 && h > 0 ? malloc((size_t)w * h * 3) : NULL;
+  snprintf(f, sizeof f, "%s/window_%02d.ppm", d ? d : ".", n++);
+  FILE *o = dots && SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_RGB24, dots, w * 3) == 0 ? fopen(f, "wb") : NULL;
+  if (o) { fprintf(o, "P6\n%d %d\n255\n", w, h); fwrite(dots, 3, (size_t)w * h, o); fclose(o); }
+  free(dots);
+}
 static void ScriptStep(const SDL_Rect *at) {
   static const char *p = (const char *)1; static int pump, n;
   if (p == (const char *)1) p = getenv("START_SCRIPT");
@@ -418,6 +437,7 @@ static void ScriptStep(const SDL_Rect *at) {
   case 'D': Move(1); break;
   case 'A': Accept(); break;
   case 'B': Back(); break;
+  case 'w': s_shoot = 1; break;
   case 'T': { int x, y; if (sscanf(p + 1, "%4d,%4d", &x, &y) == 2) { SDL_Event e; SDL_zero(e); e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; Event(&e, at); p += 9; } break; }
   case 's': {
     char f[600]; const char *d = getenv("START_SHOTS");
@@ -495,6 +515,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       SDL_SetRenderDrawColor(r, g->palette->bg >> 16 & 255, g->palette->bg >> 8 & 255, g->palette->bg & 255, 255);
       SDL_RenderClear(r);
       if (!SharpScale_Copy(r, t, &from, &to)) { SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); SDL_RenderCopy(r, t, &from, &to); }
+      WindowShot(r);
       SDL_RenderPresent(r);
       DrawLock(false);
       ScriptStep(&in);

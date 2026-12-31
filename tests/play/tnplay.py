@@ -2509,6 +2509,170 @@ def skulls():          # through the gap in the rocks to the graveyard at the en
 @leg
 def twoelles():          # chapter 4: Elle and Yomi; the arms of the hero
     s.bad.clear(); s.go((8,10)); need(person(7,5,10,9),'Elle'); longscene(idle=900); need(person(6,16,9,21),'Elle of the surface'); longscene(idle=900); s.go((8,25)); person(7,22,9,24); longscene(idle=900); need(have('Hero Armor'),'the arms of the hero'); thru(0); longscene(idle=300)
+def doors(*K):          # through these exits one after another; who stands in the way is beaten
+    for k in K: m=s.map; need(door(k),'exit %d of %x'%(k,m)); s.story()
+def rooms(*Q):          # the same with the number of the room, to be sure of the way: (room, exit), ...
+    for m,k in Q: need(s.map==m,'room %x'%m); doors(k)
+def take(room,what):          # into the box and along every row of that room until the thing called so is under the hand (box() misses some places)
+    s.tapb('select',220)
+    for x in ('left','left','right','right','right'):
+        if s.label().startswith(room): break
+        s.tapb(x)
+    s.tapb('a',220)
+    for b in 'up up up up left left left left left left left'.split(): s.tapb(b,40)
+    for r in range(6):
+        for c in range(8):
+            if what.lower() in s.label().lower():
+                for b,n in (('a',90),('a',90),('b',90),('select',220)): s.tapb(b,n)
+                return True
+            s.tapb('right' if r%2==0 else 'left',40)
+        s.tapb('down',40)
+    s.tapb('b',90); s.tapb('select',220); return False
+@leg
+def letter():          # a bird with a letter from Meihou; back through the forest
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); doors(0,0,0,0); need(s.map==0x1f4,'outside in Storkolm'); longscene(idle=300)
+    rooms((0x1f4,0),(0x19f,0),(0x19e,0),(0x19d,0),(0x19c,0),(0x195,2),(0x196,2),(0x19b,0),(0x19a,0),(0x199,0),(0x198,0),(0x197,0),(0x196,0),(0x195,0),(0x193,1),(0x190,3),(0x194,0))
+@leg
+def siberia():          # to the ship, out through the strait, Freedom, by airplane to Mosque, over the small grey bridge and the snow to the tower
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); soil(); s.bad.clear(); s.leave(k=0); s.loaded(); outside(); need(s.map==2,'out of the forest'); p.run('right',40); T0=TN.TREK; TN.TREK=1e9 if p.__class__ is Play else 60
+    s.trek((38*16+8,90*16+8),wall=WALL,cell=8)          # there is no way there by land: he comes to the shore, and walking into the water is boarding
+    for _ in range(20):
+        if onsea() and s.px[1]>104*16: break
+        p.run('down',20)
+    need(onsea(),'on the ship'); boat((33,101))
+    for d in ('down left','left','down','left','down','down left','left')*3:
+        if boatway((204,107)): break
+        p.run(d,8)
+    boat((204,107)); land(0x3aa); s.story(lim=900); s.bad.clear(); s.leave(k=0); outside(); far(206,96); p.run('down',30)
+    if s.map==0x34b: s.bad.clear(); s.leave(k=9); p.run('down',20); s.loaded(); outside(); far(206,96); p.run('down',30)
+    takeoff(); fly(69,81); touchdown(); far(90,70); far(104,72); p.save('bridge')
+    for x in (1596,1600,1604,1608,1592):
+        p.load('bridge'); far(100,65); O=s.px[0]//4096*4096; slide((x+O,1050))
+        for _ in range(14): p.run('up',6)
+        if s.map==2 and s.px[1]<62*16: break
+    need(s.map==2 and s.px[1]<62*16,'over the bridge'); far(138,62); at_x(138*16+8); hold('down',lambda:s.map!=2,130); TN.TREK=T0; arrive(); need(s.map==0x258,'the lab tower')
+@leg
+def labtower1():          # Meihou, Meilin, Perel; the camera, the crane, the laser, Fyda's levers
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); longscene(idle=300)
+    for q,d in (((54,54),'right'),((55,53),'down'),((55,55),'up')):
+        s.bad.clear(); s.go(q); p.run(d,8); p.run('',4); p.run('a',5); p.run('',50)
+        if s.boxed(): s.story(); longscene(idle=300)
+        if len([o for o in s.objects() if o['pc']>>16==0x93])<3: break
+    doors(1); longscene(idle=300); doors(1); longscene(idle=300); doors(1); need(s.map==0x25b,'the hall with the crane'); R=set(s.reach())
+    for q in [(x,y) for y in range(25,60,4) for x in range(33,64,5)]:
+        if q not in R: continue
+        s.go(q); a=s.px; p.run('',40)
+        if s.px!=a or any(0x93bd00<=o['pc']<0x93c000 and o['t']!=(0,0) for o in s.objects()): break
+    longscene(idle=600); need(s.pos[0]<30,'carried over'); s.chat(); s.story(); longscene(idle=250); doors(1); longscene(idle=300); s.chat(); s.story(); doors(1,1,1); need(s.map==0x25f,'the levers'); s.bad.clear(); s.go((44,39)); p.run('up',12); p.run('',4); p.run('a',5); p.run('',60); s.story(); longscene(idle=400); doors(1)
+@leg
+def labtower2():          # up to Royd's cannon; four levers at the same time; the jump down on the airship
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.loot(); s.story(); doors(1,1,1,1,1,1,1,1); need(s.map==0x26a,"Royd's cannon"); s.bad.clear(); s.go((56,22)); p.run('up',30); p.run('',30); longscene(idle=500); doors(1); doors(1); need(s.map==0x26c,'the last floor')
+    for k in (1,2,4):
+        doors(k); s.story(); s.chat(); s.story(); s.loot(); s.story(); need(s.map!=0x26c or k,'a friend')
+        if s.map!=0x26c: doors(0)
+    doors(3); need(s.map==0x26f,'the empty room'); s.bad.clear(); s.go((8,22)); p.run('up',12); p.run('',4); p.run('a',5); p.run('',60); s.story(); longscene(idle=500); doors(0)
+    for a in range(6):
+        s.bad.clear(); s.go((56,10)); p.run('down',14); p.run('down b',30); p.run('down',30); p.run('',80)
+        if s.map==0x28b: break
+        s.fight(lim=900)
+    need(s.map==0x28b,'on the airship'); s.loaded(); longscene(idle=300)
+def across(m0,k0,m1,k1,ok,n=16):          # out by k0, on by k1 until he is where ok() says: on arriving he sometimes stumbles back through the door he came by
+    for _ in range(n):
+        if ok(): return
+        need(s.map in(m0,m1),'room %x or %x'%(m0,m1))
+        if s.map==m0: s.aside(); p.run('',13*_); s.bad.clear(); s.leave(k=k0); s.loaded(); p.run('',10)
+        else: s.fight(lim=900); s.story(); s.map==m1 and doors(k1)
+    need(ok(),'through %x'%m1)
+def bombs():          # a time bomb at every computer of this room; item in hand: $0648, chosen twice it goes back into the box
+    for a in range(6):
+        T=[t for t in sorted({o['t'] for o in s.objects() if o['pc']>>8==0x93db and o['f']&0x8000}) if not any(o['pc']==0x93db33 and abs(o['t'][0]-t[0])<=2 for o in s.objects())]
+        if not T: return
+        if a: s.fight(lim=1200); s.story()
+        for t in T:
+            s.bad.clear(); C=[q for q in s.reach() if abs(q[0]-t[0])<=1 and t[1]<q[1]<=t[1]+3]
+            if s.w(0x648)!=0x48: s.box('Item','Time')
+            if C and s.w(0x648)==0x48: s.go(min(C,key=lambda q:(q[1],abs(q[0]-t[0])))); p.run('up',14); p.run('',6); p.run('x',5); p.run('',50); s.story(); p.run('',60)
+    need(False,'the bombs')
+def stern():          # from the right side of the rear deck to the upper deck: a step that takes a jump
+    s.bad.clear(); s.go((46,3)); p.run('up b',30); p.run('up',30); p.run('',40); s.loaded(); need(s.map==0x28b,'the upper deck')
+@leg
+def airship():          # seven computers
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); doors(14); s.chat(); s.story(); longscene(idle=300); need(have('Time Bomb'),'the bombs'); bombs()
+    doors(1); across(0x28b,10,0x290,0,lambda:s.map==0x28b and s.pos[0]>=30); doors(2,3,1); need(s.map==0x294,'the lower machine room'); bombs(); s.story(); doors(0,0,0); need(s.map==0x28e,'the upper machine room'); bombs(); doors(0,2,1,1); need(s.map==0x28d,'the bow'); bombs(); doors(1,5,6,3,3); need(s.map==0x28c,'the rear deck'); stern()
+    doors(8); across(0x28b,8,0x291,1,lambda:s.map==0x28b and s.pos[0]>=49); doors(16); need(s.map==0x293,'the right wing'); s.chat(); s.story(); bombs(); doors(0); across(0x28b,12,0x291,0,lambda:s.map==0x28b and s.pos[0]<49); doors(3,4); need(s.map==0x295,'inside again')
+@leg
+def berugasend():          # the bombs go off; Beruga and his propeller; the gull to Airs Rock
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); doors(4); longscene(idle=400); doors(1); longscene(idle=700); need(s.map==0x28c,'the stern'); g=[o for o in s.objects() if o['pc']==0x93d241]; need(g and s.talk(g[0]['a']),'the gull'); s.story(); longscene(idle=900); need(s.map==0x209,'Airs Rock'); s.chat(); s.story()
+@leg
+def homeward():          # by sea to South America, to the hole he once came out of; the hero's arms; Columbus
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); thru(0); outside(); O=s.px[0]//4096*4096; walk(118,164); slide((1898+O,2640)); p.run('right',50); slide((1998+O,2650))
+    for _ in range(20): p.run('down',8)
+    need(onsea(),'on the ship'); boat((222,159)); land(0x3ab); s.story(lim=900); s.bad.clear(); s.go((28,3)); p.run('up',60); s.loaded(); outside(); p.run('left',60)          # at once: beside the port the town draws him in
+    far(208,143)
+    need(s.map==2,'the way to the hole'); upinto(74); need(s.map==0x128,'the hole')
+    TN.ANSWER=dict(TN.ANSWER,**{'Are you going':'down'}); s.story(); s.chat(); s.story(); longscene(idle=400); need(take('Weapon','ero'),'the Hero Pike'); need(s.box('Armor','Hero'),'the Hero Armor'); p.save('hole')
+    for q in ((49,8),(47,8),(52,8)):
+        p.load('hole'); s.bad.clear(); s.go(q); p.run('down',30); p.run('down b',30); p.run('down',40); p.run('',120)
+        if s.map!=0x128: break
+    need(s.map!=0x128,'down the hole'); s.loaded(); s.story(); longscene(idle=500); need(s.map==0x127,'the Underworld')
+@leg
+def gaiastone():          # home; what the Elder has to show
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); p.save('under')
+    for k in (0,3,2,1):          # beside the hole he is easily drawn back in
+        p.load('under'); s.bad.clear(); s.leave(k=k); s.loaded(); p.run('',60)
+        if s.map==3: world(0)
+        if s.map==0xa: break
+    need(s.map==0xa,'Crysta'); s.story(); doors(2); s.chat(); s.story(); doors(1,2); s.chat(); s.story(); longscene(idle=400); doors(0,0,0); longscene(idle=500); need(s.map==0x282,'the Gaia Stone')
+def gaiahp(): return s.w(0x1102a+0x1040)
+@leg
+def darkgaia():          # the endless path; the first Dark Gaia: from the side points of the star every blow that meets his orb sends it back; 540 in all, about 20 each
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); m=s.map
+    for _ in range(200):
+        if s.map!=m: break
+        p.run('up',40); p.run('a',4); p.run('',20)
+    need(s.map==0x280,'Dark Gaia'); t=p.f
+    while gaiahp()==0 and p.f-t<3000: p.run('',12)
+    t=k0=p.f; n=0; last=gaiahp(); P=((88,925),(168,925))
+    while s.map==0x280 and p.f-t<150000:
+        x,y=P[n%2]; dx,dy=x-s.px[0],y-s.px[1]
+        if abs(dx)>6 or abs(dy)>6: p.run(('right' if dx>0 else 'left') if abs(dx)>abs(dy) else ('down' if dy>0 else 'up'),3)
+        else: p.run('up',2); p.run('a',3); p.run('',7)
+        h=gaiahp()
+        if h!=last: last=h; k0=p.f
+        if last==0 or last>3000: break
+        if p.f-k0>3000: n+=1; k0=p.f
+    need(last==0 or s.map!=0x280,'the first Dark Gaia, %d left'%last); t=p.f
+    while s.map==0x280 and p.f-t<6000: p.run('',30); s.boxed() and s.story()
+    need(s.map==0x281,'the second one')
+@leg
+def darkgaia2():          # 972. He keeps 60 dots above the hero: lure him down from the bottom edge, run up to him, quick blows. Below level 32 each takes 1 to 5
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); t=p.f; O=lambda:next((o for o in s.objects() if o['a']==0x1040),None)
+    while gaiahp()==0 and p.f-t<4000: p.run('',12)
+    t=p.f; last=lg=gaiahp()
+    while s.map==0x281 and p.f-t<400000:
+        o=O(); h=gaiahp()
+        if h==0 or h>3000 or o is None: break
+        if lg-h>=100: s.log('Dark Gaia',h,p.f-t); lg=h
+        d=min(max(o['x']-8,64),176)-s.px[0]
+        if o['y']<118 or abs(d)>40: p.run('down' if s.px[1]<192 else ('right' if d>0 else 'left') if abs(d)>6 else '',3); continue
+        p.run('up',4); p.run('',2)
+        for _ in range(14):
+            o=O()
+            if o is None or s.px[1]-o['y']<=28: break
+            d=o['x']-8-s.px[0]; p.run('up'+(' right' if d>5 else ' left' if d<-5 else ''),3)
+        p.run('a',3); p.run('',6)
+    need(gaiahp()==0 or s.map!=0x281,'Dark Gaia'); t=p.f; guarded(False)
+    while s.map==0x281 and p.f-t<12000: p.run('a',4); p.run('',26)
+    need(s.map==0xa,'Crysta once more')
+@leg
+def theend():          # Yomi, Light Gaia, the last day, the dream, the staff, a knock at the door
+    guarded(False); t=p.f
+    while s.map!=0x14 and p.f-t<40000: p.run('a',4); p.run('',26)
+    need(s.map==0x14,"Elle's room"); p.run('',300); s.story(); s.chat(); s.story(); doors(0,0); s.chat(); s.story(); doors(2,1,1,0); need(s.map==0xf,'his room'); s.bad.clear(); s.go((18,6)); p.run('',150); need(s.busy(),'to bed'); t=p.f
+    while s.map!=0x26 and p.f-t<15000: p.run('a',4); p.run('',26)
+    need(s.map==0x26,'the dream'); t=p.f
+    while s.map!=0x1f7 and p.f-t<40000: p.run('',60)
+    need(s.map==0x1f7,'the knock'); p.run('',6000)
 if __name__=='__main__':
     TRIES=int(os.environ.get('TRIES',3)); kind=sys.argv[1]; first=sys.argv[2] if len(sys.argv)>2 else None; last=sys.argv[3] if len(sys.argv)>3 else None
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0

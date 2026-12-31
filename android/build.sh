@@ -21,7 +21,7 @@ cmake --build "$W/native" -j"$J"
 P="$W/project"; rm -rf "$P"; mkdir -p "$P"; cp -r "$here"/{app,build.gradle,settings.gradle,gradle.properties} "$P"; M="$P/app/src/main"
 mkdir -p "$M/jniLibs/$ABI" "$M/res/drawable" "$M/assets"; cp -r "$sdl/android-project/app/src/main/java/org" "$M/java/"
 "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded -o "$M/jniLibs/$ABI/libmain.so" "$W/native/libmain.so"
-cp "${ICON:?a png}" "$M/res/drawable/icon.png"
+cp "$here/icons/$g.xml" "$M/res/drawable/icon_art.xml"; cp "$here/icons/$g.xml" "$M/res/drawable/icon.xml"          # our own drawings; before Android 8 the drawing itself
 # what lies beside the program in the other packages (fonts, pictures, shaders, mods): taken from a finished Linux build
 for d in assets i18n mods licenses; do [ -d "${DATA:?a finished build folder}/$d" ] && cp -r "$DATA/$d" "$M/assets/$d"; done
 cp -r "$here/../licenses/." "$M/assets/licenses/"; cp "$sdl/LICENSE.txt" "$M/assets/licenses/LICENSE-SDL2.txt"
