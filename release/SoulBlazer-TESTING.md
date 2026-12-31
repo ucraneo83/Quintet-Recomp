@@ -1,8 +1,8 @@
-# Soul Blazer 1.2.0-rc30: what to test
+# Soul Blazer 1.2.0-rc31: what to test
 
 ## Please try
 
-1. The start screen is new: choose the ROM, import a save, skip the screen and bring it back (settings menu, PICTURE). Is everything easy to find?
+1. The start screen is new: choose the ROM, skip the screen and bring it back (settings menu, PICTURE). Is everything easy to find?
 1. If you have a second controller: connect it beside the first one. Both should play. Does the menu open with Select + Start held for a second?
 1. Save with the Master, answer Yes, make a save state while you still stand there, load it and press buttons: the game must go on.
 1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.

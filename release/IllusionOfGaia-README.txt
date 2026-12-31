@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 27, 1.1.0-rc27, 2026-12-31: Windows B2A0F485, Linux/Steam Deck 59C041FE
+    New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. No line of another place in the last row of the wide picture (a grey line in the Inca ruins).
   Build 26, 1.1.0-rc26, 2026-12-31: Windows 50D62824, Linux/Steam Deck FEE74773
     New: When GOD MODE is on, the start says so: it is kept from one start to the next. RENDERER says AUTO as in the other two games (settings kept from an older build still say OPENGL, which is the same); a PC whose OpenGL does not start gets its picture another way instead of an ended game.
   Build 25, 1.1.0-rc25, 2026-12-31: Windows CA4015A3, Linux/Steam Deck 32B5DEE5

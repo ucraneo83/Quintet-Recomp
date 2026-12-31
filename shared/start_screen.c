@@ -33,7 +33,6 @@ static struct {
   int row_y[40], row_h, rows;        /* what a finger or the mouse can hit */
   int by; uint32_t by_t, dir_t, hold_t, step_t; int way, hold;
   int touch, cx;                     /* made for fingers; the middle and width of the column being drawn */
-  int saves;                         /* the list is for a save, not for the ROM */
   const char *note; int bad;         /* what just happened; bad: it went wrong */
   int quit, play;
 } S;
@@ -111,11 +110,9 @@ static const char *Fit(const char *s, int chars, int end) {
   return o;
 }
 static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
-enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
-/* A game without a save file (ActRaiser 2 keeps none) has no line IMPORT SAVE. */
-static int Lacks(int i) { return i == L_SAVE && !S.g->save_file; }
+enum { L_PLAY, L_ROM, L_EXIT, L_SKIP, L_OK, L_N };
 static void DrawStart(void) {
-  const int n = L_N - (S.g->save_file == NULL);
+  const int n = L_N;
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
   const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
@@ -137,11 +134,9 @@ static void DrawStart(void) {
   if (side) S.cx = S.w - 124;
   Row(L_PLAY, y, "PLAY", S.state == 1, -1);
   Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-  S.row_y[L_SAVE] = -1000;
-  if (!Lacks(L_SAVE)) Row(L_SAVE, y + step * 2, "IMPORT SAVE", 1, -1);
-  Row(L_EXIT, y + step * (n - 3), "EXIT GAME", 1, -1);
-  Row(L_SKIP, y + step * (n - 2), "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-  Row(L_OK, y + step * (n - 1), UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
+  Row(L_EXIT, y + step * 2, "EXIT GAME", 1, -1);
+  Row(L_SKIP, y + step * 3, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
+  Row(L_OK, y + step * 4, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
   S.cx = left;
 #ifdef __ANDROID__
   Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -157,7 +152,7 @@ static void DrawFiles(void) {
   S.cx = S.w / 2;
   const QmPalette *p = S.g->palette;
   const int lines = Lines(), chars = S.w / 8 - 4, pitch = Pitch();
-  Mid(8, Tr(S.saves ? "IMPORT SAVE" : "CHOOSE ROM"), Col(p->title), 1);
+  Mid(8, Tr("CHOOSE ROM"), Col(p->title), 1);
   Mid(20, Fit(S.dir[0] ? S.dir : Tr("DRIVES"), S.w / 8 - 2, 1), Col(p->dim), 1);
   if (S.at < S.top) S.top = S.at;
   if (S.at >= S.top + lines) S.top = S.at - lines + 1;
@@ -175,14 +170,13 @@ static void DrawFiles(void) {
     if (S.top > 0) Fill(S.w / 2 - k, 30 + k, 2 * k + 1, 1, Col(p->title));
     if (S.top + lines < S.n) Fill(S.w / 2 - k, S.h - 31 - k, 2 * k + 1, 1, Col(p->title));
   }
-  Mid(S.h - 24, Tr(S.saves ? "FOLDERS AND SAVES (.SRM .SAV)" : "FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
+  Mid(S.h - 24, Tr("FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
   Mid(S.h - 13, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
 }
 
 /* ── Files ── */
 static int IsRom(const char *n) {
   const size_t l = strlen(n);
-  if (S.saves) return l > 4 && (!SDL_strcasecmp(n + l - 4, ".srm") || !SDL_strcasecmp(n + l - 4, ".sav"));
   return l > 4 && (rom_zip_is_rom_name((const uint8_t *)n, l) || !SDL_strcasecmp(n + l - 4, ".zip"));
 }
 static int Before(const void *a, const void *b) { const Entry *x = a, *y = b; return x->dir != y->dir ? y->dir - x->dir : SDL_strcasecmp(x->name, y->name); }
@@ -252,36 +246,6 @@ static void Take(const char *path) {
   if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = L_PLAY; }
   else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", Base(path)); S.sel = L_ROM; }
 }
-/* A save of the same game from elsewhere. The present one stays beside it as ...before. */
-static void Import(const char *path) {
-  FILE *f = Open(path), *o;
-  uint8_t *d = malloc(S.g->save_size + 1);
-  const size_t n = f && d ? fread(d, 1, S.g->save_size + 1, f) : 0;
-  char tmp[300], old[300];
-  if (f) fclose(f);
-  S.sel = L_SAVE; S.bad = 1;
-  S.note = "THIS IS NOT A SAVE OF THE GAME";
-  if (n == S.g->save_size) {
-    S.note = "THE SAVE COULD NOT BE STORED";
-    char dir[256]; snprintf(dir, sizeof dir, "%s", S.g->save_file); char *b = (char *)Base(dir);
-#ifdef _WIN32
-    if (b > dir) { b[-1] = 0; CreateDirectoryA(dir, NULL); }
-#else
-    if (b > dir) { b[-1] = 0; mkdir(dir, 0755); }
-#endif
-    snprintf(old, sizeof old, "%s.before", S.g->save_file);
-    if ((f = fopen(S.g->save_file, "rb")) != NULL) {
-      uint8_t *k = malloc(S.g->save_size);
-      const size_t m = k ? fread(k, 1, S.g->save_size, f) : 0;
-      fclose(f);
-      if ((o = SafeOpen(tmp, sizeof tmp, old, "wb")) != NULL) { fwrite(k, 1, m, o); if (!SafeClose(o, tmp, old)) { free(k); free(d); return; } }
-      else { free(k); free(d); return; }
-      free(k);
-    }
-    if ((o = SafeOpen(tmp, sizeof tmp, S.g->save_file, "wb")) != NULL) { fwrite(d, 1, n, o); if (SafeClose(o, tmp, S.g->save_file)) { S.note = f ? "SAVE TAKEN, THE OLD ONE IS KEPT" : "SAVE TAKEN"; S.bad = 0; } }
-  }
-  free(d);
-}
 static void Files(void) {
 #ifdef __ANDROID__
   StartScreen_AndroidPick();          /* the phone has its own list; the answer comes to Picked() */
@@ -302,8 +266,7 @@ static void Picked(void) {
   if (!StartScreen_AndroidPicked(&path, &name)) return;
   S.note = NULL;
   if (!path[0]) { static char why[80]; snprintf(why, sizeof why, "%s", name); if (why[0]) { S.note = why; S.bad = 1; } return; }
-  if (S.saves) Import(path);
-  else if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
+  if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
   else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", name); if (S.state == 1) { S.note = "ANOTHER FILE, THE ROM STAYS"; S.bad = 1; } }
   remove(path);
 }
@@ -331,13 +294,12 @@ static void Accept(void) {
     snprintf(p, sizeof p, "%s%s%s", S.dir, n && S.dir[n - 1] != kSlash ? (char[2]){ kSlash, 0 } : "", S.e[S.at].name);
     if (strlen(p) >= kPath) return;
     if (S.e[S.at].dir) { snprintf(S.dir, sizeof S.dir, "%s", p); List(); }
-    else { S.page = 0; if (S.saves) Import(p); else Take(p); }
+    else { S.page = 0; Take(p); }
     return;
   }
   switch (S.sel) {
   case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
-  case L_ROM: S.saves = 0; S.note = NULL; Files(); break;
-  case L_SAVE: if (S.g->save_file) { S.saves = 1; S.note = NULL; Files(); } break;
+  case L_ROM: S.note = NULL; Files(); break;
   case L_EXIT: S.quit = 1; break;
   case L_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
   case L_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
@@ -346,7 +308,7 @@ static void Accept(void) {
 static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 static void Move(int d) {
   if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Lacks(S.sel));
+  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
 }
 /* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 static int Mine(int src) {
@@ -406,7 +368,7 @@ static void Event(const SDL_Event *e, const SDL_Rect *at) {
     if (e->button.button == SDL_BUTTON_LEFT && at->w > 0 && at->h > 0) Tap((e->button.x - at->x) * S.w / at->w, (e->button.y - at->y) * S.h / at->h);
     break;
   case SDL_MOUSEWHEEL: if (S.page && e->wheel.y) Move(e->wheel.y > 0 ? -3 : 3); break;
-  case SDL_DROPFILE: S.page = 0; S.saves = 0; Take(e->drop.file); SDL_free(e->drop.file); break;
+  case SDL_DROPFILE: S.page = 0; Take(e->drop.file); SDL_free(e->drop.file); break;
   default: break;
   }
 }

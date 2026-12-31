@@ -70,12 +70,12 @@ index 380b811..36f3ef3 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..afcaee5 100644
+index 6e8bf73..556d163 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc25
++0.2.0-rc26
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -492,7 +492,7 @@ index 497518b..cc9525d 100644
      .snapshot_preflight = &snes_beam_frame_driver_state_preflight,
  };
 diff --git a/src/main.c b/src/main.c
-index a39224d..6646b9e 100644
+index a39224d..65f32f6 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -25,9 +25,22 @@
@@ -518,7 +518,7 @@ index a39224d..6646b9e 100644
  #include "snesrecomp_rom_identity.h"  /* generated from rom_identity.txt */
  
  #ifndef __ANDROID__
-@@ -43,17 +56,125 @@
+@@ -43,17 +56,126 @@
  #define SNES_GAME_VERSION "dev"
  #endif
  
@@ -592,7 +592,7 @@ index a39224d..6646b9e 100644
 +};
 +
 +/* The start screen. */
-+static const StartGame kStart = { "TERRANIGMA", SNES_GAME_VERSION, "Terranigma (Europe, English)", 0x974523FFu, "saves/save.srm", 8192, 0x2120D6, 0x4A49D6, &kPalette, NULL };
++static const StartGame kStart = { "TERRANIGMA", SNES_GAME_VERSION, "Terranigma (Europe, English)", 0x974523FFu, 0x2120D6, 0x4A49D6, &kPalette, NULL };
 +int Terra_StartScreen(const char *known, char *rom, size_t cap) { return StartScreen_Run(&kStart, known, rom, cap); }
 +int Terra_StartSkipped(const char *known) { return StartScreen_Skipped(&kStart, known); }
 +static const QmGame kMenu = {
@@ -631,6 +631,7 @@ index a39224d..6646b9e 100644
 +        }
 +    }
 +    const unsigned hp = GodWord(0x65d), most = GodWord(0x657);
++    if (g_ram[0x66d] & 0x80) g_ram[0x66d] &= 0x7F;          /* the curse of death: a count, no loss of health. As the game's Holy Water does it */
 +    if (hp && hp < most && most < 1000) { g_ram[0x65d] = (uint8_t)most; g_ram[0x65e] = (uint8_t)(most >> 8); }
 +}
 +static void TerranigmaBeginFrame(unsigned number)
@@ -647,7 +648,7 @@ index a39224d..6646b9e 100644
  }
  
  static const SnesDesktopHostGame kGameHost = {
-@@ -71,6 +192,15 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -71,6 +193,15 @@ static const SnesDesktopHostGame kGameHost = {
      .native_widescreen   = 1,
      .prepare_frame       = &TerranigmaPrepareFrame,
      .window_base_width   = &TerranigmaWindowBaseWidth,
@@ -663,7 +664,7 @@ index a39224d..6646b9e 100644
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -81,5 +211,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -81,5 +212,7 @@ static const SnesDesktopHostGame kGameHost = {
  #endif
  int main(int argc, char **argv)
  {
@@ -730,10 +731,10 @@ index 0000000..66058b9
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..c7101f6
+index 0000000..dcb656e
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1253 @@
+@@ -0,0 +1,1267 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -1001,6 +1002,20 @@ index 0000000..c7101f6
 +  Load();
 +  if (!G || !WideGet()) return kQmShape_4x3;
 +  return g_shape == kQmShape_4x3 ? kQmShape_Auto : g_shape;   /* the launcher made it wide again */
++}
++/* As PadLayout.java places it. QM_TOUCH=1: for tests without a phone. */
++int Qm_MenuButtonRight(int w, int h) {
++#ifdef __ANDROID__
++  int Qm_AndroidTouch(void);
++  const int touch = Qm_AndroidTouch();
++#else
++  static int touch = -1;
++  if (touch < 0) touch = getenv("QM_TOUCH") != NULL;
++#endif
++  if (!touch || w < h * 1.15) return 0;
++  const double side = w * 3.0 > h * 4.0 ? (w - h / .75) / 2 : 0, k = (side > .41 * h ? side : .41 * h) - .02 * h, n = k < .42 * h ? k : .42 * h;
++  const double c = side > n + .02 * h ? side : n + .02 * h;
++  return (int)((c - n) / 2 + .122 * h + .5);
 +}
 +double Qm_ShapeAspect(void) {
 +  static const double a[kQmShape_Count] = { 0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 21.0 / 9.0 };
@@ -1989,10 +2004,10 @@ index 0000000..c7101f6
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..00adcdb
+index 0000000..a7f8024
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,83 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -2064,6 +2079,8 @@ index 0000000..00adcdb
 +void Qm_Frame(void);                 /* once per simulated frame */
 +void Qm_Save(void);                  /* after the game changed one of its own settings */
 +
++/* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
++int    Qm_MenuButtonRight(int w, int h);
 +int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
 +double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
 +
@@ -2076,10 +2093,10 @@ index 0000000..00adcdb
 +int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..359c8cd
+index 0000000..925d4aa
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,505 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -2115,7 +2132,6 @@ index 0000000..359c8cd
 +  int row_y[40], row_h, rows;        /* what a finger or the mouse can hit */
 +  int by; uint32_t by_t, dir_t, hold_t, step_t; int way, hold;
 +  int touch, cx;                     /* made for fingers; the middle and width of the column being drawn */
-+  int saves;                         /* the list is for a save, not for the ROM */
 +  const char *note; int bad;         /* what just happened; bad: it went wrong */
 +  int quit, play;
 +} S;
@@ -2193,11 +2209,9 @@ index 0000000..359c8cd
 +  return o;
 +}
 +static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
-+enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
-+/* A game without a save file (ActRaiser 2 keeps none) has no line IMPORT SAVE. */
-+static int Lacks(int i) { return i == L_SAVE && !S.g->save_file; }
++enum { L_PLAY, L_ROM, L_EXIT, L_SKIP, L_OK, L_N };
 +static void DrawStart(void) {
-+  const int n = L_N - (S.g->save_file == NULL);
++  const int n = L_N;
 +  const QmPalette *p = S.g->palette;
 +  /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
 +  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
@@ -2219,11 +2233,9 @@ index 0000000..359c8cd
 +  if (side) S.cx = S.w - 124;
 +  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
 +  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-+  S.row_y[L_SAVE] = -1000;
-+  if (!Lacks(L_SAVE)) Row(L_SAVE, y + step * 2, "IMPORT SAVE", 1, -1);
-+  Row(L_EXIT, y + step * (n - 3), "EXIT GAME", 1, -1);
-+  Row(L_SKIP, y + step * (n - 2), "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-+  Row(L_OK, y + step * (n - 1), UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
++  Row(L_EXIT, y + step * 2, "EXIT GAME", 1, -1);
++  Row(L_SKIP, y + step * 3, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
++  Row(L_OK, y + step * 4, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
 +  S.cx = left;
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -2239,7 +2251,7 @@ index 0000000..359c8cd
 +  S.cx = S.w / 2;
 +  const QmPalette *p = S.g->palette;
 +  const int lines = Lines(), chars = S.w / 8 - 4, pitch = Pitch();
-+  Mid(8, Tr(S.saves ? "IMPORT SAVE" : "CHOOSE ROM"), Col(p->title), 1);
++  Mid(8, Tr("CHOOSE ROM"), Col(p->title), 1);
 +  Mid(20, Fit(S.dir[0] ? S.dir : Tr("DRIVES"), S.w / 8 - 2, 1), Col(p->dim), 1);
 +  if (S.at < S.top) S.top = S.at;
 +  if (S.at >= S.top + lines) S.top = S.at - lines + 1;
@@ -2257,14 +2269,13 @@ index 0000000..359c8cd
 +    if (S.top > 0) Fill(S.w / 2 - k, 30 + k, 2 * k + 1, 1, Col(p->title));
 +    if (S.top + lines < S.n) Fill(S.w / 2 - k, S.h - 31 - k, 2 * k + 1, 1, Col(p->title));
 +  }
-+  Mid(S.h - 24, Tr(S.saves ? "FOLDERS AND SAVES (.SRM .SAV)" : "FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
++  Mid(S.h - 24, Tr("FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
 +  Mid(S.h - 13, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
 +}
 +
 +/* ── Files ── */
 +static int IsRom(const char *n) {
 +  const size_t l = strlen(n);
-+  if (S.saves) return l > 4 && (!SDL_strcasecmp(n + l - 4, ".srm") || !SDL_strcasecmp(n + l - 4, ".sav"));
 +  return l > 4 && (rom_zip_is_rom_name((const uint8_t *)n, l) || !SDL_strcasecmp(n + l - 4, ".zip"));
 +}
 +static int Before(const void *a, const void *b) { const Entry *x = a, *y = b; return x->dir != y->dir ? y->dir - x->dir : SDL_strcasecmp(x->name, y->name); }
@@ -2334,36 +2345,6 @@ index 0000000..359c8cd
 +  if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = L_PLAY; }
 +  else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", Base(path)); S.sel = L_ROM; }
 +}
-+/* A save of the same game from elsewhere. The present one stays beside it as ...before. */
-+static void Import(const char *path) {
-+  FILE *f = Open(path), *o;
-+  uint8_t *d = malloc(S.g->save_size + 1);
-+  const size_t n = f && d ? fread(d, 1, S.g->save_size + 1, f) : 0;
-+  char tmp[300], old[300];
-+  if (f) fclose(f);
-+  S.sel = L_SAVE; S.bad = 1;
-+  S.note = "THIS IS NOT A SAVE OF THE GAME";
-+  if (n == S.g->save_size) {
-+    S.note = "THE SAVE COULD NOT BE STORED";
-+    char dir[256]; snprintf(dir, sizeof dir, "%s", S.g->save_file); char *b = (char *)Base(dir);
-+#ifdef _WIN32
-+    if (b > dir) { b[-1] = 0; CreateDirectoryA(dir, NULL); }
-+#else
-+    if (b > dir) { b[-1] = 0; mkdir(dir, 0755); }
-+#endif
-+    snprintf(old, sizeof old, "%s.before", S.g->save_file);
-+    if ((f = fopen(S.g->save_file, "rb")) != NULL) {
-+      uint8_t *k = malloc(S.g->save_size);
-+      const size_t m = k ? fread(k, 1, S.g->save_size, f) : 0;
-+      fclose(f);
-+      if ((o = SafeOpen(tmp, sizeof tmp, old, "wb")) != NULL) { fwrite(k, 1, m, o); if (!SafeClose(o, tmp, old)) { free(k); free(d); return; } }
-+      else { free(k); free(d); return; }
-+      free(k);
-+    }
-+    if ((o = SafeOpen(tmp, sizeof tmp, S.g->save_file, "wb")) != NULL) { fwrite(d, 1, n, o); if (SafeClose(o, tmp, S.g->save_file)) { S.note = f ? "SAVE TAKEN, THE OLD ONE IS KEPT" : "SAVE TAKEN"; S.bad = 0; } }
-+  }
-+  free(d);
-+}
 +static void Files(void) {
 +#ifdef __ANDROID__
 +  StartScreen_AndroidPick();          /* the phone has its own list; the answer comes to Picked() */
@@ -2384,8 +2365,7 @@ index 0000000..359c8cd
 +  if (!StartScreen_AndroidPicked(&path, &name)) return;
 +  S.note = NULL;
 +  if (!path[0]) { static char why[80]; snprintf(why, sizeof why, "%s", name); if (why[0]) { S.note = why; S.bad = 1; } return; }
-+  if (S.saves) Import(path);
-+  else if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
++  if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
 +  else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", name); if (S.state == 1) { S.note = "ANOTHER FILE, THE ROM STAYS"; S.bad = 1; } }
 +  remove(path);
 +}
@@ -2413,13 +2393,12 @@ index 0000000..359c8cd
 +    snprintf(p, sizeof p, "%s%s%s", S.dir, n && S.dir[n - 1] != kSlash ? (char[2]){ kSlash, 0 } : "", S.e[S.at].name);
 +    if (strlen(p) >= kPath) return;
 +    if (S.e[S.at].dir) { snprintf(S.dir, sizeof S.dir, "%s", p); List(); }
-+    else { S.page = 0; if (S.saves) Import(p); else Take(p); }
++    else { S.page = 0; Take(p); }
 +    return;
 +  }
 +  switch (S.sel) {
 +  case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
-+  case L_ROM: S.saves = 0; S.note = NULL; Files(); break;
-+  case L_SAVE: if (S.g->save_file) { S.saves = 1; S.note = NULL; Files(); } break;
++  case L_ROM: S.note = NULL; Files(); break;
 +  case L_EXIT: S.quit = 1; break;
 +  case L_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
 +  case L_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
@@ -2428,7 +2407,7 @@ index 0000000..359c8cd
 +static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 +static void Move(int d) {
 +  if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-+  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Lacks(S.sel));
++  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
 +}
 +/* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 +static int Mine(int src) {
@@ -2488,7 +2467,7 @@ index 0000000..359c8cd
 +    if (e->button.button == SDL_BUTTON_LEFT && at->w > 0 && at->h > 0) Tap((e->button.x - at->x) * S.w / at->w, (e->button.y - at->y) * S.h / at->h);
 +    break;
 +  case SDL_MOUSEWHEEL: if (S.page && e->wheel.y) Move(e->wheel.y > 0 ? -3 : 3); break;
-+  case SDL_DROPFILE: S.page = 0; S.saves = 0; Take(e->drop.file); SDL_free(e->drop.file); break;
++  case SDL_DROPFILE: S.page = 0; Take(e->drop.file); SDL_free(e->drop.file); break;
 +  default: break;
 +  }
 +}
@@ -2625,10 +2604,10 @@ index 0000000..359c8cd
 +}
 diff --git a/src/start_screen.h b/src/start_screen.h
 new file mode 100755
-index 0000000..fc33d5d
+index 0000000..56f079a
 --- /dev/null
 +++ b/src/start_screen.h
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,22 @@
 +/* start_screen.h - our own start screen: the game's name, a drawn cartridge, is the ROM there, PLAY, CHOOSE ROM, EXIT GAME.
 + * In place of recomp-ui's launcher. (PolyForm Noncommercial 1.0.0) */
 +#ifndef START_SCREEN_H
@@ -2641,8 +2620,6 @@ index 0000000..fc33d5d
 +  const char *version;               /* 0.2.0-rc23, small in the corner */
 +  const char *rom_name;              /* Terranigma (Europe, English) */
 +  uint32_t rom_crc;                  /* CRC-32 of the ROM without a copier's 512 bytes; the same as ROM_ZIP_CRC */
-+  const char *save_file;             /* the game's battery memory, from the program's folder: saves/save.srm; NULL: no import */
-+  size_t save_size;
 +  uint32_t label, stripe;            /* the cartridge's colours, 0xRRGGBB */
 +  const QmPalette *palette;
 +  const char *(*translate)(const char *english);
@@ -3095,7 +3072,7 @@ index 0000000..31fc7d4
 +void TerraSpeedSet(int fifty);
 +extern int g_terraSpeedMenu, g_terraSpeedBase;   /* choice (-1 none) and the mod's state when it was made */
 diff --git a/src/terranigma_widescreen.c b/src/terranigma_widescreen.c
-index 1599bfd..03bc9cb 100644
+index 1599bfd..2f08b60 100644
 --- a/src/terranigma_widescreen.c
 +++ b/src/terranigma_widescreen.c
 @@ -22,7 +22,9 @@
@@ -3266,12 +3243,13 @@ index 1599bfd..03bc9cb 100644
      for (unsigned t = 0; t < 1024; t++) {
          unsigned a = base + t * 16;
          if (a + 16 > 0x8000) break;
-@@ -148,58 +189,38 @@ static int FindBlankTile(const Ppu *ppu)
+@@ -148,58 +189,50 @@ static int FindBlankTile(const Ppu *ppu)
      return -1;
  }
  
 -static int WorldTile(uint32_t tx, uint32_t ty, uint16_t *out)
-+static int WorldTile(int k, int tx, int ty, uint16_t *out)
++/* A tile of one colour: it looks the same mirrored (the inn of Loire has it both ways along one edge). */
++static int PlainTile(const Ppu *ppu, int bg, uint16_t entry)
  {
 -    unsigned W = LW(kLayerD + 0x26) >> 4;
 -    unsigned mp = LW(kLayerD + 0x32), mask = LW(kLayerD + 0x62), td = LW(kLayerD + 0x3A);
@@ -3281,15 +3259,22 @@ index 1599bfd..03bc9cb 100644
 -    unsigned mid = LW(a) & 0x1FF;
 -    unsigned t = (td + mid * 8 + ((tx & 1) ? 2 : 0) + ((ty & 1) ? 4 : 0)) & 0x1FFFF;
 -    *out = (uint16_t)LW(t);
--    return 1;
--}
--
++    const uint16_t *vram = PpuRenderVram(ppu);
++    const unsigned a = (unsigned)PPU_bgTileAdr(ppu, bg) + (entry & 0x3FFu) * 16;
++    for (unsigned i = 0; i < 16; i++) {
++        const uint16_t v = vram[(a + i) & 0x7fff], w = vram[(a + (i & 8)) & 0x7fff];
++        if (v != w || ((v & 0xFF) != 0 && (v & 0xFF) != 0xFF) || ((v >> 8) != 0 && (v >> 8) != 0xFF)) return 0;
++    }
+     return 1;
+ }
+ 
 -/* Sichtbarer Bereich der Karte in 8x8-Kacheln: Kamera darf von 0 bis [$826]-[$828], das Bild
 - * ist 256 breit. Raeume liegen als Nebeneinander in einer Karte; ausserhalb ist ein anderer Raum. */
 -static int s_lo, s_hi;   /* erlaubter Kachelbereich [lo,hi) dieses Frames */
 -
 -static void ComputeVisible(unsigned camx)
--{
++static int WorldTile(int k, int tx, int ty, uint16_t *out)
+ {
 -    int mapw = (int)(LW(kLayerD + 0x26) >> 4) * 2;
 -    int w26 = (int)LW(kLayerD + 0x26), w28 = (int)LW(kLayerD + 0x28);
 -    if (w26 <= w28) {                       /* Raum: Kamera fest, Raum = ein Bild breit */
@@ -3351,7 +3336,7 @@ index 1599bfd..03bc9cb 100644
      return kWsShadowExact;
  }
  
-@@ -258,7 +279,7 @@ static void Bg3RestoreBorder(Ppu *ppu)
+@@ -258,7 +291,7 @@ static void Bg3RestoreBorder(Ppu *ppu)
  /* Wie snes_beam_frame_driver_draw_ppu_frame(), aber mit dem BG3-Eingriff NACH
   * ppu_rasterRenderBegin (das laedt das aufgezeichnete VRAM des Fields und wuerde ihn
   * sonst ueberschreiben). Ohne aktiven Mod: unveraenderter Framework-Aufruf. */
@@ -3360,37 +3345,21 @@ index 1599bfd..03bc9cb 100644
  {
      if (!s_active || s_policy != kPolicyNatural || !ppu_rasterReplayReady()) {
          snes_beam_frame_driver_draw_ppu_frame();
-@@ -277,63 +298,268 @@ void TerraWsDrawFrame(Ppu *ppu)
+@@ -277,63 +310,389 @@ void TerraWsDrawFrame(Ppu *ppu)
      ppu_rasterRenderEnd(ppu);
  }
  
 -/* Selbsttest: stimmt die Formel mit dem echten VRAM der 32x28 nativen Kacheln? */
 -static int MapMatchesVram(const Ppu *ppu, unsigned camx, unsigned camy)
-+/* The last visible row is black in many scenes: the text layer's frame, hidden by the edge of a television.
-+ * In the wide picture it was a line under the middle part only. Repeat the row above it. */
++/* The last visible row: the game covers it with the text layer's black frame (a television does not show it), so it never looks
++ * after what lies there. In the wide picture it was a black or white line under the middle part, leftovers of other tiles, dots
++ * of a waterfall. The row above it is shown twice instead. */
 +static void LastRow(void)
 +{
 +    Ppu *p = g_ppu;
-+    if (!p || !p->renderBuffer || p->extraLeftRight <= 0 || !(p->extraLeftCur | p->extraRightCur)) return;
-+    uint32_t *last = (uint32_t *)(p->renderBuffer + (size_t)223 * p->renderPitch), *above = (uint32_t *)(p->renderBuffer + (size_t)222 * p->renderPitch);
-+    const int width = 256 + 2 * p->extraLeftRight;
-+    int dark = 0, lit = 0;                    /* lit: columns that are dark here and not in the row above */
-+    for (int x = 0; x < width; x++)
-+        if (!(last[x] & 0xF8F8F8)) { dark++; lit += (above[x] & 0xF8F8F8) != 0; }
-+    if (dark >= 250 && lit >= 64) { memcpy(last, above, sizeof(uint32_t) * (size_t)width); return; }
-+    /* With the frame taken away (Bg3ZeroBorder) the row can lie below the end of the map, where there is nothing but the
-+     * backdrop colour: a white line under Crysta's gate. One colour nearly all along, and not in the row above. */
-+    uint32_t c = 0;
-+    int votes = 0, seen = 0, here = 0, there = 0;
-+    for (int x = 0; x < width; x++) {
-+        if (!((last[x] | above[x]) & 0xF8F8F8)) continue;          /* black sides */
-+        seen++;
-+        if (!votes) c = last[x];
-+        votes += last[x] == c ? 1 : -1;
-+    }
-+    for (int x = 0; x < width; x++) { here += last[x] == c; there += above[x] == c; }
-+    if (seen >= 128 && here * 4 >= seen * 3 && there * 4 < seen)
-+        for (int x = 0; x < width; x++) if (last[x] == c) last[x] = above[x];
++    if (!p || !p->renderBuffer || p->extraLeftRight <= 0) return;
++    memcpy(p->renderBuffer + (size_t)223 * p->renderPitch, p->renderBuffer + (size_t)222 * p->renderPitch,
++           sizeof(uint32_t) * (size_t)(256 + 2 * p->extraLeftRight));
 +}
 +
 +/* The game never shows its backdrop colour (CGRAM 0) at the picture's sides: a black BG3 frame
@@ -3443,6 +3412,123 @@ index 1599bfd..03bc9cb 100644
 +    return in_side * 2 < (x1 - x0) * 224 ? 0 : c;
 +}
 +
++/* A side that goes on in the room's edge tile, but in another colour than the room ends in: the second layer darkens the
++ * room's surroundings and stops at its end (the knight's room in Sylvain Castle: dark grey beside black). The rows of one
++ * colour take the colour of the room's last tile. edge: the screen column where the room begins (left) or ends (right). */
++static void ContinueEdge(const Ppu *ppu, int side, int edge)
++{
++    const int width = 256 + 2 * ppu->extraLeftRight, x0 = side ? edge : 0, x1 = side ? width : edge, in = side ? edge - 8 : edge;
++    static uint32_t fill[224];
++    static uint8_t kind[224];                 /* 1: the side is one colour here, 2: the room's last tile as well */
++    uint32_t c = 0;
++    int votes = 0, differ = 0;
++    if (x0 >= x1 || x0 < 0 || x1 > width || in < 0 || in + 8 > width) return;
++    for (int y = 0; y < 224; y++) {
++        const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++        int x;
++        kind[y] = 0;
++        for (x = x0 + 1; x < x1 && !((row[x] ^ row[x0]) & 0xffffff); x++) { }
++        if (x < x1) continue;
++        kind[y] = 1;
++        for (x = 1; x < 8 && !((row[in + x] ^ row[in]) & 0xffffff); x++) { }
++        if (x < 8) continue;
++        kind[y] = 3;
++        fill[y] = row[in];
++        if (!votes) c = fill[y];
++        votes += fill[y] == c ? 1 : -1;
++        differ += ((row[in] ^ row[x0]) & 0xffffff) != 0;
++    }
++    if (differ < 112) return;
++    int rows = 0, main_colour = 0;            /* nearly all rows end in one colour: a glow at the edge is no pattern to go on */
++    for (int y = 0; y < 224; y++) if (kind[y] == 3) { rows++; main_colour += fill[y] == c; }
++    const int one = main_colour * 4 >= rows * 3;
++    for (int y = 0; y < 224; y++) {
++        uint32_t *row = (uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++        if (kind[y]) for (int x = x0; x < x1; x++) row[x] = kind[y] == 3 && !one ? fill[y] : c;
++    }
++}
++
++/* The one colour that columns x0..x1 show in at least nine of ten rows, 0 if there is none. */
++static uint32_t PlainSide(const Ppu *ppu, int x0, int x1)
++{
++    uint32_t c = 0;
++    int votes = 0, rows = 0;
++    if (x0 < 0 || x1 > 256 + 2 * ppu->extraLeftRight || x0 >= x1) return 0;
++    for (int pass = 0; pass < 2; pass++)
++        for (int y = 0; y < 224; y++) {
++            const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++            const uint32_t v = row[x0] & 0xffffff;
++            int x;
++            for (x = x0 + 1; x < x1 && (row[x] & 0xffffff) == v; x++) { }
++            if (x < x1) continue;
++            if (pass) rows += v == c;
++            else { if (!votes) c = v; votes += v == c ? 1 : -1; }
++        }
++    return rows >= 202 ? c : 0;
++}
++
++/* A room that ends in one plain colour but for a few rows (Yunkou's houses: dark blue, and a water pipe across it): colour and
++ * pipe go on to the end of the picture. x0..x1: the columns beyond the room. */
++static int PlainEdge(Ppu *ppu, int side, int x0, int x1)
++{
++    const int width = 256 + 2 * ppu->extraLeftRight, in = side ? x0 - 1 : x1, step = side ? -1 : 1;
++    uint32_t c = 0;
++    int votes = 0, rows = 0;
++    if (x0 >= x1 || x0 < 0 || x1 > width || in + 15 * step < 0 || in + 15 * step >= width) return 0;
++    for (int pass = 0; pass < 2; pass++)
++        for (int y = 0; y < 223; y++) {
++            const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++            const uint32_t v = row[in] & 0xffffff;
++            int x = 1;
++            if (!pass) { if (!votes) c = v; votes += v == c ? 1 : -1; continue; }
++            while (x < 16 && (row[in + x * step] & 0xffffff) == c) x++;
++            rows += v == c && x == 16;
++        }
++    if (!c || rows < 203) return 0;
++    for (int y = 0; y < 224; y++) {
++        uint32_t *row = (uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++        const uint32_t v = row[in];
++        for (int x = x0; x < x1; x++) row[x] = v;
++    }
++    return 1;
++}
++
++/* An attack that turns the whole picture into one colour (Bloody Mary's flash) leaves two black columns at both ends of the old
++ * picture, and its window reaches the left margin but not the right one: colour, black line, colour, black. Where nearly all
++ * rows show that frame, the colour goes on over it and over both margins. What else is drawn there stays. */
++static int FrameOfOneColour(Ppu *ppu)
++{
++    const int m = ppu->extraLeftRight, width = 256 + 2 * m;
++    uint32_t c = 0;
++    int votes = 0, rows = 0;
++    if (ppu->extraFrameLeft != m) return 0;
++    for (int pass = 0; pass < 2; pass++)
++        for (int y = 0; y < 224; y++) {
++            const uint32_t *row = (const uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch) + m;
++            const uint32_t v = row[3] & 0xffffff;
++            if (!v || ((row[252] ^ v) & 0xffffff) || (row[0] & 0xffffff) || (row[255] & 0xffffff)) continue;
++            if (pass) rows += v == c;
++            else { if (!votes) c = v; votes += v == c ? 1 : -1; }
++        }
++    if (rows < 190) return 0;
++    for (int y = 0; y < 224; y++) {
++        uint32_t *row = (uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++        if (y < 4 || y >= 220) {              /* the frame's black rows above and below */
++            int x = m;
++            while (x < m + 256 && !(row[x] & 0xffffff)) x++;
++            if (x == m + 256) { for (x = 0; x < width; x++) if (!(row[x] & 0xffffff)) row[x] = c; continue; }
++        }
++        for (int side = 0; side < 2; side++) {
++            const int step = side ? -1 : 1, end = side ? width - 1 : 0, edge = side ? m + 255 : m;
++            int n = 0;                        /* the row's first dot of that colour, behind nothing but black */
++            while (n < 24 && !(row[edge + n * step] & 0xffffff)) n++;
++            if (n == 24 || (row[edge + n * step] & 0xffffff) != c) continue;
++            for (int x = end; x != edge + n * step; x += step) if (!(row[x] & 0xffffff)) row[x] = c;
++        }
++    }
++    return 1;
++}
++
 +static void BlackenSides(Ppu *ppu)
 +{
 +    const int m = ppu->extraLeftRight, origin = ppu->extraFrameLeft;          /* column of the 256 px picture's left edge; m, unless the view stands at a room's end */
@@ -3456,6 +3542,8 @@ index 1599bfd..03bc9cb 100644
 +        }
 +        return;
 +    }
++    if (!s_map_ok && FrameOfOneColour(ppu)) return;
++    int gone[2][2] = {{0, 0}, {0, 0}};        /* the columns made black beyond the room */
 +    uint32_t one_colour[2] = {0, 0};
 +    int goes_on[2] = {0, 0};
 +    if (!s_map_ok) for (int side = 0; side < 2; side++) one_colour[side] = SideColour(ppu, side, &goes_on[side]);
@@ -3463,7 +3551,7 @@ index 1599bfd..03bc9cb 100644
 +        int x0 = side ? m + 256 : 0, x1 = side ? width : m;      /* the side's columns */
 +        if (s_map_ok) {
 +            x0 = side ? origin + 256 : 0; x1 = side ? width : origin;
-+            if (s_edge_uniform[side]) continue;
++            if (s_edge_uniform[side]) { ContinueEdge(ppu, side, side ? origin + s_hi * 8 - s_cam_x : origin + s_lo * 8 - s_cam_x); continue; }
 +            /* screen column of the first/last column of the room */
 +            int lo = origin + s_lo * 8 - s_cam_x, hi = origin + s_hi * 8 - s_cam_x;
 +            if (side) { if (hi > x0) x0 = hi; }
@@ -3482,9 +3570,20 @@ index 1599bfd..03bc9cb 100644
 +        }
 +        if (x0 < 0) x0 = 0;
 +        if (x1 > width) x1 = width;
-+        if (x0 >= x1) continue;
++        if (x0 >= x1 || (s_map_ok && PlainEdge(ppu, side, x0, x1))) continue;
 +        for (int y = 0; y < 224; y++)
 +            memset((uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch) + x0, 0, (size_t)(x1 - x0) * 4);
++        if (s_map_ok) { gone[side][0] = x0; gone[side][1] = x1; }
++    }
++    /* One side goes on in the plain colour around the room, at the other the room ends in furniture and is black (the kitchen
++     * of Sylvain Castle): that side takes the same colour. */
++    if (s_map_ok) for (int side = 0; side < 2; side++) {
++        if (gone[side][0] >= gone[side][1] || !s_edge_uniform[!side]) continue;
++        const uint32_t c = side ? PlainSide(ppu, 0, origin + s_lo * 8 - s_cam_x) : PlainSide(ppu, origin + s_hi * 8 - s_cam_x, width);
++        if (c) for (int y = 0; y < 224; y++) {
++            uint32_t *row = (uint32_t *)(ppu->renderBuffer + (size_t)y * ppu->renderPitch);
++            for (int x = gone[side][0]; x < gone[side][1]; x++) row[x] = c;
++        }
 +    }
 +}
 +
@@ -3640,9 +3739,16 @@ index 1599bfd..03bc9cb 100644
 +                    uint16_t e0, e;
 +                    l->uniform[side] = 0;
 +                    if (!l->ok) continue;
-+                    int ex = side ? s_hi - 1 : s_lo, ty0 = l->cam_y >> 3, same = WorldTile(k, ex, ty0, &e0);
-+                    for (int r = 1; same && r < 28; r++)
-+                        if (!WorldTile(k, ex, ty0 + r, &e) || e != e0) same = 0;
++                    /* The whole height of the room, not only what shows: else the side comes and goes while he climbs. */
++                    int ex = side ? s_hi - 1 : s_lo, ty0 = l->cam_y >> 3, rows = 28, same;
++                    if (!between && (k == 0 || l->same_camera)) {
++                        const int top = (int)(LW(0x876) >> 3), end = (int)(LW(0x87A) >> 3);
++                        if (top <= ty0 && end >= ty0 + 28) { ty0 = top; rows = end - top; }
++                    }
++                    same = WorldTile(k, ex, ty0, &e0);
++                    const int plain = same && PlainTile(ppu, l->bg, e0);
++                    for (int r = 1; same && r < rows; r++)
++                        if (!WorldTile(k, ex, ty0 + r, &e) || ((e ^ e0) & (plain ? 0x3FFF : 0xFFFF))) same = 0;
 +                    l->uniform[side] = same;
 +                }
 +            for (int side = 0; side < 2; side++) s_edge_uniform[side] = a->uniform[side];

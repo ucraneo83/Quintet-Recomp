@@ -5,10 +5,22 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 30   CRC32 412D7868
-  IllusionOfGaia-Android.apk   build 26   CRC32 55EFA577
-  Terranigma-Android.apk       build 25   CRC32 009B2F92
+  SoulBlazer-Android.apk       build 31   CRC32 78C6523F
+  IllusionOfGaia-Android.apk   build 27   CRC32 ED578D60
+  Terranigma-Android.apk       build 26   CRC32 898423E0
 New:
+  - After a change of SHAPE in the menu the paused picture is no longer squeezed (4:3). A narrower shape shows at
+    once, the extra width of a wider one when the menu closes.
+  - Soul Blazer: WIDESCREEN, PROPORTIONS: SQUARE as before, or CONSOLE 4:3 (figures and text as wide as in 4:3).
+  - Soul Blazer: held sideways, the status line starts to the right of the MENU button.
+  - Soul Blazer: after the dream in GreenWood's stump the map is right again; the wide picture showed another part
+    of it until the place was left.
+  - Soul Blazer: clouds are no longer cut off at the side after a rescue near the end of a map.
+  - Terranigma: GOD MODE also lifts the curse of death. No line or dots at the bottom of the wide picture, and both
+    sides in the same colour in more rooms.
+  - Illusion of Gaia: no grey line at the bottom in the Inca ruins.
+  - IMPORT SAVE is gone from the start screen. Saves already there are used as before.
+New in the builds before (30, 26, 25):
   - Terranigma: smoother, above all in fights at 60 Hz; about a quarter less work for the phone in each picture.
   - Terranigma: no white line at the bottom at the lower end of a map.
   - Soul Blazer: no longer a much dearer picture every sixth time.
@@ -35,7 +47,7 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 29, 25 and 24 (0478D900, E51953F3, D0EB3649). Just install over them: ROM and saves stay.
+They replace builds 30, 26 and 25 (412D7868, 55EFA577, 009B2F92). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
 menu, save states, turning the phone many times). On a real phone all three have run in earlier

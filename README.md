@@ -6,11 +6,11 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc30 | USA |
-| Illusion of Gaia | 1.1.0-rc26 | USA |
-| Terranigma | 0.2.0-rc25, 60 pictures a second (50 as an option) | Europe, English |
+| Soul Blazer | 1.2.0-rc31 | USA |
+| Illusion of Gaia | 1.1.0-rc27 | USA |
+| Terranigma | 0.2.0-rc26, 60 pictures a second (50 as an option) | Europe, English |
 
-These are release candidates. Every map was visited by script and compared with an emulator. Soul Blazer and Illusion of Gaia were also played by script from New Game to the end, with the hero's health refilled; Terranigma not yet. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only. The Android apps have not been run on a real Android device yet.
+These are release candidates. Every map was visited by script and compared with an emulator. All three were also played by script from New Game to the end, with the hero's health refilled or GOD MODE on. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only. The Android apps have not been run on a real Android device yet.
 
 ## AI disclosure
 

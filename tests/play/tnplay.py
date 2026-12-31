@@ -1450,13 +1450,16 @@ def sylvain5():          # the east tower: a third knight, the snake with the sw
         if s.flag(0x153): break
         p.run('up',30); p.run('a',4); p.run('',60); s.story(); quiet(2,8)
     need(s.flag(0x153),'the switch'); s.go((16,14))
-    for _ in range(12):          # the knight stands in the doorway again
-        if s.map==0x1ed: s.bad.clear(); s.leave(k=0); p.run('',6); s.loaded()
-        if s.map!=0x1ef: continue
-        if not any(o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000 for o in s.objects()): break
-        for d,n in (('right',30),('down',40),('right',30),('down',40)): p.run(d,n)
-        if s.map==0x1ef and s.pos[1]>=88 and knight(6000): break
-    quiet(2,8); need(way(0x1ef,0x1ee,0x1d7),'out of the tower')
+    for _ in range(5):          # pushed back into the hall at any moment: once more
+        for _ in range(12):          # the knight stands in the doorway again
+            if s.map==0x1ed: s.bad.clear(); s.leave(k=0); p.run('',6); s.loaded()
+            if s.map!=0x1ef: continue
+            if not any(o['pc']>>12==0x8ea and 10<s.w(0x1102a+o['a'])<1000 for o in s.objects()): break
+            for d,n in (('right',30),('down',40),('right',30),('down',40)): p.run(d,n)
+            if s.map==0x1ef and s.pos[1]>=88 and knight(6000): break
+        quiet(2,8)
+        if way(0x1ef,0x1ee,0x1d7): break
+    need(s.map==0x1d7,'out of the tower')
 @leg
 def sylvain6():          # through the water to the west tower; Yomi's push over the roofs; the Topaz in the dragon's eye
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((7,21)); need(unlock() and s.map==0x1f0,'the west tower'); fight2(2500); s.loot()
@@ -1791,6 +1794,12 @@ def outside():          # on the world map, his place already the one there
         p.run('',20)
         if s.map==2 and s.px[1]>600: break
     p.run('',20)
+def nudge(way,n=12):          # the last steps into a place on the surface: in these directions first, then feeling round it
+    for d in way.split()+'right down right down left down left up right right down right up up left left left down down down'.split():
+        for _ in range(3):
+            if s.map!=2: return True
+            p.run(d,n)
+    return s.map!=2
 def land(to):          # from the boat to the shore and in
     p.save('shore')          # the landing place is a few dots wide: try a little beside it as well
     for d,n in (('',0),('left',4),('right',6),('left',8),('right',12),('down',6)):
@@ -1800,7 +1809,7 @@ def land(to):          # from the boat to the shore and in
             if s.map!=2: break
         s.loaded()
         if s.map==to: break
-    need(s.map==to,'landing at %x'%to); p.run('',60)
+    need(s.map==to,'landing at %x'%to); p.run('',180); s.bad.clear()          # the room appears late after the sea
 def stones(goal,n=40):          # to a place through rocks (kind 6) that he lifts and throws away
     o=set(s.open_)
     for _ in range(n):
@@ -1855,7 +1864,9 @@ def servas():          # the ring for Servas at the Great Lakes
         for d,n in (('down',12),('right',24),('up',40)):
             if s.map==2: p.run(d,n)
         if s.map!=2: break
-    s.loaded(); need(s.map==0x21b,'the Great Lakes'); p.run('',60); s.go((8,23)); need(s.box('Item','Engag'),'the ring in hand')
+    s.loaded(); need(s.map==0x21b,'the Great Lakes'); q=n=0
+    while q<6 and n<120: z=(s.px,s.pos); p.run('',20); n+=1; q=q+1 if (s.px,s.pos)==z and s.pos[0]<30 and not s.busy() else 0          # he walks up to Servas by himself; wait until he stands
+    s.story(lim=900); s.go((8,23)); need(s.map==0x21b and s.box('Item','Engag') and s.map==0x21b,'the ring in hand')
     for _ in range(3): p.run('up',16); p.run('a',4); p.run('',40); s.story()
     thru(1); need(s.map==0x23a,'the cavern')
 @leg
@@ -1883,14 +1894,18 @@ def anchor():          # two waterfalls; the Magic Anchor on a ledge beside the 
 @leg
 def geostaff():          # the frogs' cave, the wall that lets the water in, the lake with the DrgnMail
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); dive((24,124)); thru(2,2); s.loot(); s.story(); need(have('GeoStaff'),'the staff'); thru(2); need(s.map==0x243,'the dripping wall')
-    for k in range(5):          # a stone from the floor, thrown at the wall; whatever hits him meanwhile makes him drop it
+    p.save('wall')
+    for k in range(16):          # a stone from the floor, thrown at the wall; whatever hits him meanwhile makes him drop it, and the stones do not come back: again from the door
+        if k: p.load('wall'); p.run('',5+k*13)
         s.fight(lim=3000); s.bad.clear(); s.go((11,56)); p.run('left',14); p.run('',4); p.run('a',4); p.run('',34); s.go((24,56)); p.run('up',6); p.run('',6); p.run('a',4); p.run('',90)
-        if not any(o['pc']==0x91be51 for o in s.objects()): break
-    p.run('',560); s.story()
+        if s.map==0x243 and not any(o['pc']==0x91be51 for o in s.objects()): break
+    need(s.map==0x243 and not any(o['pc']==0x91be51 for o in s.objects()),'the wall is still whole'); p.run('',560); s.story()
     for _ in range(12):
         p.run('up',12)
         if s.map!=0x243: break
-    p.run('',120); s.loaded(); s.loot(); s.story(); thru(0)
+    p.run('',120); s.loaded()
+    if s.map==0x243: thru(0)          # not through the fall but out by the door
+    s.loot(); s.story(); thru(0)
     for k in range(6):          # somebody waits behind the door and pushes him out again
         if s.map==0x245: thru(1); s.loaded()
         s.fight(lim=1500)
@@ -1915,7 +1930,7 @@ def aboard():          # Freedom: down the gangplank, on the boat
     s.bad.clear(); s.go((18,6)); p.run('down',60); p.run('',60); s.loaded(); s.story(lim=600); need(s.map==2,'on the boat'); p.run('down',30)
 @leg
 def shoes():          # the Speed Shoes and the Luck Potion on two islands; Yunkou
-    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); outof(0x3ae); s.bad.clear(); s.leave(to=2); s.loaded(); s.trek((202*16+8,105*16+8)); p.run('down',20); p.run('right',20); p.run('down',30); s.loaded(); s.story(); need(s.map==0x3aa,'the port of Freedom'); aboard()
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); outof(0x3ae); s.bad.clear(); s.leave(to=2); s.loaded(); s.trek((202*16+8,105*16+8)); nudge('down right down'); s.loaded(); s.story(); need(s.map==0x3aa,'the port of Freedom'); aboard()
     boat((101,137)); land(0x2c4); s.loot(); s.story(); need(have('Shoes'),'the Speed Shoes'); thru(0); p.run('',40); slide((1616,2170)); p.run('down',50)
     boat((99,144)); [p.run('up',30) for _ in range(3)]; s.trek((95*16,139*16)); p.run('up',30); s.loaded(); need(s.map==0x2c5,'the second island'); p.run('',60); s.loot(); s.story(); s.bad.clear(); s.leave(k=0); p.run('down',30); outside(); s.trek((99*16,142*16)); slide((1584,2284)); p.run('down',50)
     boat((104,116)); land(0x3c8); s.story()
@@ -1940,7 +1955,7 @@ def sneak(k,home=(0x41e,),lim=60,jump=False,fast=False):          # past guards 
             if n not in dist and 0<=n[0]<W and 0<=n[1]<H_ and (s.free(*n) and (s.kind(*n)!=4 or jump) or jump and s.kind(*n) in (10,4)): dist[n]=dist[c]+1; q.append(n)
     dd=lambda:min((dist.get((s.pos[0]+i,s.pos[1]+j),999)+abs(i)+abs(j) for i in(-1,0,1) for j in(-1,0,1)),default=999)
     base=p.hist; p.hist=[]; f0=p.f; p.save('sn0'); Q=[(dd(),0,0)]; seen=set(); n=0
-    acts=[(b,'',12) for b in D]+[(b,'run',18) for b in D]+[('','',24)]+([(b,'jump',34) for b in D] if jump else [])+([(b,'fast',n_) for b in D for n_ in (15,33)] if fast else [])
+    acts=[(b,'',12) for b in D]+[(b,'run',18) for b in D]+[('','',24),('','',50)]+([(b,'jump',34) for b in D] if jump else [])+([(b,'fast',n_) for b in D for n_ in (15,33)] if fast else [])
     while Q and time.time()-T<lim*(5 if p.__class__ is Play else 1):
         _,g,i=heapq.heappop(Q)
         for b,how,t in acts:
@@ -1976,15 +1991,18 @@ def caught():          # lets a guard see him: back at the gate, and in again
         s.bad.clear(); s.go(r.choice(R)); p.run('',20)
     need(s.map==0x41e,'at the gate'); s.loaded(); p.run('',60); s.story(lim=600); thru(1); p.run('',30); need(s.map==0x41f,'inside again')
 def gap(d,over,start,runs=(24,28,30,32,36,20)):          # a running jump over a pit
-    p.save('gap')
-    for run in runs:
-        p.load('gap'); s.bad.clear(); s.go(start); p.run(d,3); p.run('',3); p.run(d,run); p.run(d+' b',30); p.run(d,14); p.run('',50)
-        if over(): return
+    p.save('gap'); back=(start[0]-D[d][0],start[1]-D[d][1])          # one step further back as well; and every run-up if none of the usual ones will do
+    for q in (start,back):
+        for run in list(runs)+[r for r in range(20,48) if r not in runs]:
+            p.load('gap'); s.bad.clear()
+            if s.go(q)!='ok': break
+            p.run('',8); p.run(d,3); p.run('',3); p.run(d,run); p.run(d+' b',30); p.run(d,14); p.run('',50)
+            if over(): return
     need(False,'over the gap')
 def scene(lim=30000):          # listens until nothing more is said
     t=p.f; q=0
     while p.f-t<lim and q<4: a=s.pos; s.story(lim=2500); p.run('',60); q=q+1 if s.pos==a and not s.boxed() and not s.busy() else 0
-def lift(q):          # takes up the pot on tile q
+def liftpot(q):          # takes up the pot on tile q
     for d,(a,b) in D.items():
         n=(q[0]-a,q[1]-b); s.bad.clear()
         if s.path(n) is None: continue
@@ -1995,7 +2013,7 @@ def sixlights():          # six pots thrown at six candles open the way behind t
     for _ in range(12):
         C=[o['t'] for o in s.objects() if o['pc']==0x94c72a]
         if not C: return
-        P=[(x,y) for y in range(26,44) for x in range(20,44) if s.kind(x,y)==6]; need(any(lift(q) for q in sorted(P,key=lambda q:abs(q[0]-s.pos[0])+abs(q[1]-s.pos[1]))),'a pot'); c=[]
+        P=[(x,y) for y in range(26,44) for x in range(20,44) if s.kind(x,y)==6]; need(any(liftpot(q) for q in sorted(P,key=lambda q:abs(q[0]-s.pos[0])+abs(q[1]-s.pos[1]))),'a pot'); c=[]
         for x,y in C:
             for i in (2,3,1,4):
                 for sx,d in ((1,'left'),(-1,'right')):
@@ -2005,7 +2023,12 @@ def sixlights():          # six pots thrown at six candles open the way behind t
     need(False,'the six lights')
 @leg
 def dragoon1():          # Dragoon Castle: down to the dungeon and Meilin's trap; Fyda's chain
-    TN.CLAWS=TN.swim=TN.rocspear=True; s.bad.clear(); s.go((26,36)); sneak(2); sneak((7,28)); gap('up',lambda:s.map==0x431 and s.pos[1]<23,(7,30)); sneak(1); s.bad.clear(); s.go((5,42)); thru(1); crash(1); sneak(1); thru(1); need(s.map==0x42f,'the dungeon')
+    TN.CLAWS=TN.swim=TN.rocspear=True
+    for k in range(12):          # the guards turn at random: seen, he is back at the gate
+        if k: s.loaded(); s.story(lim=600); p.run('',1+k*23); thru(1); p.run('',4)
+        s.bad.clear(); s.go((26,36))
+        if s.map==0x41f: break
+    need(s.map==0x41f,'past the first guards'); sneak(2); sneak((7,28)); gap('up',lambda:s.map==0x431 and s.pos[1]<23,(7,30)); sneak(1); s.bad.clear(); s.go((5,42)); thru(1); crash(1); sneak(1); thru(1); need(s.map==0x42f,'the dungeon')
     s.bad.clear(); s.go((24,24)); s.bad.clear(); s.go((26,11)); p.run('up',30); p.run('',200); s.bad.clear(); s.go((26,21)); s.story(lim=3000); s.bad.clear(); s.go((26,17)); s.story(lim=1500); scene()
     for q in ((23,10),(23,9),(26,9),(21,9)): s.bad.clear(); s.go(q); s.story(lim=900); p.run('up',20); s.story(lim=1500)
     for _ in range(8):
@@ -2313,7 +2336,7 @@ def wizard(way,w=None,lim=5000,log=False):
         if abs(dx)>50: p.run(d,3); continue
         atk2('jump',d); n+=1
     return n
-def door(k,tries=4):          # through door k of this room, monsters in the way beaten; False if it cannot be done
+def door_k(k,tries=4):          # through door k of this room, monsters in the way beaten; False if it cannot be done
     m=s.map
     for a in range(tries):
         s.bad.clear(); s.leave(k=k); s.loaded(); p.run('',40); s.story()
@@ -2355,7 +2378,15 @@ def sewer1():          # the voice in the police station; the door that was lock
     need(way(0x24e,0x24f,0x250,0x251,0x252),'the storeroom'); s.loot(); s.story(); need(have('Sewer'),'the Sewer Key')
 @leg
 def sewer2():          # back, past the sorcerer at the locked door (his orb is death by counting), the holy water, the pond
-    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); p.run('down b',50); p.run('',840); s.fight(lim=2000); s.bad.clear(); s.go((52,56)); s.box('Item','Sewer'); need(way(0x251,0x250,0x24f),'back'); s.story(); p.save('sorcerer')
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.leave(k=0); s.loaded(); p.run('',60); p.run('down b',50); p.run('',840); s.fight(lim=2000); s.bad.clear(); s.go((52,56)); s.box('Item','Sewer'); need(way(0x252,0x251,0x250,0x24f),'back'); s.story()
+    for _ in range(20):          # beside the door a blow throws him out again: away from it first, listen then
+        if s.map==0x24f:
+            p.run('left',50); s.boxed() and s.story(); s.bad.clear(); s.go((8,59)) if s.map==0x24f else 0
+            if s.map==0x24f and s.pos[0]<12: s.story()
+            if s.map==0x24f and s.pos[0]<12: break
+        elif s.map==0x250: s.bad.clear(); s.leave(to=0x24f)
+        else: need(way(0x252,0x251,0x250),'back')
+    need(s.map==0x24f,'back past the lion'); p.save('sorcerer')
     for a in range(8):
         if a: p.load('sorcerer'); p.run('',17*a)
         s.bad.clear(); s.go((6,35))
@@ -2371,7 +2402,7 @@ def sewer2():          # back, past the sorcerer at the locked door (his orb is 
         s.bad.clear(); s.loot(); s.story()
         if s.map!=0x253: continue
         if doom(): s.box('Item','H.W'); doom() and (p.run('x',4),p.run('',60),s.story(lim=300))
-        if not doom() and door(1) and not doom(): break
+        if not doom() and door_k(1) and not doom(): break
     need(s.map==0x254 and not doom(),'the pond without the curse')
 @leg
 def pond():
@@ -2383,12 +2414,12 @@ def pond():
             q=s.px; p.run('left',3); still=still+1 if s.px==q else 0
             if s.pos[0]<=12 or still>6: break
         if s.pos[0]<=12 and not doom(): break
-    need(not doom() and s.pos[0]<=12,'over the bridge'); need(stretches(((12,24),(12,16),(20,15),(25,15),(25,9),(25,5),(16,5),(6,5),(6,14),(6,27),(6,40),(8,55),(8,60)),tries=12),'round the pond'); need(door(1) and s.map==0x253,'out of the pond')
+    need(not doom() and s.pos[0]<=12,'over the bridge'); need(stretches(((12,24),(12,16),(20,15),(25,15),(25,9),(25,5),(16,5),(6,5),(6,14),(6,27),(6,40),(8,55),(8,60)),tries=12),'round the pond'); need(door_k(1) and s.map==0x253,'out of the pond')
 @leg
 def liem():          # an old friend; the first Starstone
-    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); scene(6000); need(door(3) and s.map==0x255,'after them'); s.bad.clear()
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); scene(6000); need(door_k(3) and s.map==0x255,'after them'); s.bad.clear()
     for _ in range(3): s.loot(); s.story(lim=300); s.fight(lim=600); s.bad.clear()
-    need(door(1) and s.map==0x256,'the end of the sewer'); scene(20000); s.bad.clear(); s.go((10,7)); scene(20000); need(person(4,6,6,8),'the girl'); scene(20000); need(have('Starstone'),'a Starstone')
+    need(door_k(1) and s.map==0x256,'the end of the sewer'); scene(20000); s.bad.clear(); s.go((10,7)); scene(20000); need(person(4,6,6,8),'the girl'); scene(20000); need(have('Starstone'),'a Starstone')
 HARBOR=[0,0]
 def onsea(): return s.map==2 and int(s.earth()[s.px[1]//16%256,s.px[0]//16%256]) in SEA
 def at_x(X,n=200):          # sideways to an exact column (the world goes round: a ship that has sailed over its edge counts on beyond 4096)
@@ -2450,12 +2481,12 @@ def longscene(lim=40000,idle=700):          # a scene through many rooms: read o
     s.bad.clear()
 @leg
 def sewer3():          # out again, round the pond and over the bridge. Who meets the sorcerers' curse falls, and wakes in the last port: Liotto
-    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.story(); thru(0,0); need(s.map==0x253,'the sluice'); need(door(2) and s.map==0x254,'the pond')
-    need(stretches(((6,40),(6,27),(6,14),(6,5),(16,5),(25,5),(25,9),(25,15),(20,15),(12,16),(12,24),(12,33)),tries=12),'round the pond'); duel()
-    stretches(((16,33),(20,33),(24,33),(28,33),(32,33),(40,33),(40,38),(40,50)),after=duel,tries=14)
+    TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.story(); thru(0,0); need(s.map==0x253,'the sluice'); need(door_k(2) and s.map==0x254,'the pond')
+    need(stretches(((6,40),(6,27),(6,14),(6,5),(16,5),(25,5),(25,9),(25,15),(20,15),(12,16),(12,24),(12,33)),tries=12) or s.map==0x3ab,'round the pond'); s.map==0x254 and duel()          # (0x3ab: the curse has caught him, he wakes in Liotto's port)
+    s.map==0x254 and stretches(((16,33),(20,33),(24,33),(28,33),(32,33),(40,33),(40,38),(40,50)),after=duel,tries=14)
     for _ in range(4):
         if s.map!=0x254: break
-        door(0)
+        door_k(0)
     for k in (0,0,0,1):          # sluice, sewer, police station, NeoTokio
         if s.map==0x3ab: break
         s.bad.clear(); s.leave(k=k); s.loaded(); p.run('',40); s.story()
@@ -2473,7 +2504,7 @@ def astarica():          # by sea to the west coast of South America; the goblet
     for _ in range(6):
         s.bad.clear(); s.loot(); s.story(lim=300); s.fight(lim=1200)
         if have('HolySuit'): break
-    need(have('HolySuit'),'the HolySuit'); need(door(1) and s.map==0x27d,'the goblets')
+    need(have('HolySuit'),'the HolySuit'); need(door_k(1) and s.map==0x27d,'the goblets')
 @leg
 def goblet():          # who once drank the right one; the second Starstone
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); s.go((8,17)); longscene(); need(person(6,8,10,12),'Elle'); longscene()
@@ -2512,7 +2543,7 @@ def skulls():          # through the gap in the rocks to the graveyard at the en
 def twoelles():          # chapter 4: Elle and Yomi; the arms of the hero
     s.bad.clear(); s.go((8,10)); need(person(7,5,10,9),'Elle'); longscene(idle=900); need(person(6,16,9,21),'Elle of the surface'); longscene(idle=900); s.go((8,25)); person(7,22,9,24); longscene(idle=900); need(have('Hero Armor'),'the arms of the hero'); thru(0); longscene(idle=300)
 def doors(*K):          # through these exits one after another; who stands in the way is beaten
-    for k in K: m=s.map; need(door(k),'exit %d of %x'%(k,m)); s.story()
+    for k in K: m=s.map; need(door_k(k),'exit %d of %x'%(k,m)); s.story()
 def rooms(*Q):          # the same with the number of the room, to be sure of the way: (room, exit), ...
     for m,k in Q: need(s.map==m,'room %x'%m); doors(k)
 def take(room,what):          # into the box and along every row of that room until the thing called so is under the hand (box() misses some places)
@@ -2610,7 +2641,7 @@ def homeward():          # by sea to South America, to the hole he once came out
     TN.CLAWS=TN.swim=TN.rocspear=True; guarded(); s.bad.clear(); thru(0); outside(); O=s.px[0]//4096*4096; walk(118,164); slide((1898+O,2640)); p.run('right',50); slide((1998+O,2650))
     for _ in range(20): p.run('down',8)
     need(onsea(),'on the ship'); boat((222,159)); land(0x3ab); s.story(lim=900); s.bad.clear(); s.go((28,3)); p.run('up',60); s.loaded(); outside(); p.run('left',60)          # at once: beside the port the town draws him in
-    far(208,143)
+    O=s.px[0]//4096*4096; slide(*[(x+O,y) for x,y in ((3496,2496),(3512,2496),(3520,2486),(3506,2480),(3504,2434),(3520,2432),(3520,2378),(3536,2358),(3536,2272),(3376,2272),(3376,2314),(3364,2320),(3346,2320),(3344,2304),(3336,2300))]); s.map==2 and far(208,143)          # up along the river and across it at the top
     need(s.map==2,'the way to the hole'); upinto(74); need(s.map==0x128,'the hole')
     TN.ANSWER=dict(TN.ANSWER,**{'Are you going':'down'}); s.story(); s.chat(); s.story(); longscene(idle=400); need(take('Weapon','ero'),'the Hero Pike'); need(s.box('Armor','Hero'),'the Hero Armor'); p.save('hole')
     for q in ((49,8),(47,8),(52,8)):
@@ -2683,7 +2714,8 @@ if __name__=='__main__':
         t=p.f; e=None; got0=set(TN.got); s.pushed.clear(); push0=set()          # what he had when the stage began; blocks and pods are back in their places when a room is entered again
         for k in range(TRIES):
             try: f(); e=None; break
-            except Fail as x:
+            except (Fail,IndexError,TypeError,ValueError,KeyError) as x:          # (the others: he is not where the stage thinks he is)
+                if not isinstance(x,Fail): import traceback; traceback.print_exc()
                 e=x; print('attempt',k+1,'of',f.__name__,repr(x),hex(s.map),s.pos,flush=True)
                 if f is LEGS[0] or k==TRIES-1: break
                 p.load('leg_'+names[names.index(f.__name__)-1]); s.bad={}; s.WEB.clear(); WALL.clear(); TN.got=set(got0); s.pushed.clear(); s.pushed|=push0; p.run('',37*(k+1))

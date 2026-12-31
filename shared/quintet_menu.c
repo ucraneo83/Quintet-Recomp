@@ -266,6 +266,20 @@ int Qm_Shape(void) {
   if (!G || !WideGet()) return kQmShape_4x3;
   return g_shape == kQmShape_4x3 ? kQmShape_Auto : g_shape;   /* the launcher made it wide again */
 }
+/* As PadLayout.java places it. QM_TOUCH=1: for tests without a phone. */
+int Qm_MenuButtonRight(int w, int h) {
+#ifdef __ANDROID__
+  int Qm_AndroidTouch(void);
+  const int touch = Qm_AndroidTouch();
+#else
+  static int touch = -1;
+  if (touch < 0) touch = getenv("QM_TOUCH") != NULL;
+#endif
+  if (!touch || w < h * 1.15) return 0;
+  const double side = w * 3.0 > h * 4.0 ? (w - h / .75) / 2 : 0, k = (side > .41 * h ? side : .41 * h) - .02 * h, n = k < .42 * h ? k : .42 * h;
+  const double c = side > n + .02 * h ? side : n + .02 * h;
+  return (int)((c - n) / 2 + .122 * h + .5);
+}
 double Qm_ShapeAspect(void) {
   static const double a[kQmShape_Count] = { 0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 21.0 / 9.0 };
   return a[Qm_Shape()];

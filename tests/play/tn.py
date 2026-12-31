@@ -383,13 +383,15 @@ class TN:
         return True
     def story(s,until=None,lim=20000):
         """watch a scene and turn its pages until the hero obeys again"""
-        t=s.p.f; q=0
+        t=s.p.f; q=0; got=False
         while s.p.f-t<lim:
             if until and until(): return True
-            if s.boxed(): s.page(); q=0; continue
-            if s.voice(): q=0; continue
+            if s.boxed(): s.page(); q=0; got=True; continue
+            if s.voice(): q=0; got=True; continue
             s.p.run('',10); q+=1
-            if q>=6 and not until and not s.busy(): return True
+            if q>=6 and not until and not s.busy():
+                if not got: return True
+                got=False; q=-9          # after a text once more, later: a pause between two parts of a scene looks the same (Lon's tale of his brother)
         return False
     # -- the world map (one large picture; walked by waypoints in pixels)
     def sail(s,pts,lim=2500):
@@ -964,7 +966,13 @@ class TN:
         dist=lambda r:sum(min(abs(u-v),N-abs(u-v)) for u,v in zip(r,(gx,gy)))
         while s.p.f-t0<lim and time.time()-T0<s.TREK:
             c=at(); good.add(K(c))
-            if dist(c)<=1 and abs(s.px[0]-goal[0])<14 and abs(s.px[1]-goal[1])<22: return way
+            if dist(c)<=1 and abs(s.px[0]-goal[0])<14 and abs(s.px[1]-goal[1])<22:
+                if any((e[0]*16+8,e[1]*16+8)==tuple(goal) for e in exits(m)):          # an entrance, and he stands beside it: step in
+                    for b in ('down','left','right','up')*2:
+                        if s.map!=m: break
+                        s.p.run(b,14)
+                    if s.map!=m: s.p.run('',120); s.story()
+                return way
             Q=[(dist(c),0,c,None)]; came={}; end=None
             while Q:
                 f,g,q,b=heapq.heappop(Q)
@@ -1226,7 +1234,11 @@ class TN:
         g=None; q=0
         for _ in range(60):
             h=s.ground(); n=np.count_nonzero(np.frombuffer(h,np.uint16)); q=q+1 if h==g and n*12>len(h)//2 else 0; g=h
-            if q>=2: return True
+            if q>=2: break
+            s.p.run('',8)
+        for _ in range(40):          # and until he stands in it (coming from the surface his place is still that of the world map)
+            W,H_=s.size
+            if s.map==2 or s.pos[0]<W and s.pos[1]<H_: return q>=2
             s.p.run('',8)
         return False
     _leave9=leave

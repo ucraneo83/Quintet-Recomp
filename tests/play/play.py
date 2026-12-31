@@ -35,6 +35,7 @@ class Play:
         for x in ('assets','mods','i18n'):
             if os.path.isdir(f'{bd}/{x}') and not os.path.exists(f'{b}/{x}'): shutil.copytree(f'{bd}/{x}',f'{b}/{x}',symlinks=True)
         files=dict(files or {}); s.god=god and GOD
+        if srm is not None: files['saves/save.srm']=srm
         if s.god: k='sb_menu.ini' if g=='sb' else 'menu.ini'; files[k]=files.get(k,'')+'godmode=1\n'
         for k,v in files.items(): os.makedirs(os.path.dirname(b+'/'+k),exist_ok=True); open(b+'/'+k,'wb').write(v if isinstance(v,bytes) else v.encode())
         for p in ('in','out','shm'):

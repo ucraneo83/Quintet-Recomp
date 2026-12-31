@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 31, 1.2.0-rc31, 2026-12-31: Windows 1E139D92, Linux/Steam Deck 8550B159
+    New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. New line WIDESCREEN, PROPORTIONS: SQUARE as before, or CONSOLE 4:3: figures and text as wide as in 4:3 in every wide shape. After the dream in GreenWood's stump the wide picture showed another part of the map until the place was left. After a rescue drifting clouds could be cut off at the side of the wide picture near the end of a map. On a phone held sideways the status line starts to the right of the MENU button.
   Build 30, 1.2.0-rc30, 2026-12-31: Windows 0CBB439D, Linux/Steam Deck 3F38626A
     New: Smoother on slower devices: keeping the moments for the rewind made every sixth picture take half as long again. When GOD MODE is on, the start says so: it is kept from one start to the next.
   Build 29, 1.2.0-rc29, 2026-12-31: Windows F4318E12, Linux/Steam Deck 70B1DD50

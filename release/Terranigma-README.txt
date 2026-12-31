@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 26, 0.2.0-rc26, 2026-12-31: Windows DFDEB57B, Linux/Steam Deck 07C92F8C
+    New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. GOD MODE also lifts the curse of death; he died of it. Wide picture: no line or dots of other places in the last row, in any room; both sides in the same colour in rooms that had one dark blue or grey side and a black one; pipes that cross the edge of a room go on; the one-coloured flashes of Bloody Mary fill the whole picture.
   Build 25, 0.2.0-rc25, 2026-12-31: Windows 56AD4E4E, Linux/Steam Deck 37FAFE38
     New: A white line no longer appears at the bottom of the wide picture at the lower end of a map. Smoother on slower devices, first seen in the first tower at 60 Hz: keeping the moments for the rewind made every sixth picture take half as long again, and the wait for the next picture is no longer worked out step by step; about a quarter less work for each picture. When GOD MODE is on, the start says so: it is kept from one start to the next.
   Build 24, 0.2.0-rc24, 2026-12-31: Windows 8DADD672, Linux/Steam Deck 7E1C0879

@@ -36,6 +36,10 @@ Good places to start:
 | `play/padmap.py` | a simulated controller without any setup: all twelve buttons, then two changed in the menu with the controller alone, then again after a restart |
 | `play/shapes.py` | every picture shape (4:3, 16:9, 16:10, 21:9) at many places of a played game, alone and with other options; sheets of the whole pictures and of the left and right edges while walking. To be looked at after every change that reaches a build |
 | `play/scroll.py` | walks in all directions, picture by picture, in every shape: the margins must move with the middle, no late or jumping columns, the same steps as in 4:3 |
+| `play/ends.py` | the left end, the right end and the way between, of every place that scrolls, in every wide shape; each place once more after all the others (what is left over from another map) |
+| `play/transit.py` | Soul Blazer: after doors, dreams and rescues the video memory must hold the map the game has in its memory |
+| `play/shapes_menu.py` | every shape on a phone, the Steam Deck and a PC, with the settings menu open and in play: is a dot as wide as it should be? |
+| `play/touch_status.py` | the status line beside the buttons of a phone, in every wide shape |
 | `sharp_unit.c` | `shared/sharp_scale.h` without a game: lines and columns of the picture have the same thickness on any screen |
 | `start_unit.c` | the start screen without a game: a script presses its buttons and pictures of it are kept (`START_SCRIPT`, `START_SHOTS`, `START_SIZE`, `START_TOUCH`; see the top of `shared/start_screen.c`) |
 | `play/states_menu.py` | the menu's page SAVE STATES worked with buttons and taps in the finished program: save, walk on, save elsewhere, load; pictures of the pages |

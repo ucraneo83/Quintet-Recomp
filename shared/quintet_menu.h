@@ -69,6 +69,8 @@ void Qm_Install(const QmGame *game);
 void Qm_Frame(void);                 /* once per simulated frame */
 void Qm_Save(void);                  /* after the game changed one of its own settings */
 
+/* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
+int    Qm_MenuButtonRight(int w, int h);
 int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
 double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
 

@@ -10,8 +10,6 @@ typedef struct StartGame {
   const char *version;               /* 0.2.0-rc23, small in the corner */
   const char *rom_name;              /* Terranigma (Europe, English) */
   uint32_t rom_crc;                  /* CRC-32 of the ROM without a copier's 512 bytes; the same as ROM_ZIP_CRC */
-  const char *save_file;             /* the game's battery memory, from the program's folder: saves/save.srm; NULL: no import */
-  size_t save_size;
   uint32_t label, stripe;            /* the cartridge's colours, 0xRRGGBB */
   const QmPalette *palette;
   const char *(*translate)(const char *english);

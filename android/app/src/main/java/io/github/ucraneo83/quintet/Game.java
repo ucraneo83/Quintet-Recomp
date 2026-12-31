@@ -88,7 +88,7 @@ public class Game extends SDLActivity {
         return false;
     }
 
-    /** CHOOSE ROM and IMPORT SAVE of the start screen (called from the game's thread): the phone's own file chooser. What is chosen is copied
+    /** CHOOSE ROM of the start screen (called from the game's thread): the phone's own file chooser. What is chosen is copied
      *  into the app's folder; the start screen looks at it there and says whether it is the right one. */
     static final int FILE = 83;
     public void pick() {
