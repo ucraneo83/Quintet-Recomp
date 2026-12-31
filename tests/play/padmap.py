@@ -12,7 +12,7 @@ N={n:1<<i for i,n in enumerate('B Y Select Start Up Down Left Right A X L R'.spl
 PAD=[(11,'Up'),(12,'Down'),(13,'Left'),(14,'Right'),(0,'B'),(1,'A'),(2,'Y'),(3,'X'),(9,'L'),(10,'R')]          # Start and Select last: they open the game's own screens
 PAD+=[(4,'Select'),(6,'Start')]
 def go(g,tag,fresh,menu,want,PAD=PAD,env={}):
-    r=f'{H}/play/run/padmap_{g}'; b=f'{H}/play/{g}/b'
+    r=f'{H}/play/run/padmap_{g}'; b=f'{H}/play/{g}'+os.environ.get('VARIANT','')+'/b'
     if fresh:
         shutil.rmtree(r,ignore_errors=True); os.makedirs(r+'/saves')
         for x in os.listdir(b):

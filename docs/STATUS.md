@@ -330,4 +330,5 @@ Builds 25 and 26, 21 and 22, 20 and 21 went out for Android only.
 - Status lines and text boxes (BG3) keep their place on the screen (`PpuSetWidescreenBg3Fixed` in Terranigma's framework), as does Terranigma's icon of the thing in hand (sprites 0 to 3). The figure test lets through as much as each side shows.
 - `tests/play/shapes.py` and `scroll.py` find the place of the old picture in the wide one by themselves (`origin()` in `play.py`).
 - Android: SELECT and START level with L and R, the buttons keep their places when the menu opens (both from the ActRaiser 2 port), the settings menu is drawn a little smaller between them when the picture is wide (after Demon's Crest of the same maintainer), icons of our own. Messages on the screen start to the right of the MENU button when the phone lies sideways.
+- On a real Android phone: the maintainer has started and played all three games in release rc31. Release rc32 has run in the Android emulator only so far.
 - Terranigma's route is complete to the ending in the emulator (`tests/play/tnplay.py`, 88 stages).
