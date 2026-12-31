@@ -39,12 +39,12 @@ index 49b4e3d..14e0dce 100644
      SNES_GAME_TITLE="Illusion Of Gaia Usa"
  )
 diff --git a/VERSION b/VERSION
-index 7dea76e..b2c741e 100644
+index 7dea76e..1a3eab2 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc24
++1.1.0-rc25
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..998c7c1 100644
 --- a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
@@ -3595,7 +3595,7 @@ index 0000000..8eeb939
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..a1c03cc 100644
+index 0fdbc4d..fc3c35f 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -3923,7 +3923,30 @@ index 0fdbc4d..a1c03cc 100644
  /* Pad self-test (SNESRECOMP_OVERLAY_SELFTEST_PAD=<frame>, off by default).
   *
   * Attaches a VIRTUAL gamepad and drives the overlays with it, so the whole
-@@ -1980,7 +2120,8 @@ static void PresentFrozenWithOverlay(void) {
+@@ -1976,11 +2116,31 @@ static void RunPromptLoop(bool *running) {
+   if (g_prompt.done) g_prompt.done(g_prompt_result > 0);
+ }
+ 
++extern SDL_Rect g_picture_rect;
++/* The menu's size as a part of the picture's height, *n / *f, with whole dots in a buffer of f times the picture's: 1/1 unless the game
++ * leaves it less room (menu_room). */
++static void MenuSize(int base_w, int *n, int *f) {
++  int ow = 0, oh = 0;
++  *n = *f = 1;
++  if (!g_game->menu_room || g_picture_rect.w <= 0 || base_w <= 0) return;
++  if (g_renderer_funcs.GetOutputSize) g_renderer_funcs.GetOutputSize(&ow, &oh);
++  if (ow <= 0 || oh <= 0) SDL_GetWindowSize(g_window, &ow, &oh);
++  const int room = g_game->menu_room(ow, oh);
++  const double most = room * (double)base_w / (256.0 * g_picture_rect.w);
++  if (room <= 0 || most > .99) return;
++  double best = 2.0 / 3;            /* never smaller: it could not be read or tapped any more */
++  *n = 2; *f = 3;
++  for (int k = 2; k <= 7 && (k <= 4 || base_w * k <= 2048); k++) {
++    const int m = (int)(most * k + .01);
++    if (m >= 1 && m < k && (double)m / k > best + 1e-6) { best = (double)m / k; *n = m; *f = k; }
++  }
++}
+ static void PresentFrozenWithOverlay(void) {
    g_present_square_pixels = 0;
    const uint32_t *panel = NULL;
    int pw = 0, ph = 0;
@@ -3933,7 +3956,30 @@ index 0fdbc4d..a1c03cc 100644
                  (snes_settings_menu_overlay_image(&panel, &pw, &ph) && panel) ||
                  (snes_savestate_menu_overlay_image(&panel, &pw, &ph) && panel) ||
                  (g_companion_open && g_game->companion_image &&
-@@ -2079,7 +2220,18 @@ static void PresentFrozenWithOverlay(void) {
+@@ -1996,8 +2156,10 @@ static void PresentFrozenWithOverlay(void) {
+    * middle of the window. */
+   const int base_w = g_frozen_w > 0 ? g_frozen_w : g_snes_width;
+   const int base_h = g_frozen_h > 0 ? g_frozen_h : g_snes_height;
+-  const int draw_w = base_w * 2;
+-  const int draw_h = base_h * 2;
++  int menu_n = 1, menu_f = 1;
++  if (is_menu && g_game_menu_active) MenuSize(base_w, &menu_n, &menu_f);
++  const int draw_w = base_w * (menu_n < menu_f ? menu_f : 2);
++  const int draw_h = base_h * (menu_n < menu_f ? menu_f : 2);
+   uint8 *pixel_buffer = 0;
+   int pitch = 0;
+ 
+@@ -2018,7 +2180,8 @@ static void PresentFrozenWithOverlay(void) {
+     if (is_menu) {
+       /* At its own size, centred (a widescreen frame is wider than the
+        * panel): stretched, pixel art and text would be distorted. */
+-      const int rw = pw <= draw_w ? pw : draw_w, rh = ph <= draw_h ? ph : draw_h;
++      const int small = menu_n < menu_f;
++      const int rw = small ? 256 * menu_n : pw <= draw_w ? pw : draw_w, rh = small ? 224 * menu_n : ph <= draw_h ? ph : draw_h;
+       g_panel_rect[0] = (draw_w - rw) / 2;
+       g_panel_rect[1] = (draw_h - rh) / 2;
+       g_panel_rect[2] = rw;
+@@ -2079,7 +2242,18 @@ static void PresentFrozenWithOverlay(void) {
  /* Save-state browser's modal pump. The guest is FROZEN throughout: this loop
   * never calls RtlRunFrame and never calls the game's draw_ppu_frame, which is
   * what makes "save right here" a definite point in time. */
@@ -3952,7 +3998,7 @@ index 0fdbc4d..a1c03cc 100644
    /* Always on, and deliberately so: the guest is about to stop, and from the
     * outside a deliberate freeze and a hang look identical. Whoever reads the
     * log next should not have to guess which one they got -- and the player
-@@ -2113,6 +2265,43 @@ static void RunSavestateMenuLoop(bool *running) {
+@@ -2113,6 +2287,43 @@ static void RunSavestateMenuLoop(bool *running) {
                           frames);
  }
  
@@ -3996,7 +4042,7 @@ index 0fdbc4d..a1c03cc 100644
  /* In-game settings' modal pump, the save-state browser's shape. Changes are
   * applied by the items as they happen; what the host keeps in config.ini is
   * written once, on the way out. */
-@@ -2379,6 +2568,7 @@ static void SetFpsSet(void *ud, int v) { (void)ud; snes_osd_set_fps_visible(v);
+@@ -2379,6 +2590,7 @@ static void SetFpsSet(void *ud, int v) { (void)ud; snes_osd_set_fps_visible(v);
  static int SetVolumeGet(void *ud) { (void)ud; return g_config.volume; }
  static void SetVolumeSet(void *ud, int v) { (void)ud; g_config.volume = v; ApplyVolume(); }
  static void SetPercentText(void *ud, int v, char *out, size_t cap) { (void)ud; snprintf(out, cap, "%d%%", v); }
@@ -4004,7 +4050,7 @@ index 0fdbc4d..a1c03cc 100644
  static int SetRaGet(void *ud) { (void)ud; return g_config.retroachievements; }
  static void SetRaSet(void *ud, int v) {
    (void)ud;
-@@ -2391,6 +2581,7 @@ static void SetRaSet(void *ud, int v) {
+@@ -2391,6 +2603,7 @@ static void SetRaSet(void *ud, int v) {
  }
  static void SetRaStatus(void *ud, int v, char *out, size_t cap) { (void)ud; (void)v; SnesRa_Status(out, cap); }
  static void SetRaGame(void *ud, int v, char *out, size_t cap) { (void)ud; (void)v; SnesRa_GameStatus(out, cap); }
@@ -4012,7 +4058,7 @@ index 0fdbc4d..a1c03cc 100644
  static void SetActSaveStates(void *ud) {
    (void)ud;
    snes_settings_menu_close();
-@@ -2444,6 +2635,7 @@ static void RegisterHostSettings(void) {
+@@ -2444,6 +2657,7 @@ static void RegisterHostSettings(void) {
    it.get = SetVolumeGet; it.set = SetVolumeSet; it.value_text = SetPercentText;
    it.min = 0; it.max = 100; it.step = 5;
    snes_settings_menu_add(&it);
@@ -4020,7 +4066,7 @@ index 0fdbc4d..a1c03cc 100644
    SettingsHeader("RETROACHIEVEMENTS");
    memset(&it, 0, sizeof(it));
    it.kind = kSnesSetting_Toggle; it.label = "ACHIEVEMENTS";
-@@ -2455,6 +2647,7 @@ static void RegisterHostSettings(void) {
+@@ -2455,6 +2669,7 @@ static void RegisterHostSettings(void) {
    memset(&it, 0, sizeof(it));
    it.kind = kSnesSetting_Info; it.label = ""; it.value_text = SetRaGame;
    snes_settings_menu_add(&it);
@@ -4028,7 +4074,7 @@ index 0fdbc4d..a1c03cc 100644
  }
  
  /* After the game's: what to do with the session. */
-@@ -2489,6 +2682,7 @@ static void RewindKeyDown(int key, int repeat) {
+@@ -2489,6 +2704,7 @@ static void RewindKeyDown(int key, int repeat) {
   * ports: Left/Right scrub (hold to keep scrubbing), Enter or Space commits,
   * Escape cancels, and the pad mirrors them. */
  static void RunRewindLoop(bool *running) {
@@ -4036,7 +4082,7 @@ index 0fdbc4d..a1c03cc 100644
    /* Buttons already down when the filmstrip opens (the gesture's own, or a
     * hotkey's) are not presses inside it. */
    uint32 prev_pad = OverlayNavInputs();
-@@ -2514,8 +2708,9 @@ static void RunRewindLoop(bool *running) {
+@@ -2514,8 +2730,9 @@ static void RunRewindLoop(bool *running) {
        const uint32 dir = pad & (SNES_PAD_LEFT | SNES_PAD_RIGHT);
        if (pressed & SNES_PAD_LEFT)  snes_rewind_step(-1);
        if (pressed & SNES_PAD_RIGHT) snes_rewind_step(+1);
@@ -4048,7 +4094,7 @@ index 0fdbc4d..a1c03cc 100644
        if (dir && dir != (SNES_PAD_LEFT | SNES_PAD_RIGHT)) {
          if (dir != held_dir) {
            held_dir = dir;
-@@ -2707,6 +2902,7 @@ static SDL_Renderer *g_renderer;
+@@ -2707,6 +2924,7 @@ static SDL_Renderer *g_renderer;
  static SDL_Texture *g_texture;
  static SDL_Rect g_sdl_renderer_rect;
  static SDL_Rect g_sdl_present_rect;
@@ -4056,7 +4102,7 @@ index 0fdbc4d..a1c03cc 100644
  
  static bool SdlRenderer_Init(SDL_Window *window) {
    (void)window;
-@@ -2747,6 +2943,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -2747,6 +2965,7 @@ static bool SdlRenderer_Init(SDL_Window *window) {
  }
  
  static void SdlRenderer_Destroy(void) {
@@ -4064,7 +4110,7 @@ index 0fdbc4d..a1c03cc 100644
    SDL_DestroyTexture(g_texture);
    SDL_DestroyRenderer(g_renderer);
  }
-@@ -2759,6 +2956,7 @@ static void SdlRenderer_GetOutputSize(int *width, int *height) {
+@@ -2759,6 +2978,7 @@ static void SdlRenderer_GetOutputSize(int *width, int *height) {
  }
  
  static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pitch) {
@@ -4072,7 +4118,7 @@ index 0fdbc4d..a1c03cc 100644
    /* SDL_QueryTexture is gone in SDL3; the shim reads w/h either way. */
    int texture_width = 0, texture_height = 0;
    snesrecomp_sdl_get_texture_size(g_texture, &texture_width, &texture_height);
-@@ -2783,17 +2981,24 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
+@@ -2783,17 +3003,24 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
    g_sdl_present_rect.y = viewport.y;
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
@@ -4098,7 +4144,7 @@ index 0fdbc4d..a1c03cc 100644
    SDL_UnlockTexture(g_texture);
    /* HD scaling: Sharp (and Smooth, which needs the OpenGL presenter) as
     * SDL's pixel-art mode where available. Set per present: the texture is
-@@ -2803,9 +3008,12 @@ static void SdlRenderer_EndDraw(void) {
+@@ -2803,9 +3030,12 @@ static void SdlRenderer_EndDraw(void) {
      snesrecomp_sdl_set_texture_linear(g_texture, g_config.linear_filtering);
    SDL_RenderClear(g_renderer);
    /* SDL3's SDL_RenderTexture takes SDL_FRect, not SDL_Rect. */
@@ -4113,7 +4159,7 @@ index 0fdbc4d..a1c03cc 100644
  }
  
  static const struct RendererFuncs kSdlRendererFuncs = {
-@@ -2832,6 +3040,70 @@ static void dump_cpu_state(void) {
+@@ -2832,6 +3062,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -4184,7 +4230,7 @@ index 0fdbc4d..a1c03cc 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3001,6 +3273,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3001,6 +3295,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -4192,7 +4238,7 @@ index 0fdbc4d..a1c03cc 100644
  #if defined(__vita__)
    /* Everything lives in ux0:/data/babel-recomp/ (vita_host.c). */
    {
-@@ -3219,6 +3492,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3219,6 +3514,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    /* Windowed only leaves the system bars over the picture, and the config.ini
     * a first run writes says Fullscreen = 0. */
    g_config.fullscreen = 1;
@@ -4200,7 +4246,7 @@ index 0fdbc4d..a1c03cc 100644
  #endif
  #if defined(__SWITCH__)
    /* Safe boot (ZL+R3 held at start): no shader, the default presenter. */
-@@ -3319,6 +3593,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3319,6 +3615,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      if (!have_positional)
        FindRomBesideExe(beside_exe, sizeof(beside_exe));
  
@@ -4231,7 +4277,7 @@ index 0fdbc4d..a1c03cc 100644
  #if defined(RECOMP_LAUNCHER)
      {
        /* A dummy video driver means CI or a screenshot harness: there is no
-@@ -3397,6 +3695,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3397,6 +3717,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
           * call keeps the identity from drifting across SNES titles. */
          launcher_profile_apply("snes", &gi);
          static char region_buf[64];
@@ -4239,7 +4285,7 @@ index 0fdbc4d..a1c03cc 100644
          gi.name = game->display_name;
          if (game->region && game->region[0]) {
            snprintf(region_buf, sizeof(region_buf), "(%s)", game->region);
-@@ -3435,7 +3734,9 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3435,7 +3756,9 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
          gi.renderer_labels  = g_renderer_label_ptr;
          gi.num_renderers    = g_renderer_count;
          gi.config_path = config_file;  /* hotkey editor targets the live config */
@@ -4249,7 +4295,7 @@ index 0fdbc4d..a1c03cc 100644
          gi.mods = NULL;
          if (game->mods_provider)
            gi.mods = (const RecompLauncherCModProvider *)game->mods_provider();
-@@ -3495,6 +3796,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3495,6 +3818,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
            g_config.enable_gamepad[0]   = ls.player_src[0] == 2;
            g_config.enable_gamepad[1]   = ls.player_src[1] == 2;
            g_config.gamepad_deadzone    = (ls.deadzone[0] * 32767 + 50) / 100;
@@ -4257,7 +4303,7 @@ index 0fdbc4d..a1c03cc 100644
            g_config.skip_launcher       = ls.skip_launcher != 0;
            g_config.frame_blend         = ls.frame_blend != 0;
            g_config.run_ahead           = ls.run_ahead;
-@@ -3652,6 +3954,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3652,6 +3976,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -4265,7 +4311,7 @@ index 0fdbc4d..a1c03cc 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -3770,6 +4073,16 @@ error_reading:;
+@@ -3770,6 +4095,16 @@ error_reading:;
    /* SDL3 dropped the x/y arguments from SDL_CreateWindow. */
    SDL_Window *window = snesrecomp_sdl_create_window(
        g_window_title, window_width, window_height, g_win_flags);
@@ -4282,7 +4328,7 @@ index 0fdbc4d..a1c03cc 100644
    if(window == NULL) {
      host_report_breadcrumb("SDL_CreateWindow FAILED: %s", SDL_GetError());
      printf("Failed to create window: %s\n", SDL_GetError());
-@@ -3968,6 +4281,7 @@ error_reading:;
+@@ -3968,6 +4303,7 @@ error_reading:;
    }
    g_state_generation = RtlStateGeneration();
  
@@ -4290,7 +4336,7 @@ index 0fdbc4d..a1c03cc 100644
    /* RetroAchievements: after the mods are active (a game may have blocked
     * it for this session), before the first frame. */
    SnesRa_SetEnabled(g_config.retroachievements);
-@@ -3975,13 +4289,14 @@ error_reading:;
+@@ -3975,13 +4311,14 @@ error_reading:;
      SnesRa_Init(g_window_title, g_game->build_version ? g_game->build_version : "dev");
      SnesRa_LoadGameFromFile(g_rom_path_for_ra);
    }
@@ -4306,7 +4352,7 @@ index 0fdbc4d..a1c03cc 100644
      if (g_state_generation != RtlStateGeneration()) {
        ResetAudioTimeline();
        snes_rewind_shutdown();
-@@ -4055,6 +4370,10 @@ error_reading:;
+@@ -4055,6 +4392,10 @@ error_reading:;
          break;
        }
      }
@@ -4317,7 +4363,7 @@ index 0fdbc4d..a1c03cc 100644
      if (!running)
        break;
      LiveCompanionStick();
-@@ -4113,7 +4432,10 @@ error_reading:;
+@@ -4113,7 +4454,10 @@ error_reading:;
          RunCompanionLoop(&running);
          GameReset();
          /* The companion can hand over to the settings or the save states. */
@@ -4329,7 +4375,7 @@ index 0fdbc4d..a1c03cc 100644
          continue;
        }
      }
-@@ -4125,9 +4447,25 @@ error_reading:;
+@@ -4125,9 +4469,25 @@ error_reading:;
      }
      if (g_reset_request) {
        g_reset_request = 0;
@@ -4355,7 +4401,7 @@ index 0fdbc4d..a1c03cc 100644
      if (g_settings_menu_hotkey || snes_settings_menu_is_open()) {   /* or opened by the live companion */
        g_settings_menu_hotkey = 0;
        snes_settings_menu_open();
-@@ -4137,7 +4475,7 @@ error_reading:;
+@@ -4137,7 +4497,7 @@ error_reading:;
          continue;   /* guest was frozen */
        }
      }
@@ -4364,7 +4410,7 @@ index 0fdbc4d..a1c03cc 100644
        SnesRa_Idle();
        snes_host_clock_reset(&video_clock, MonotonicSeconds(), g_simulation_hz, presentation_hz);
        SDL_Delay(16);
-@@ -4297,7 +4635,7 @@ error_reading:;
+@@ -4297,7 +4657,7 @@ error_reading:;
  
      uint32 human = OverlayFilterGuestInput(
          snes_savestate_menu_filter_guest_input(OverlayNavInputs()));
@@ -4373,7 +4419,7 @@ index 0fdbc4d..a1c03cc 100644
  
      /* Overlay self-test (SNESRECOMP_OVERLAY_SELFTEST=<frame>, off by default).
       * The overlays can only be driven by a human, so nothing automated ever
-@@ -4400,7 +4738,7 @@ error_reading:;
+@@ -4400,7 +4760,7 @@ error_reading:;
       * being skipped costs work for a picture nobody is reading. */
      /* Frames nobody will see are emulated but not drawn: turbo shows one in
       * sixteen; FrameSkip drops the picture while the machine is behind. */
@@ -4382,7 +4428,7 @@ index 0fdbc4d..a1c03cc 100644
                              FrameSkipNext(paced_realtime, guest_start);
      bool runahead_captured = false;
      {
-@@ -4482,6 +4820,7 @@ error_reading:;
+@@ -4482,6 +4842,7 @@ error_reading:;
    }
  
    if (state_trace) fclose(state_trace);
@@ -4390,7 +4436,7 @@ index 0fdbc4d..a1c03cc 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -4504,7 +4843,7 @@ error_reading:;
+@@ -4504,7 +4865,7 @@ error_reading:;
    if (g_config.autosave)
      HandleCommand(kKeys_Save + 0, true);
    /* A volume set with the keys survives the session, like the launcher's. */
@@ -4399,7 +4445,7 @@ index 0fdbc4d..a1c03cc 100644
      WriteConfigFile(g_active_config_file);
  
    RtlWriteSram();
-@@ -4619,6 +4958,11 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -4619,6 +4980,11 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -4411,7 +4457,7 @@ index 0fdbc4d..a1c03cc 100644
    int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
    if (j != 0)
      HandleCommand(j, pressed);
-@@ -4647,9 +4991,12 @@ static uint32 GetActiveControllers(void) {
+@@ -4647,9 +5013,12 @@ static uint32 GetActiveControllers(void) {
    uint32 ctrl = g_config.has_keyboard_controls;
  #if SNESRECOMP_TOUCH_PAD
    ctrl |= TouchPad_Visible() ? 1 : 0;
@@ -4425,7 +4471,7 @@ index 0fdbc4d..a1c03cc 100644
    return ctrl << 30;
  }
  
-@@ -4678,7 +5025,7 @@ static void OpenOneGamepad(int i) {
+@@ -4678,7 +5047,7 @@ static void OpenOneGamepad(int i) {
    int found_idx = -1;
    for (int k = 0; k < 3; k++) {
      uint8 j = scan_order[k];
@@ -4434,7 +4480,7 @@ index 0fdbc4d..a1c03cc 100644
        found_idx = j;
        break;
      }
-@@ -4688,7 +5035,7 @@ static void OpenOneGamepad(int i) {
+@@ -4688,7 +5057,7 @@ static void OpenOneGamepad(int i) {
    if (found_idx >= 0) {
      GamepadInfo *gi = &g_gamepad[found_idx];
      memset(gi, 0, sizeof(GamepadInfo));
@@ -4443,7 +4489,7 @@ index 0fdbc4d..a1c03cc 100644
      gi->joystick_id = joystick_id;
    }
  }
-@@ -4783,6 +5130,133 @@ static void ApplyVolume(void) {
+@@ -4783,6 +5152,135 @@ static void ApplyVolume(void) {
  #endif
    g_sdl_audio_mixer_volume = (v * SNESRECOMP_SDL_MIX_MAXVOLUME + 50) / 100;
  }
@@ -4533,8 +4579,10 @@ index 0fdbc4d..a1c03cc 100644
 +  const double panel = g_snes_height * 256.0 / 224.0;
 +  const double u = ((double)x * ow / ww - r.x) / r.w * g_snes_width - (g_snes_width - panel) / 2;
 +  const double v = ((double)y * oh / wh - r.y) / r.h;
-+  *menu_x = (int)floor(u * 256.0 / panel);
-+  *menu_y = (int)floor(v * 224.0);
++  int n, f;
++  MenuSize(g_snes_width, &n, &f);          /* smaller, around the same middle */
++  *menu_x = (int)floor((u * 256.0 / panel - 128) * f / n + 128);
++  *menu_y = (int)floor((v * 224.0 - 112) * f / n + 112);
 +  return 1;
 +}
 +void snesrecomp_open_game_menu(void) { g_game_menu_hotkey = 1; }
@@ -4577,7 +4625,7 @@ index 0fdbc4d..a1c03cc 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -4791,50 +5265,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -4791,50 +5289,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -4647,7 +4695,7 @@ index 0fdbc4d..a1c03cc 100644
    } else if ((axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
      if (value < 12000 || value >= 16000)  // hysteresis
        HandleGamepadInput(gi, axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2, value >= 12000);
-@@ -4895,6 +5350,13 @@ static const char kDefaultConfigIniContent[] =
+@@ -4895,6 +5374,13 @@ static const char kDefaultConfigIniContent[] =
    "# Window scale (1=100%, 2=200%, 3=300%, etc.)\n"
    "WindowScale = 3\n"
    "\n"
@@ -4662,7 +4710,7 @@ index 0fdbc4d..a1c03cc 100644
    "NewRenderer = 1\n"
    "\n"
 diff --git a/snesrecomp/runner/src/desktop/host_main.h b/snesrecomp/runner/src/desktop/host_main.h
-index 440da4b..e0e6ed6 100644
+index 440da4b..6e2bcc8 100644
 --- a/snesrecomp/runner/src/desktop/host_main.h
 +++ b/snesrecomp/runner/src/desktop/host_main.h
 @@ -38,6 +38,8 @@
@@ -4682,7 +4730,7 @@ index 440da4b..e0e6ed6 100644
    int msu1_supported;            /* launcher: show the MSU-1 panel */
    double simulation_hz;          /* 0 = NTSC (60.0988 Hz) */
    /* Guest-side polling that decides the default frame width. Left at 0 the
-@@ -162,6 +165,23 @@ typedef struct SnesDesktopHostGame {
+@@ -162,6 +165,25 @@ typedef struct SnesDesktopHostGame {
     * nothing (e.g. not in play). Pointer events in its area arrive through
     * companion_pointer in companion_image's coordinates (2x). */
    int (*companion_live)(const uint32_t **pixels, int *w, int *h);
@@ -4699,6 +4747,8 @@ index 440da4b..e0e6ed6 100644
 +   * start_skipped: the player goes straight to the game with this ROM. */
 +  int (*start_screen)(const char *known, char *rom, size_t cap);
 +  int (*start_skipped)(const char *known);
++  /* Optional: the width left for the settings menu in a window of this size (buttons on a touch screen); 0: all of it. */
++  int (*menu_room)(int w, int h);
 +  /* Every SDL event while open, before the host's own handling. `pad_button` is the kGamepadBtn_* of a
 +   * controller button press, else -1. */
 +  void (*menu_event)(const union SDL_Event *ev, int pad_button);
@@ -5517,13 +5567,49 @@ index 0000000..f6c4d19
 +}
 +#endif
 diff --git a/snesrecomp/runner/src/snes/ppu.c b/snesrecomp/runner/src/snes/ppu.c
-index b9003fa..642f695 100644
+index b9003fa..4bd17a5 100644
 --- a/snesrecomp/runner/src/snes/ppu.c
 +++ b/snesrecomp/runner/src/snes/ppu.c
-@@ -340,6 +340,21 @@ void PpuSetExtraSideSpace(Ppu *ppu, int left, int right, int bottom) {
+@@ -304,7 +304,11 @@ int PpuWsExtraOverride(void) {
+   return s_ov;
+ }
+ 
++int g_ppu_ws_shift;
++static bool s_ws_bg3_fixed;
++
+ void PpuSetExtraSpace(Ppu *ppu, uint16_t extra) {
++  g_ppu_ws_shift = 0;
+   if (extra > kPpuExtraLeftRight)
+     extra = kPpuExtraLeftRight;
+   // Symmetric border: equal columns added on each side. extraLeftRight is the
+@@ -317,6 +321,7 @@ void PpuSetExtraSpace(Ppu *ppu, uint16_t extra) {
+ }
+ 
+ void PpuSetExtraSpaceCentered(Ppu *ppu, uint16_t budget) {
++  g_ppu_ws_shift = 0;
+   if (budget > kPpuExtraLeftRight)
+     budget = kPpuExtraLeftRight;
+   // Render only the authentic 256 columns but keep the centering budget so the
+@@ -335,11 +340,37 @@ void PpuSetExtraSideSpace(Ppu *ppu, int left, int right, int bottom) {
+   // the line renderer's window edges stay inside the priority buffers, bottom
+   // clamps to the 16px overscan band. See ppu.h for the symmetric-vs-dynamic
+   // distinction.
++  g_ppu_ws_shift = 0;
++  s_ws_bg3_fixed = false;
+   ppu->extraLeftCur = (uint16_t)IntMin(IntMax(left, 0), ppu->extraLeftRight);
+   ppu->extraRightCur = (uint16_t)IntMin(IntMax(right, 0), ppu->extraLeftRight);
    ppu->extraBottomCur = (uint8_t)IntMin(IntMax(bottom, 0), 16);
  }
  
++void PpuSetExtraSideSpaceAnchored(Ppu *ppu, int left, int right, int origin, bool bg3_fixed) {
++  const int span = IntMin(2 * ppu->extraLeftRight, kPpuExtraLeftRight);
++  origin = IntMin(IntMax(origin, 0), span);
++  ppu->extraLeftCur = (uint16_t)IntMin(IntMax(left, 0), origin);
++  ppu->extraRightCur = (uint16_t)IntMin(IntMax(right, 0), 2 * ppu->extraLeftRight - origin);
++  g_ppu_ws_shift = origin - ppu->extraLeftRight;
++  s_ws_bg3_fixed = bg3_fixed;
++}
++
 +static struct { uint8_t y0, y1, left_end, right_start; } s_hud_rows;
 +void PpuSetWidescreenHudSplitRows(uint8_t y0, uint8_t y1, uint8_t left_end,
 +                                  uint8_t right_start) {
@@ -5542,38 +5628,246 @@ index b9003fa..642f695 100644
  void PpuSetWidescreenHudSplit(Ppu *ppu, uint8_t height, uint8_t left_end,
                                uint8_t right_start) {
    // See ppu.h. Chunk bounds must be ordered for the span construction in
-@@ -1499,10 +1514,10 @@ static void PpuDrawBackground_2bpp(Ppu *ppu, PpuPixelPrioBufs *dstbuf, uint y, b
+@@ -659,11 +690,13 @@ void ppu_handleVblank(Ppu* ppu) {
+ // writes.
+ static inline void PpuActiveSpan(const Ppu *ppu, size_t *begin,
+                                  size_t *end) {
+-  size_t extra = ppu->extraLeftRight;
+-  if (extra > kPpuExtraLeftRight)
+-    extra = kPpuExtraLeftRight;
+-  size_t b = ((size_t)kPpuExtraLeftRight - extra) & ~(size_t)3;
+-  size_t e = ((size_t)kPpuExtraLeftRight + kPpuXPixels + extra + 3) &
++  size_t left = PpuFrameLeft(ppu), right = PpuFrameRight(ppu);
++  if (left > kPpuExtraLeftRight)
++    left = kPpuExtraLeftRight;
++  if (right > kPpuExtraLeftRight)
++    right = kPpuExtraLeftRight;
++  size_t b = ((size_t)kPpuExtraLeftRight - left) & ~(size_t)3;
++  size_t e = ((size_t)kPpuExtraLeftRight + kPpuXPixels + right + 3) &
+              ~(size_t)3;
+   if (e > kPpuBufWidth)
+     e = kPpuBufWidth;
+@@ -947,20 +980,21 @@ static bool PpuApplyLayerAnchorBand(Ppu *ppu, uint layer, uint y,
+   const bool full_budget =
+       (ppu->wsHudSplitHeight & 0x80) && ppu->extraLeftRight;
+   const int left_extra =
+-      full_budget ? ppu->extraLeftRight : ppu->extraLeftCur;
++      full_budget ? PpuFrameLeft(ppu) : ppu->extraLeftCur;
+   const int right_extra =
+-      full_budget ? ppu->extraLeftRight : ppu->extraRightCur;
++      full_budget ? PpuFrameRight(ppu) : ppu->extraRightCur;
+   if (!(left_extra | right_extra))
+     return false;
+   win->nr = 5;
+   win->bits = 0x0a;
+   win->edges[0] = -(int16)left_extra;
+   win->edges[1] = (int16)(left_end - left_extra);
+-  win->edges[2] = (int16)left_end;
+-  win->edges[3] = (int16)right_start;
++  win->edges[2] = (int16)(left_end - g_ppu_ws_shift);
++  win->edges[3] = (int16)(right_start - g_ppu_ws_shift);
+   win->edges[4] = (int16)(right_start + right_extra);
+   win->edges[5] = (int16)(256 + right_extra);
+   bias[0] = (int16)left_extra;
++  bias[2] = (int16)g_ppu_ws_shift;
+   bias[4] = -(int16)right_extra;
+   return true;
+ }
+@@ -1498,14 +1532,18 @@ static void PpuDrawBackground_2bpp(Ppu *ppu, PpuPixelPrioBufs *dstbuf, uint y, b
+       (hud_always_visible || (win.nr == 1 && win.bits == 0))) {
      win.nr = 5;
      win.bits = 0x0A;  // spans 1 and 3 are the gaps
-     win.edges[0] = -ppu->extraLeftRight;
+-    win.edges[0] = -ppu->extraLeftRight;
 -    win.edges[1] = ppu->wsHudLeftEnd - ppu->extraLeftRight;
 -    win.edges[2] = ppu->wsHudLeftEnd;
 -    win.edges[3] = ppu->wsHudRightStart;
 -    win.edges[4] = ppu->wsHudRightStart + ppu->extraLeftRight;
-+    win.edges[1] = PpuHudLeftEnd(ppu, y) - ppu->extraLeftRight;
-+    win.edges[2] = PpuHudLeftEnd(ppu, y);
-+    win.edges[3] = PpuHudRightStart(ppu, y);
-+    win.edges[4] = PpuHudRightStart(ppu, y) + ppu->extraLeftRight;
-     win.edges[5] = 256 + ppu->extraLeftRight;
-     ws_bias[0] = ppu->extraLeftRight;
-     ws_bias[4] = -(int16)ppu->extraLeftRight;
-@@ -2532,10 +2547,10 @@ static void PpuHdPrepareLayer(Ppu *ppu, uint layer, uint y, PpuHdLayerLine *l) {
+-    win.edges[5] = 256 + ppu->extraLeftRight;
+-    ws_bias[0] = ppu->extraLeftRight;
+-    ws_bias[4] = -(int16)ppu->extraLeftRight;
++    win.edges[0] = -PpuFrameLeft(ppu);
++    win.edges[1] = PpuHudLeftEnd(ppu, y) - PpuFrameLeft(ppu);
++    win.edges[2] = PpuHudLeftEnd(ppu, y) - g_ppu_ws_shift;
++    win.edges[3] = PpuHudRightStart(ppu, y) - g_ppu_ws_shift;
++    win.edges[4] = PpuHudRightStart(ppu, y) + PpuFrameRight(ppu);
++    win.edges[5] = 256 + PpuFrameRight(ppu);
++    ws_bias[0] = PpuFrameLeft(ppu);
++    ws_bias[2] = (int16)g_ppu_ws_shift;
++    ws_bias[4] = (int16)-PpuFrameRight(ppu);
++  } else if (s_ws_bg3_fixed && g_ppu_ws_shift && layer == 2 && dstbuf == &ppu->bgBuffers[sub]) {
++    for (size_t i = 0; i <= win.nr; i++) win.edges[i] = (int16)(win.edges[i] - g_ppu_ws_shift);
++    for (size_t i = 0; i < win.nr; i++) ws_bias[i] = (int16)g_ppu_ws_shift;
+   } else {
+     PpuApplyMarginGap(ppu, layer, &win, ws_bias);
+   }
+@@ -1675,8 +1713,8 @@ static void PpuMergePaddedBackground(Ppu *ppu, PpuPixelPrioBufs *dstbuf,
+                                      bool repeat, bool full_budget) {
+   PpuZbufType *dst = dstbuf->data;
+   const PpuZbufType *src = layerbuf->data;
+-  int left_extra = full_budget ? ppu->extraLeftRight : ppu->extraLeftCur;
+-  int right_extra = full_budget ? ppu->extraLeftRight : ppu->extraRightCur;
++  int left_extra = full_budget ? PpuFrameLeft(ppu) : ppu->extraLeftCur;
++  int right_extra = full_budget ? PpuFrameRight(ppu) : ppu->extraRightCur;
+   for (int x = 0; x < kPpuXPixels; x++) {
+     int i = x + kPpuExtraLeftRight;
+     if (src[i] > dst[i]) dst[i] = src[i];
+@@ -1773,8 +1811,8 @@ static void PpuMergeStretchedBackground(Ppu *ppu, PpuPixelPrioBufs *dstbuf,
+                                         const PpuPixelPrioBufs *layerbuf) {
+   PpuZbufType *dst = dstbuf->data;
+   const PpuZbufType *src = layerbuf->data;
+-  const int left_extra = ppu->extraLeftRight;
+-  const int right_extra = ppu->extraLeftRight;
++  const int left_extra = PpuFrameLeft(ppu);
++  const int right_extra = PpuFrameRight(ppu);
+   const int out_width = kPpuXPixels + left_extra + right_extra;
+   if (out_width <= 0)
+     return;
+@@ -2044,8 +2082,8 @@ static void PpuDrawSprites(Ppu *ppu, uint y, uint sub, bool clear_backdrop) {
+       (ppu->wsHudOamSlots || ppu->wsHudOamSlots2) &&
+       ppu->extraLeftRight;
+   if (oam_hud_full_width && win.nr == 1 && win.bits == 0) {
+-    win.edges[0] = -(int16_t)ppu->extraLeftRight;
+-    win.edges[1] = 256 + ppu->extraLeftRight;
++    win.edges[0] = (int16_t)-PpuFrameLeft(ppu);
++    win.edges[1] = (int16_t)(256 + PpuFrameRight(ppu));
+   }
+   for (size_t windex = 0; windex < win.nr; windex++) {
+     if (win.bits & (1 << windex))
+@@ -2465,7 +2503,7 @@ static void PpuDrawMode7Upsampled(Ppu *ppu, uint y, const uint32 *row) {
+   L->out = ppu->hiresBuffer + (size_t)(y - 1) * 4 * ppu->hiresPitch;
+   L->pitch = ppu->hiresPitch;
+   L->width = width;
+-  L->extra = ppu->extraLeftRight;
++  L->extra = PpuFrameLeft(ppu);
+   L->y = (uint8)y;
+   const bool resample = IS_SCREEN_ENABLED(ppu, false, 0) && !PPU_mosaicEnabled(ppu, 0);
+   int hScroll = ((int16_t)(ppu->m7matrix[6] << 3)) >> 3;
+@@ -2490,7 +2528,7 @@ static void PpuDrawMode7Upsampled(Ppu *ppu, uint y, const uint32 *row) {
+   }
+   memcpy(L->row, row, (size_t)width * 4);
+   for (int j = 0; j < width; j++) {
+-    uint16 pixel = ppu->bgBuffers[0].data[j - ppu->extraLeftRight + kPpuExtraLeftRight];
++    uint16 pixel = ppu->bgBuffers[0].data[j - PpuFrameLeft(ppu) + kPpuExtraLeftRight];
+     bool bg1 = resample && ((pixel >> 8) & 0xf) == 0 && (pixel & 0xff);
+     /* Plain BG1 only: its final colour is exactly the palette colour. */
+     L->bg1[j] = bg1 && row[j] == L->lut[pixel & 0xff];
+@@ -2531,14 +2569,18 @@ static void PpuHdPrepareLayer(Ppu *ppu, uint layer, uint y, PpuHdLayerLine *l) {
+   if (layer == 2 && y < hud_height && ppu->extraLeftRight &&
        ((ppu->wsHudSplitHeight & 0x80) || (win.nr == 1 && win.bits == 0))) {
      win.nr = 5;
-     win.edges[0] = -ppu->extraLeftRight;
+-    win.edges[0] = -ppu->extraLeftRight;
 -    win.edges[1] = ppu->wsHudLeftEnd - ppu->extraLeftRight;
 -    win.edges[2] = ppu->wsHudLeftEnd;
 -    win.edges[3] = ppu->wsHudRightStart;
 -    win.edges[4] = ppu->wsHudRightStart + ppu->extraLeftRight;
-+    win.edges[1] = PpuHudLeftEnd(ppu, y) - ppu->extraLeftRight;
-+    win.edges[2] = PpuHudLeftEnd(ppu, y);
-+    win.edges[3] = PpuHudRightStart(ppu, y);
-+    win.edges[4] = PpuHudRightStart(ppu, y) + ppu->extraLeftRight;
-     win.edges[5] = 256 + ppu->extraLeftRight;
-     l->bias[0] = ppu->extraLeftRight;
-     l->bias[4] = -(int16)ppu->extraLeftRight;
+-    win.edges[5] = 256 + ppu->extraLeftRight;
+-    l->bias[0] = ppu->extraLeftRight;
+-    l->bias[4] = -(int16)ppu->extraLeftRight;
++    win.edges[0] = -PpuFrameLeft(ppu);
++    win.edges[1] = PpuHudLeftEnd(ppu, y) - PpuFrameLeft(ppu);
++    win.edges[2] = PpuHudLeftEnd(ppu, y) - g_ppu_ws_shift;
++    win.edges[3] = PpuHudRightStart(ppu, y) - g_ppu_ws_shift;
++    win.edges[4] = PpuHudRightStart(ppu, y) + PpuFrameRight(ppu);
++    win.edges[5] = 256 + PpuFrameRight(ppu);
++    l->bias[0] = PpuFrameLeft(ppu);
++    l->bias[2] = (int16)g_ppu_ws_shift;
++    l->bias[4] = (int16)-PpuFrameRight(ppu);
++  } else if (s_ws_bg3_fixed && g_ppu_ws_shift && layer == 2) {
++    for (size_t i = 0; i <= win.nr; i++) win.edges[i] = (int16)(win.edges[i] - g_ppu_ws_shift);
++    for (size_t i = 0; i < win.nr; i++) l->bias[i] = (int16)g_ppu_ws_shift;
+   } else if (layer == 2 || !PpuApplyLayerAnchorBand(ppu, layer, y, &win, l->bias)) {
+     PpuApplyMarginGap(ppu, layer, &win, l->bias);
+   }
+@@ -2631,13 +2673,13 @@ static void PpuDrawHdLine(Ppu *ppu, uint y, uint32 *row) {
+   t.serial = ++ppu->hdSerial;
+   t.frame = ppu->hdFrame;
+   for (int j = 0; j < width; j++) {
+-    const uint i = j - ppu->extraLeftRight + kPpuExtraLeftRight;
++    const uint i = j - PpuFrameLeft(ppu) + kPpuExtraLeftRight;
+     const uint16 pixel = ppu->bgBuffers[0].data[i];
+     const uint layer = (pixel >> 8) & 0xf;
+     const uint8 idx = pixel & 0xff;
+     if (!idx || layer == 5)
+       continue;
+-    bool found = layer < 3 ? PpuHdResolveBg(ppu, layer, y, j - ppu->extraLeftRight,
++    bool found = layer < 3 ? PpuHdResolveBg(ppu, layer, y, j - PpuFrameLeft(ppu),
+                                             &lines[layer], idx, &t)
+                : (layer == 4 || layer == 6) ? PpuHdResolveObj(ppu, i, idx, &t) : false;
+     if (!found)
+@@ -2753,17 +2795,17 @@ static NOINLINE void PpuDrawWholeLine(Ppu *ppu, uint y) {
+   bool compose_full_budget = false;
+   if (any_hud_full_width) {
+     PpuWindows_CalcWithExtra(&cwin, ppu, 5, y,
+-                             ppu->extraLeftRight, ppu->extraLeftRight);
++                             PpuFrameLeft(ppu), PpuFrameRight(ppu));
+     compose_full_budget = true;
+   } else if (hud_height && y < hud_height && ppu->extraLeftRight &&
+              cwin.nr == 1 && cwin.bits == 0) {
+-    cwin.edges[0] = -(int16_t)ppu->extraLeftRight;
+-    cwin.edges[1] = 256 + ppu->extraLeftRight;
++    cwin.edges[0] = (int16_t)-PpuFrameLeft(ppu);
++    cwin.edges[1] = (int16_t)(256 + PpuFrameRight(ppu));
+     compose_full_budget = true;
+   } else if (PpuWidescreenLineRepeatBandActive(ppu, y) &&
+              ppu->extraLeftRight && cwin.nr == 1 && cwin.bits == 0) {
+-    cwin.edges[0] = -(int16_t)ppu->extraLeftRight;
+-    cwin.edges[1] = 256 + ppu->extraLeftRight;
++    cwin.edges[0] = (int16_t)-PpuFrameLeft(ppu);
++    cwin.edges[1] = (int16_t)(256 + PpuFrameRight(ppu));
+     compose_full_budget = true;
+   }
+   static const uint8 kCwBitsMod[8] = {
+@@ -2775,7 +2817,7 @@ static NOINLINE void PpuDrawWholeLine(Ppu *ppu, uint y) {
+ 
+   uint32 *dst = (uint32*)&ppu->renderBuffer[(y - 1) * ppu->renderPitch], *dst_org = dst;
+ 
+-  dst += compose_full_budget ? 0 : (ppu->extraLeftRight - ppu->extraLeftCur);
++  dst += compose_full_budget ? 0 : (PpuFrameLeft(ppu) - ppu->extraLeftCur);
+ 
+   uint32 hud_world_left = kPpuExtraLeftRight - ppu->extraLeftCur;
+   uint32 hud_world_right = kPpuExtraLeftRight + 256 + ppu->extraRightCur;
+@@ -2884,14 +2926,16 @@ static int PpuAdjustWidescreenHudOamX(Ppu *ppu, uint8_t index, uint8_t y,
+                                       int x) {
+   const bool full_budget = (ppu->wsHudSplitHeight & 0x80) != 0;
+   const int left_extra =
+-      full_budget ? ppu->extraLeftRight : ppu->extraLeftCur;
++      full_budget ? PpuFrameLeft(ppu) : ppu->extraLeftCur;
+   const int right_extra =
+-      full_budget ? ppu->extraLeftRight : ppu->extraRightCur;
++      full_budget ? PpuFrameRight(ppu) : ppu->extraRightCur;
+   if (PpuWidescreenHudOamSlot(ppu, index, y)) {
+     if (x >= 0 && x < ppu->wsHudLeftEnd)
+       x -= left_extra;
+     else if (x >= ppu->wsHudRightStart && x < 256)
+       x += right_extra;
++    else if (x >= 0 && x < 256)
++      x -= g_ppu_ws_shift;
+   }
+   return x;
+ }
+@@ -2988,7 +3032,7 @@ static bool ppu_evaluateSprites(Ppu* ppu, int line) {
+       const int left_extra =
+           PpuWidescreenHudOamSlot(ppu, index, y) &&
+                   (ppu->wsHudSplitHeight & 0x80)
+-              ? ppu->extraLeftRight
++              ? PpuFrameLeft(ppu)
+               : ppu->extraLeftCur;
+       if (PpuWidescreenOamLeftHintAllows(ppu, index, x, spriteSize,
+                                           left_extra)) {
+@@ -3018,9 +3062,9 @@ static bool ppu_evaluateSprites(Ppu* ppu, int line) {
+         PpuWidescreenHudOamSlot(ppu, index, sprite_y) &&
+         (ppu->wsHudSplitHeight & 0x80);
+     const int left_extra =
+-        full_budget_hud ? ppu->extraLeftRight : ppu->extraLeftCur;
++        full_budget_hud ? PpuFrameLeft(ppu) : ppu->extraLeftCur;
+     const int right_extra =
+-        full_budget_hud ? ppu->extraLeftRight : ppu->extraRightCur;
++        full_budget_hud ? PpuFrameRight(ppu) : ppu->extraRightCur;
+     x = PpuAdjustWidescreenHudOamX(ppu, index, sprite_y, x);
+         if(PPU_objInterlace(ppu)) row = row * 2 + (ppu->evenFrame ? 0 : 1);
+         int oam1 = ppu->oam[index + 1];
 diff --git a/snesrecomp/runner/src/snes/ppu.h b/snesrecomp/runner/src/snes/ppu.h
-index a4f660d..954ac2c 100644
+index a4f660d..aa9875e 100644
 --- a/snesrecomp/runner/src/snes/ppu.h
 +++ b/snesrecomp/runner/src/snes/ppu.h
 @@ -83,6 +83,11 @@ static inline void PpuWidescreenAdjustPinnedWindowEdges(
@@ -5588,7 +5882,25 @@ index a4f660d..954ac2c 100644
    if (*w1l == 0) *w1l = screen_left;
    if (*w1r == kPpuXPixels - 1) *w1r = screen_right - 1;
    if (*w2l == 0) *w2l = screen_left;
-@@ -702,6 +707,10 @@ void PpuSetExtraSideSpace(Ppu *ppu, int left, int right, int bottom);
+@@ -691,6 +696,17 @@ void PpuSetExtraSpaceCentered(Ppu *ppu, uint16_t budget);
+ // versus PpuSetExtraSpace's fixed symmetric border (SMW).
+ void PpuSetExtraSideSpace(Ppu *ppu, int left, int right, int bottom);
+ 
++// View anchoring (after the framework's later PpuSetWidescreenViewAnchor): the
++// frame stays 256 + 2*extraLeftRight columns wide, only the place of native x=0
++// in it moves, so that a side without picture leaves its columns to the other.
++// left + right <= 2*extraLeftRight; origin = frame column of native x=0. With
++// bg3_fixed, BG3 (text boxes) keeps the place it has with the centre origin.
++// Host presentation only; every PpuSetExtraSpace* call sets the centre origin again.
++void PpuSetExtraSideSpaceAnchored(Ppu *ppu, int left, int right, int origin, bool bg3_fixed);
++extern int g_ppu_ws_shift;          // origin - extraLeftRight; outside Ppu, whose layout save states depend on
++static inline int PpuFrameLeft(const Ppu *ppu) { return ppu->extraLeftRight + g_ppu_ws_shift; }
++static inline int PpuFrameRight(const Ppu *ppu) { return ppu->extraLeftRight - g_ppu_ws_shift; }
++
+ // Widescreen HUD split (opt-in, configured by the game frontend): for
+ // scanlines < height, BG3 (layer 2) is drawn as three chunks — source
+ // [0,left_end) anchored to the LEFT border edge, [left_end,right_start)
+@@ -702,6 +718,10 @@ void PpuSetExtraSideSpace(Ppu *ppu, int left, int right, int bottom);
  // setters, callers re-apply per frame (ppu_reset zeroes the fields).
  void PpuSetWidescreenHudSplit(Ppu *ppu, uint8_t height, uint8_t left_end,
                                uint8_t right_start);
@@ -5599,6 +5911,19 @@ index a4f660d..954ac2c 100644
  
  // Opt the split HUD, configured layer-anchor bands, and selected HUD OAM into
  // full-budget composition. Pixels outside the live world margin remain black
+diff --git a/snesrecomp/runner/src/snes/ppu_legacy.c b/snesrecomp/runner/src/snes/ppu_legacy.c
+index f4b38bd..5b63c56 100644
+--- a/snesrecomp/runner/src/snes/ppu_legacy.c
++++ b/snesrecomp/runner/src/snes/ppu_legacy.c
+@@ -130,7 +130,7 @@ static void ppu_render_pixel(Ppu *ppu, int x, int y) {
+     }
+   }
+   int row = y - 1;
+-  uint8 *pixelBuffer = (uint8 *)&ppu->renderBuffer[row * ppu->renderPitch + (x + ppu->extraLeftRight) * 4];
++  uint8 *pixelBuffer = (uint8 *)&ppu->renderBuffer[row * ppu->renderPitch + (x + PpuFrameLeft(ppu)) * 4];
+   pixelBuffer[0] = ((b << 3) | (b >> 2)) * PPU_brightness(ppu) / 15;
+   pixelBuffer[1] = ((g << 3) | (g >> 2)) * PPU_brightness(ppu) / 15;
+   pixelBuffer[2] = ((r << 3) | (r >> 2)) * PPU_brightness(ppu) / 15;
 diff --git a/snesrecomp/runner/src/snes_osd.c b/snesrecomp/runner/src/snes_osd.c
 index 62d5e74..fd86a05 100644
 --- a/snesrecomp/runner/src/snes_osd.c
@@ -6290,7 +6615,7 @@ index e7f2c48..554b52c 100644
  {
      snes_ui_set_translator(Translate);
 diff --git a/src/iog_widescreen.c b/src/iog_widescreen.c
-index cb9b149..420c21a 100644
+index cb9b149..d179432 100644
 --- a/src/iog_widescreen.c
 +++ b/src/iog_widescreen.c
 @@ -27,6 +27,7 @@
@@ -6301,7 +6626,15 @@ index cb9b149..420c21a 100644
  
  /* WRAM (GaiaLabs RAM map). */
  enum {
-@@ -63,18 +64,32 @@ void IogWidescreenBeginFrame(void)
+@@ -57,24 +58,56 @@ static int Clamp(int v, int lo, int hi)
+     return v < lo ? lo : v > hi ? hi : v;
+ }
+ 
++static int g_side_l, g_side_r;       /* columns shown beside the 256 px picture in the last frame */
++
+ void IogWidescreenBeginFrame(void)
+ {
+     if (!g_ppu || !g_snes || g_ppu->extraLeftRight == 0)
          return;
      const int budget = g_ppu->extraLeftRight;
      int bounds = WramWord(kWramMapBoundsX);
@@ -6327,19 +6660,35 @@ index cb9b149..420c21a 100644
 +        first = 0;
 +        last = bounds;
 +    }
-+    int left = Clamp(cam - first, 0, budget);
-+    int right = Clamp(last - (cam + 256), 0, budget);
++    /* The wide picture stops at the room's end, as the game's own does: what one side lacks is shown on the other, and a room
++     * narrower than the picture stands still in its middle. Sprite places have nine bits: with more than 240 columns in all
++     * both ends of the picture could not be told apart, so a wider one keeps the fixed centre. */
++    const int span = 2 * budget, in_l = Clamp(cam - first, 0, 4096), in_r = Clamp(last - (cam + 256), 0, 4096);
++    int left = in_l < budget ? in_l : budget, right = in_r < budget ? in_r : budget, origin = budget;
++    if (span <= 240 && (g_ppu->bgmode & 7) != 7) {
++        if (in_l + in_r >= span) {
++            if (right < budget) left = span - right;
++            right = span - left;
++            origin = left;
++        } else {
++            left = in_l; right = in_r;
++            origin = left + (span - left - right) / 2;
++        }
++    }
      /* Mode 7 (prologue sea, world map) is a plane that genuinely continues
       * past the screen edges; map bounds do not apply to it. */
      if ((g_ppu->bgmode & 7) == 7)
          left = right = budget;
      PpuSetExtraSideSpace(g_ppu, left, right, 0);
 -    /* In-game HUD (BG3 rows 0-3: PLAYER + life orbs | DP ornament | ENEMY):
++    if (origin != budget || left > budget || right > budget)
++        PpuSetExtraSideSpaceAnchored(g_ppu, left, right, origin, true);
++    g_side_l = left; g_side_r = right;
 +    /* In-game HUD (BG3 rows 0-4: PLAYER + life orbs | DP ornament | ENEMY):
       * anchor its outer groups to the widened edges. Only while the HUD is
       * really there, so title, file select, menus and the prologue keep their
       * BG3 layout. Keyed on the DP ornament (row 1: $0EF at columns 11 and 20,
-@@ -84,12 +99,24 @@ void IogWidescreenBeginFrame(void)
+@@ -84,23 +117,36 @@ void IogWidescreenBeginFrame(void)
      const uint16_t *row1 = map + 32;
      if ((row1[11] & 0x3ff) == 0x0EF && (row1[20] & 0x3ff) == 0x0EF &&
          (row1[15] & 0x3ff) == 0x01E) {
@@ -6365,7 +6714,24 @@ index cb9b149..420c21a 100644
          PpuSetWidescreenHudAlwaysVisible(g_ppu, false);
      }
      /* The renderer only writes the live span of each line; what lies outside
-@@ -109,6 +136,109 @@ void IogWidescreenBeginFrame(void)
+      * it would keep an older frame's pixels, so blank it first. */
+-    if (g_ppu->renderBuffer && (left < budget || right < budget)) {
++    const int pad_l = origin - left, pad_r = span - origin - right;
++    if (g_ppu->renderBuffer && (pad_l > 0 || pad_r > 0)) {
+         for (int y = 0; y < 240; y++) {
+             uint32_t *line = (uint32_t *)&g_ppu->renderBuffer[(size_t)y * g_ppu->renderPitch];
+-            if (left < budget)
+-                memset(line, 0, sizeof(uint32_t) * (size_t)(budget - left));
+-            if (right < budget)
+-                memset(line + budget + 256 + right, 0, sizeof(uint32_t) * (size_t)(budget - right));
++            if (pad_l > 0)
++                memset(line, 0, sizeof(uint32_t) * (size_t)pad_l);
++            if (pad_r > 0)
++                memset(line + origin + 256 + right, 0, sizeof(uint32_t) * (size_t)pad_r);
+         }
+     }
+     if (getenv("IOG_WS_LOG"))
+@@ -109,6 +155,111 @@ void IogWidescreenBeginFrame(void)
                  g_ppu->extraLeftCur, g_ppu->extraRightCur);
  }
  
@@ -6458,8 +6824,10 @@ index cb9b149..420c21a 100644
 +        off = getenv("IOG_WS_NO_REFILL") != NULL;
 +    if (off)
 +        return;
-+    PatchLayer(0, g_ppu->extraLeftRight, g_ppu->extraLeftRight);
-+    PatchLayer(2, g_ppu->extraLeftRight, g_ppu->extraLeftRight);
++    const int l = g_ppu->extraLeftCur > g_ppu->extraLeftRight ? g_ppu->extraLeftCur : g_ppu->extraLeftRight + (g_ppu_ws_shift < 0 ? g_ppu_ws_shift : 0);
++    const int r = g_ppu->extraRightCur > g_ppu->extraLeftRight ? g_ppu->extraRightCur : g_ppu->extraLeftRight - (g_ppu_ws_shift > 0 ? g_ppu_ws_shift : 0);
++    PatchLayer(0, l, r);
++    PatchLayer(2, l, r);
 +    if (getenv("IOG_WS_LOG"))
 +        fprintf(stderr, "[iog_refill] %d\n", g_patches);
 +}
@@ -6475,7 +6843,7 @@ index cb9b149..420c21a 100644
  /* ---- sprite culling --------------------------------------------------------
   *
   * Two routines of bank $03 drop what lies outside the native 256 columns.
-@@ -125,8 +255,9 @@ void IogWidescreenBeginFrame(void)
+@@ -125,8 +276,9 @@ void IogWidescreenBeginFrame(void)
   *    limit and bias grow by the margin so pieces in the margins get their
   *    9-bit X instead of being parked at $E080. Same for the player path.
   *  - Extra sprite list ($7F:3100, $C797): x - camera < $0110; widening the
@@ -6487,19 +6855,67 @@ index cb9b149..420c21a 100644
   *
   * Nothing is patched while the margin is 0 (4:3 is untouched). */
  enum { kWramCullCamera = 0x1E00 };   /* spare word, never used by the game */
-@@ -176,8 +307,23 @@ static void PatchCull(int margin)
-     g_cull_margin = margin;
- }
+@@ -134,26 +286,28 @@ enum { kWramCullCamera = 0x1E00 };   /* spare word, never used by the game */
+ typedef struct CullSite {
+     uint32_t offset;
+     uint16_t stock;
+-    int16_t per_margin;              /* value = stock + per_margin * margin */
++    uint8_t per_left, per_right;     /* value = stock + these times the columns shown at that side */
+     uint8_t camera;                  /* operand becomes kWramCullCamera */
+ } CullSite;
  
+ static const CullSite kCullSites[] = {
+-    {0x03C617, 0x068A, 0, 1}, {0x03C61A, 0x0100, 2, 0},   /* actor list, left */
+-    {0x03C62A, 0x068A, 0, 1}, {0x03C62D, 0x0100, 2, 0},   /* actor list, right */
+-    {0x03C729, 0x0010, 1, 0},                              /* OAM base */
+-    {0x03C8E5, 0x0110, 2, 0}, {0x03C8EA, 0x000F, 1, 0},   /* actor pieces */
+-    {0x03C9C2, 0x0110, 2, 0}, {0x03C9C7, 0x000F, 1, 0},   /* player pieces */
+-    {0x03C7BE, 0x0110, 1, 0},                              /* extra list */
++    {0x03C617, 0x068A, 0, 0, 1}, {0x03C61A, 0x0100, 1, 1, 0},   /* actor list, left */
++    {0x03C62A, 0x068A, 0, 0, 1}, {0x03C62D, 0x0100, 1, 1, 0},   /* actor list, right */
++    {0x03C729, 0x0010, 1, 0, 0},                              /* OAM base */
++    {0x03C8E5, 0x0110, 1, 1, 0}, {0x03C8EA, 0x000F, 1, 0, 0},   /* actor pieces */
++    {0x03C9C2, 0x0110, 1, 1, 0}, {0x03C9C7, 0x000F, 1, 0, 0},   /* player pieces */
++    {0x03C7BE, 0x0110, 0, 1, 0},                              /* extra list */
+ };
+ enum { kNumCullSites = sizeof(kCullSites) / sizeof(kCullSites[0]) };
+-static int g_cull_margin;            /* margin the ROM is patched for, 0: stock */
++static int g_cull_margin;            /* 0: the ROM is stock */
++static int g_cull_l, g_cull_r;       /* the sides it is patched for */
+ static int g_cull_unknown;           /* not the ROM we know: leave it alone */
+ 
+-static void PatchCull(int margin)
++static void PatchCull(int margin, int l, int r)
+ {
+     Cart *cart = g_snes ? g_snes->cart : NULL;
+-    if (!cart || g_cull_unknown || margin == g_cull_margin)
++    if (!margin) l = r = 0;
++    if (!cart || g_cull_unknown || (margin == g_cull_margin && l == g_cull_l && r == g_cull_r))
+         return;
+     if (!g_cull_margin) {
+         for (int i = 0; i < kNumCullSites; i++) {
+@@ -169,23 +323,41 @@ static void PatchCull(int margin)
+         const CullSite *c = &kCullSites[i];
+         uint16_t v = !margin ? c->stock
+                    : c->camera ? kWramCullCamera
+-                   : (uint16_t)(c->stock + c->per_margin * margin);
++                   : (uint16_t)(c->stock + c->per_left * l + c->per_right * r);
+         cart->rom[c->offset] = (uint8_t)v;
+         cart->rom[c->offset + 1] = (uint8_t)(v >> 8);
+     }
+-    g_cull_margin = margin;
++    g_cull_margin = margin; g_cull_l = l; g_cull_r = r;
++}
++
 +/* $03:C7BD, CMP #limit / BCS drop, A = x - camera: accept the left margin. What follows stores nine bits. */
 +static void NumberHook(CpuState *cpu, uint32_t pc24)
 +{
 +    const int x = (int16_t)cpu->A;
 +    (void)pc24;
-+    if (g_cull_margin && x < 0 && x >= -g_cull_margin - 8)
++    if (g_cull_margin && x < 0 && x >= -g_cull_l - 8)
 +        interp_bridge_pre_opcode_redirect((pc24 & 0xFF0000u) | 0xC7C2u);
-+}
-+
+ }
+ 
  void IogWidescreenBeforeFrame(void)
  {
 +    static int hooked;
@@ -6511,6 +6927,19 @@ index cb9b149..420c21a 100644
      if (!g_ppu || !g_snes)
          return;
      static int disabled = -1;
+     if (disabled < 0)
+         disabled = getenv("IOG_WS_NO_CULL_PATCH") != NULL;
+-    PatchCull(disabled || IogRandomizerActive() ? 0 : g_ppu->extraLeftRight);
++    /* A figure is let through a little beyond what the last picture showed: the view may move on by some dots. Where a side shows
++     * nothing (the end of the room) nothing beyond it is wanted. */
++    const int b = g_ppu->extraLeftRight, l = g_ppu_ws_shift ? g_side_l + (g_side_l ? 8 : 0) : b, r = g_ppu_ws_shift ? g_side_r + (g_side_r ? 8 : 0) : b;
++    PatchCull(disabled || IogRandomizerActive() ? 0 : b, l, r);
+     if (g_cull_margin) {
+-        uint16_t cam = (uint16_t)(WramWord(kWramCameraX) - g_cull_margin);
++        uint16_t cam = (uint16_t)(WramWord(kWramCameraX) - g_cull_l);
+         g_snes->ram[kWramCullCamera] = (uint8_t)cam;
+         g_snes->ram[kWramCullCamera + 1] = (uint8_t)(cam >> 8);
+     }
 diff --git a/src/iog_widescreen.h b/src/iog_widescreen.h
 index ce4ca18..9f8e2d2 100644
 --- a/src/iog_widescreen.h
@@ -6525,7 +6954,7 @@ index ce4ca18..9f8e2d2 100644
 +
  #endif
 diff --git a/src/main.c b/src/main.c
-index 3040210..1c101f7 100644
+index 3040210..53ba7bd 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -28,6 +28,7 @@
@@ -6592,7 +7021,7 @@ index 3040210..1c101f7 100644
      .window_title        = "Babel Recomp",
      .region              = SNESRECOMP_ROM_REGION,
      .rom_file            = SNESRECOMP_ROM_FILE,
-@@ -127,6 +154,13 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -127,6 +154,14 @@ static const SnesDesktopHostGame kGameHost = {
      /* RetroArch GLSL presets (.glslp/.glsl) on the OpenGL presenter. */
      .shader_supported    = 1,
      .prepare_frame       = IogPrepareFrame,
@@ -6603,10 +7032,11 @@ index 3040210..1c101f7 100644
 +    .start_screen = Iog_StartScreen, .start_skipped = Iog_StartSkipped,
 +    .menu_event          = Qm_Event,
 +    .menu_panel          = Qm_Panel,
++    .menu_room = Qm_Room,
      .begin_sim_frame     = IogBeginSimFrame,
      .before_run_frame    = IogBeforeRunFrame,
      .end_sim_frame       = IogEndSimFrame,
-@@ -145,5 +179,6 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -145,5 +180,6 @@ static const SnesDesktopHostGame kGameHost = {
  #endif
  int main(int argc, char **argv)
  {
@@ -6615,10 +7045,10 @@ index 3040210..1c101f7 100644
  }
 diff --git a/src/quintet_android.c b/src/quintet_android.c
 new file mode 100755
-index 0000000..2c9e9cd
+index 0000000..66058b9
 --- /dev/null
 +++ b/src/quintet_android.c
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,51 @@
 +/* The game's side of the Android app (android/): what the on-screen pad presses, and whether the settings menu is open.
 + * The pad itself is TouchPad.java. */
 +#ifdef __ANDROID__
@@ -6635,7 +7065,10 @@ index 0000000..2c9e9cd
 +
 +/* 0: the game does not run yet, 1: it runs, 2: the settings menu is open (it listens to keys, not to the pad),
 + * 3: the same, and B accepts, not A */
-+JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls) {
++static atomic_int s_touch;
++int Qm_AndroidTouch(void) { return atomic_load(&s_touch); }          /* the buttons on the screen are there */
++JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls, jboolean controller) {
++  atomic_store(&s_touch, !controller);
 +  (void)env; (void)cls;
 +  return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
 +}
@@ -6669,10 +7102,10 @@ index 0000000..2c9e9cd
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..a9ffac4
+index 0000000..9976205
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1228 @@
+@@ -0,0 +1,1242 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -7869,6 +8302,20 @@ index 0000000..a9ffac4
 +  if (p) p++;
 +}
 +
++/* Sideways the buttons on the screen stand at both ends (PadLayout.java: .41 of the height, or the room beside the picture). The menu
++ * gets what is between them; on nearly square screens they lie over some of it, as the host draws it at no less than 2/3 of its size.
++ * After Demon's Crest of the same maintainer. QM_TEST_PHONE=1: the same on a PC, for tests. */
++int Qm_Room(int w, int h) {
++#ifdef __ANDROID__
++  int Qm_AndroidTouch(void);
++  const int touch = Qm_AndroidTouch();
++#else
++  const int touch = getenv("QM_TEST_PHONE") != NULL;
++#endif
++  if (!touch || w * 100 < h * 115) return 0;
++  const double side = (w - h / .75) / 2, column = side > .41 * h ? side : .41 * h;
++  return (int)(w - 2 * column + .5);
++}
 +const uint32_t *Qm_Panel(int *w, int *h) {
 +  const uint32_t now = SDL_GetTicks();
 +  if ((M.hdx || M.hdy) && now - M.hs >= kHoldDelay && now - M.hl >= (M.hdx && Slides() ? kSlideRate : kHoldRate)) {
@@ -7903,10 +8350,10 @@ index 0000000..a9ffac4
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..ec29ecd
+index 0000000..00adcdb
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,81 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -7987,12 +8434,13 @@ index 0000000..ec29ecd
 +int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
++int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..9151cbb
+index 0000000..359c8cd
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,543 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -8107,12 +8555,15 @@ index 0000000..9151cbb
 +}
 +static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
 +enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
++/* A game without a save file (ActRaiser 2 keeps none) has no line IMPORT SAVE. */
++static int Lacks(int i) { return i == L_SAVE && !S.g->save_file; }
 +static void DrawStart(void) {
++  const int n = L_N - (S.g->save_file == NULL);
 +  const QmPalette *p = S.g->palette;
 +  /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
 +  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
-+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
-+  const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
++  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
++  const int end = side ? top + 140 : top + 125 + step * n, chars = side ? 29 : S.w / 8 - 2;
 +  S.cx = side ? S.w / 4 : S.w / 2;
 +  char b[200];
 +  if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 1, S.g->version, Col(p->mid), 1);
@@ -8129,10 +8580,11 @@ index 0000000..9151cbb
 +  if (side) S.cx = S.w - 124;
 +  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
 +  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-+  Row(L_SAVE, y + step * 2, "IMPORT SAVE", S.g->save_file != NULL, -1);
-+  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
-+  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-+  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
++  S.row_y[L_SAVE] = -1000;
++  if (!Lacks(L_SAVE)) Row(L_SAVE, y + step * 2, "IMPORT SAVE", 1, -1);
++  Row(L_EXIT, y + step * (n - 3), "EXIT GAME", 1, -1);
++  Row(L_SKIP, y + step * (n - 2), "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
++  Row(L_OK, y + step * (n - 1), UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
 +  S.cx = left;
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -8337,7 +8789,7 @@ index 0000000..9151cbb
 +static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 +static void Move(int d) {
 +  if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-+  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
++  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Lacks(S.sel));
 +}
 +/* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 +static int Mine(int src) {
@@ -8403,7 +8855,22 @@ index 0000000..9151cbb
 +}
 +
 +/* For tests: START_SCRIPT="..Ds" presses one button every few pictures (U D, A accept, B back, . wait), s writes the screen to
-+ * $START_SHOTS/start_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
++ * $START_SHOTS/start_<n>.ppm, w the whole window to window_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
++static int s_shoot;
++static void WindowShot(SDL_Renderer *r) {
++  static int n;
++  char f[600];
++  const char *d = getenv("START_SHOTS");
++  int w = 0, h = 0;
++  if (!s_shoot) return;
++  s_shoot = 0;
++  SDL_GetRendererOutputSize(r, &w, &h);
++  uint8_t *dots = w > 0 && h > 0 ? malloc((size_t)w * h * 3) : NULL;
++  snprintf(f, sizeof f, "%s/window_%02d.ppm", d ? d : ".", n++);
++  FILE *o = dots && SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_RGB24, dots, w * 3) == 0 ? fopen(f, "wb") : NULL;
++  if (o) { fprintf(o, "P6\n%d %d\n255\n", w, h); fwrite(dots, 3, (size_t)w * h, o); fclose(o); }
++  free(dots);
++}
 +static void ScriptStep(const SDL_Rect *at) {
 +  static const char *p = (const char *)1; static int pump, n;
 +  if (p == (const char *)1) p = getenv("START_SCRIPT");
@@ -8413,6 +8880,7 @@ index 0000000..9151cbb
 +  case 'D': Move(1); break;
 +  case 'A': Accept(); break;
 +  case 'B': Back(); break;
++  case 'w': s_shoot = 1; break;
 +  case 'T': { int x, y; if (sscanf(p + 1, "%4d,%4d", &x, &y) == 2) { SDL_Event e; SDL_zero(e); e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; Event(&e, at); p += 9; } break; }
 +  case 's': {
 +    char f[600]; const char *d = getenv("START_SHOTS");
@@ -8490,6 +8958,7 @@ index 0000000..9151cbb
 +      SDL_SetRenderDrawColor(r, g->palette->bg >> 16 & 255, g->palette->bg >> 8 & 255, g->palette->bg & 255, 255);
 +      SDL_RenderClear(r);
 +      if (!SharpScale_Copy(r, t, &from, &to)) { SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); SDL_RenderCopy(r, t, &from, &to); }
++      WindowShot(r);
 +      SDL_RenderPresent(r);
 +      DrawLock(false);
 +      ScriptStep(&in);

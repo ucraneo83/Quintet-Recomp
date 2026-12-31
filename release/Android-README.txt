@@ -4,15 +4,19 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-Builds of 2026-12-30
-  SoulBlazer-Android.apk       build 28   CRC32 693D7C3B
-  IllusionOfGaia-Android.apk   build 24   CRC32 9D70245D
-  Terranigma-Android.apk       build 23   CRC32 4B908EE0
+Builds of 2026-12-31
+  SoulBlazer-Android.apk       build 29   CRC32 67EDBA60
+  IllusionOfGaia-Android.apk   build 25   CRC32 7014139A
+  Terranigma-Android.apk       build 24   CRC32 152184C3
 New:
-  - A new start screen, the same as on the PC: CHOOSE ROM and IMPORT SAVE open the phone's file chooser.
-    It comes at every start; tick SKIP THIS SCREEN NEXT TIME to go straight to the game.
-    START SCREEN in the settings menu (PICTURE) brings it back.
-  - New places for the buttons on the screen: SELECT under L, START under R.
+  - Illusion of Gaia and Terranigma: the wide picture stops where a map ends and shows more of the other side,
+    instead of black.
+  - SELECT and START are level with L and R. MENU, the cross, A and B stay where they are when the menu opens,
+    and the menu keeps clear of them.
+  - New icons.
+New in the builds before (28, 24, 23):
+  - A start screen of our own: CHOOSE ROM and IMPORT SAVE open the phone's file chooser; tick SKIP THIS SCREEN
+    NEXT TIME to go straight to the game, START SCREEN in the settings menu (PICTURE) brings it back.
   - The phone can be held upright: the picture at the top, the buttons below.
   - RUN-AHEAD in the settings menu (CONTROLS): less delay after a button, more work for the phone. Off at first.
 New in the builds before (27, 23, 22):
@@ -26,7 +30,7 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 27, 23 and 22 (7FB6CA77, DF2E329F, 15017A9D). Just install over them: ROM and saves stay.
+They replace builds 28, 24 and 23 (693D7C3B, 9D70245D, 4B908EE0). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
 menu, save states, turning the phone many times). On a real phone only earlier builds have run so far.

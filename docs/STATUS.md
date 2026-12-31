@@ -324,3 +324,10 @@ Builds 25 and 26, 21 and 22, 20 and 21 went out for Android only.
 - Android, found while testing: SDL handles a new window size on Android's own thread. When that fell into the middle of a frame, the picture came out upside down with red and blue exchanged, or black, at a start or when the phone was turned. Rare (once in about a hundred starts and turns); made repeatable with a delay in a test copy of SDL. Every frame is now drawn under SDL's own lock (`DrawLock` in `shared/sharp_scale.h`): 80 fast turns without a fault.
 - CRT FILTER is no longer listed on Android in the two games that cannot draw it there.
 - Open: a page in Gaia's menu for the randomizer's seed and the Apocalypse patch, which the old window could choose.
+## Release rc32 (2026-12-31): Soul Blazer build 29, Gaia 25, Terranigma 24
+
+- Reported by the maintainer from the phone: at the edge of Crysta the wide picture showed black beside the map while there was more map on the other side. Terranigma and Gaia gave each side a fixed number of extra columns; now the view stops at the room's end, as the game's own camera does, and both sides share the columns (Soul Blazer did so already). Terranigma uses the framework's view anchoring; Gaia's older framework got the same (`PpuSetExtraSideSpaceAnchored`). Rooms narrower than the picture stand still in the middle. The game's camera and memory are not touched.
+- Status lines and text boxes (BG3) keep their place on the screen (`PpuSetWidescreenBg3Fixed` in Terranigma's framework), as does Terranigma's icon of the thing in hand (sprites 0 to 3). The figure test lets through as much as each side shows.
+- `tests/play/shapes.py` and `scroll.py` find the place of the old picture in the wide one by themselves (`origin()` in `play.py`).
+- Android: SELECT and START level with L and R, the buttons keep their places when the menu opens (both from the ActRaiser 2 port), the settings menu is drawn a little smaller between them when the picture is wide (after Demon's Crest of the same maintainer), icons of our own.
+- Terranigma's route is complete to the ending in the emulator (`tests/play/tnplay.py`, 88 stages).

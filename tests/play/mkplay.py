@@ -1,8 +1,8 @@
-# makes a test copy of a port with the player hook and builds it. usage: mkplay.py sb|iog|tn ...
+# makes a test copy of a port with the player hook and builds it. usage: mkplay.py sb|iog|tn ...      (VARIANT=_name: beside the usual copy, play/<game>_name)
 import os,sys,re,shutil,subprocess
 H=os.path.expanduser('~/quintet'); S={'sb':'soulblazerecomp','iog':'babel','tn':'tnrecomp'}; HERE=os.path.dirname(os.path.abspath(__file__))
 for g in sys.argv[1:]:
-    s=f'{H}/{S[g]}'; d=f'{H}/play/{g}'; os.makedirs(d,exist_ok=True)
+    s=f'{H}/{S[g]}'; d=f'{H}/play/{g}'+os.environ.get('VARIANT',''); os.makedirs(d,exist_ok=True)
     subprocess.run(['rsync','-a','--delete','--exclude=/build*','--exclude=/b','--exclude=.git',s+'/',d+'/'],check=True)
     f=f'{d}/snesrecomp/runner/src/desktop/host_main.c'; t=open(f).read()
     k=open(HERE+'/player_hook.inc').read()

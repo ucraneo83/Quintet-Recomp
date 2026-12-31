@@ -312,6 +312,7 @@ def ratree2():          # two fish, the second hole, pods; the lily's Giant Leav
         elif s.map==0x135: s.leave(to=0x134)
     explore(lambda:s.map==0x13b,(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's room"); s.story(); s.chat(); s.loot()
     explore(lambda:have('Giant Leaves'),(2,0x46,0x140,0x12d,0x130,0x138,0x134,0x135),"the lily's leaves"); s.story()
+    TN.swim=True          # with the leaves he may stand in the water already, where the box does not open either
     for m in (0x13a,0x139,0x135): p.run('',120); s.story(); s.leave(to=m)          # (the box stays shut in the lily's rooms)
     for t in range(3):
         s.story(); p.run('',60); ok=s.box('Item','Leaves')

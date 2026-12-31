@@ -98,6 +98,11 @@ class Play:
         try: s.h[1]=4; s.fi.write(b'.'); s.p.wait(10)
         except Exception: s.p.kill()
 SHAPES={'sb':(1,2,3,4),'iog':(1,2,3),'tn':(1,2,3)}          # 1 4:3, 2 16:9, 3 16:10, 4 21:9 (Soul Blazer only)
+def origin(wide,old):          # the column of the wide picture where the old one (the same moment in 4:3) begins: the middle, but at a room's end, where the view stops
+    w=wide.shape[1]
+    if w<=256 or old.shape[1]!=256: return max(0,(w-256)//2)
+    a,b=wide[50:188:7],old[50:188:7,::3]; c=[(float((a[:,o:o+256:3]!=b).mean()) if a.ndim==2 else float((a[:,o:o+256:3]!=b).any(2).mean()))+.00002*abs(o-(w-256)//2) for o in range(w-255)]
+    o=int(np.argmin(c)); return o if c[o]<.4 else (w-256)//2
 def shapefiles(g,a,opt=''):
     """the settings files for a picture shape. In Gaia and Terranigma 4:3 is "wide picture off", a setting of its own"""
     if g=='sb': return {'sb_menu.ini':f'aspect={a}\n'+opt}

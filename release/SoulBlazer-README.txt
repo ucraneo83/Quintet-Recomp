@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 29, 1.2.0-rc29, 2026-12-31: Windows F4318E12, Linux/Steam Deck 70B1DD50
+    New: Android: SELECT and START level with L and R, the buttons stay where they are when the menu opens, the menu keeps clear of them, a new icon.
   Build 28, 1.2.0-rc28, 2026-12-30: Windows 1FC7935C, Linux/Steam Deck 12B71A56
     New: a start screen of our own in place of the launcher window: the game's name, the cartridge, CHOOSE ROM with a list that works with a controller, IMPORT SAVE (the present save is kept), PLAY, EXIT GAME, and a box to skip it next time. New lines in the settings menu: START SCREEN and RENDERER and FINE 3D GROUND under PICTURE, RUN-AHEAD (less delay, off by default) under CONTROLS. The message after saving a state names the right slot. No longer there: installing mod packages, controller profiles, choosing one controller, own shader files; see the notes. TEXT SPEED is under ACCESSIBILITY now.
   Build 27, 1.2.0-rc27, 2026-12-30: Windows E2000E16, Linux/Steam Deck 65C6C6B1

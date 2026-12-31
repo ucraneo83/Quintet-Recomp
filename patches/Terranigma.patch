@@ -70,12 +70,12 @@ index 380b811..36f3ef3 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..ca88584 100644
+index 6e8bf73..75ae4fd 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc23
++0.2.0-rc24
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -480,7 +480,7 @@ index 497518b..0f59b20 100644
      .snapshot_preflight = &snes_beam_frame_driver_state_preflight,
  };
 diff --git a/src/main.c b/src/main.c
-index a39224d..c3f5d5b 100644
+index a39224d..6646b9e 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -25,9 +25,22 @@
@@ -635,7 +635,7 @@ index a39224d..c3f5d5b 100644
  }
  
  static const SnesDesktopHostGame kGameHost = {
-@@ -71,6 +192,14 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -71,6 +192,15 @@ static const SnesDesktopHostGame kGameHost = {
      .native_widescreen   = 1,
      .prepare_frame       = &TerranigmaPrepareFrame,
      .window_base_width   = &TerranigmaWindowBaseWidth,
@@ -647,10 +647,11 @@ index a39224d..c3f5d5b 100644
 +    .start_screen = Terra_StartScreen, .start_skipped = Terra_StartSkipped,
 +    .menu_event = Qm_Event,
 +    .menu_panel = Qm_Panel,
++    .menu_room = Qm_Room,
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
      .sram_path           = "saves/save.srm",
-@@ -81,5 +210,7 @@ static const SnesDesktopHostGame kGameHost = {
+@@ -81,5 +211,7 @@ static const SnesDesktopHostGame kGameHost = {
  #endif
  int main(int argc, char **argv)
  {
@@ -660,10 +661,10 @@ index a39224d..c3f5d5b 100644
  }
 diff --git a/src/quintet_android.c b/src/quintet_android.c
 new file mode 100755
-index 0000000..2c9e9cd
+index 0000000..66058b9
 --- /dev/null
 +++ b/src/quintet_android.c
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,51 @@
 +/* The game's side of the Android app (android/): what the on-screen pad presses, and whether the settings menu is open.
 + * The pad itself is TouchPad.java. */
 +#ifdef __ANDROID__
@@ -680,7 +681,10 @@ index 0000000..2c9e9cd
 +
 +/* 0: the game does not run yet, 1: it runs, 2: the settings menu is open (it listens to keys, not to the pad),
 + * 3: the same, and B accepts, not A */
-+JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls) {
++static atomic_int s_touch;
++int Qm_AndroidTouch(void) { return atomic_load(&s_touch); }          /* the buttons on the screen are there */
++JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls, jboolean controller) {
++  atomic_store(&s_touch, !controller);
 +  (void)env; (void)cls;
 +  return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
 +}
@@ -714,10 +718,10 @@ index 0000000..2c9e9cd
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..a9ffac4
+index 0000000..9976205
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1228 @@
+@@ -0,0 +1,1242 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -1914,6 +1918,20 @@ index 0000000..a9ffac4
 +  if (p) p++;
 +}
 +
++/* Sideways the buttons on the screen stand at both ends (PadLayout.java: .41 of the height, or the room beside the picture). The menu
++ * gets what is between them; on nearly square screens they lie over some of it, as the host draws it at no less than 2/3 of its size.
++ * After Demon's Crest of the same maintainer. QM_TEST_PHONE=1: the same on a PC, for tests. */
++int Qm_Room(int w, int h) {
++#ifdef __ANDROID__
++  int Qm_AndroidTouch(void);
++  const int touch = Qm_AndroidTouch();
++#else
++  const int touch = getenv("QM_TEST_PHONE") != NULL;
++#endif
++  if (!touch || w * 100 < h * 115) return 0;
++  const double side = (w - h / .75) / 2, column = side > .41 * h ? side : .41 * h;
++  return (int)(w - 2 * column + .5);
++}
 +const uint32_t *Qm_Panel(int *w, int *h) {
 +  const uint32_t now = SDL_GetTicks();
 +  if ((M.hdx || M.hdy) && now - M.hs >= kHoldDelay && now - M.hl >= (M.hdx && Slides() ? kSlideRate : kHoldRate)) {
@@ -1948,10 +1966,10 @@ index 0000000..a9ffac4
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..ec29ecd
+index 0000000..00adcdb
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,81 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -2032,12 +2050,13 @@ index 0000000..ec29ecd
 +int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
++int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..9151cbb
+index 0000000..359c8cd
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,543 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -2152,12 +2171,15 @@ index 0000000..9151cbb
 +}
 +static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
 +enum { L_PLAY, L_ROM, L_SAVE, L_EXIT, L_SKIP, L_OK, L_N };
++/* A game without a save file (ActRaiser 2 keeps none) has no line IMPORT SAVE. */
++static int Lacks(int i) { return i == L_SAVE && !S.g->save_file; }
 +static void DrawStart(void) {
++  const int n = L_N - (S.g->save_file == NULL);
 +  const QmPalette *p = S.g->palette;
 +  /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
 +  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
-+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / L_N, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * L_N) / 3 : 0;
-+  const int end = side ? top + 140 : top + 125 + step * L_N, chars = side ? 29 : S.w / 8 - 2;
++  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
++  const int end = side ? top + 140 : top + 125 + step * n, chars = side ? 29 : S.w / 8 - 2;
 +  S.cx = side ? S.w / 4 : S.w / 2;
 +  char b[200];
 +  if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 1, S.g->version, Col(p->mid), 1);
@@ -2174,10 +2196,11 @@ index 0000000..9151cbb
 +  if (side) S.cx = S.w - 124;
 +  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
 +  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-+  Row(L_SAVE, y + step * 2, "IMPORT SAVE", S.g->save_file != NULL, -1);
-+  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
-+  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-+  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
++  S.row_y[L_SAVE] = -1000;
++  if (!Lacks(L_SAVE)) Row(L_SAVE, y + step * 2, "IMPORT SAVE", 1, -1);
++  Row(L_EXIT, y + step * (n - 3), "EXIT GAME", 1, -1);
++  Row(L_SKIP, y + step * (n - 2), "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
++  Row(L_OK, y + step * (n - 1), UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
 +  S.cx = left;
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -2382,7 +2405,7 @@ index 0000000..9151cbb
 +static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 +static void Move(int d) {
 +  if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-+  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
++  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Lacks(S.sel));
 +}
 +/* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 +static int Mine(int src) {
@@ -2448,7 +2471,22 @@ index 0000000..9151cbb
 +}
 +
 +/* For tests: START_SCRIPT="..Ds" presses one button every few pictures (U D, A accept, B back, . wait), s writes the screen to
-+ * $START_SHOTS/start_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
++ * $START_SHOTS/start_<n>.ppm, w the whole window to window_<n>.ppm; T0640,0360 taps there in the window. The screen closes when the script ends. */
++static int s_shoot;
++static void WindowShot(SDL_Renderer *r) {
++  static int n;
++  char f[600];
++  const char *d = getenv("START_SHOTS");
++  int w = 0, h = 0;
++  if (!s_shoot) return;
++  s_shoot = 0;
++  SDL_GetRendererOutputSize(r, &w, &h);
++  uint8_t *dots = w > 0 && h > 0 ? malloc((size_t)w * h * 3) : NULL;
++  snprintf(f, sizeof f, "%s/window_%02d.ppm", d ? d : ".", n++);
++  FILE *o = dots && SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_RGB24, dots, w * 3) == 0 ? fopen(f, "wb") : NULL;
++  if (o) { fprintf(o, "P6\n%d %d\n255\n", w, h); fwrite(dots, 3, (size_t)w * h, o); fclose(o); }
++  free(dots);
++}
 +static void ScriptStep(const SDL_Rect *at) {
 +  static const char *p = (const char *)1; static int pump, n;
 +  if (p == (const char *)1) p = getenv("START_SCRIPT");
@@ -2458,6 +2496,7 @@ index 0000000..9151cbb
 +  case 'D': Move(1); break;
 +  case 'A': Accept(); break;
 +  case 'B': Back(); break;
++  case 'w': s_shoot = 1; break;
 +  case 'T': { int x, y; if (sscanf(p + 1, "%4d,%4d", &x, &y) == 2) { SDL_Event e; SDL_zero(e); e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; Event(&e, at); p += 9; } break; }
 +  case 's': {
 +    char f[600]; const char *d = getenv("START_SHOTS");
@@ -2535,6 +2574,7 @@ index 0000000..9151cbb
 +      SDL_SetRenderDrawColor(r, g->palette->bg >> 16 & 255, g->palette->bg >> 8 & 255, g->palette->bg & 255, 255);
 +      SDL_RenderClear(r);
 +      if (!SharpScale_Copy(r, t, &from, &to)) { SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); SDL_RenderCopy(r, t, &from, &to); }
++      WindowShot(r);
 +      SDL_RenderPresent(r);
 +      DrawLock(false);
 +      ScriptStep(&in);
@@ -3032,7 +3072,7 @@ index 0000000..31fc7d4
 +void TerraSpeedSet(int fifty);
 +extern int g_terraSpeedMenu, g_terraSpeedBase;   /* choice (-1 none) and the mod's state when it was made */
 diff --git a/src/terranigma_widescreen.c b/src/terranigma_widescreen.c
-index 1599bfd..eabb784 100644
+index 1599bfd..651c34a 100644
 --- a/src/terranigma_widescreen.c
 +++ b/src/terranigma_widescreen.c
 @@ -22,7 +22,9 @@
@@ -3055,8 +3095,12 @@ index 1599bfd..eabb784 100644
      WsShadowUseVram(0);                  /* Welt-Shadow aus: Original-Rendering */
      WsShadowUseVram(1);
      s_policy = kPolicyNatural;
-@@ -51,16 +53,21 @@ static void WsReset(void)
+@@ -49,18 +51,25 @@ static void WsReset(void)
+  * (rechts: 0x110..0x110+M, links: negativ bis -M). Das OAM-X-Feld ist 9 Bit, der PPU
+  * dekodiert Raender mit 71 px eindeutig. */
  enum { kCullMargin = 96 };
++/* How far a figure may stand beside the 256 px picture: the columns shown there in the last frame and a little more. */
++static int s_reach_l = kCullMargin, s_reach_r = kCullMargin;
  static const uint32_t kCullSites[] = { 0xECBA, 0xED21, 0xEEA3, 0xEF2E, 0xEFBB, 0xF048 };
  
 -/* Raum (Kamera fest, [$826] <= [$828]): rechts/links liegt ein anderer Raum -> nichts erweitern. */
@@ -3078,12 +3122,12 @@ index 1599bfd..eabb784 100644
 +     * 16 short of its left one. */
 +    const int site = (int)(pc24 & 0xFFFF), a = (int16_t)cpu->A;
 +    const int x = (site == 0xECBA || site == 0xED21) ? a : a - 16;
-+    if ((a >= 0x110 && a < 0x110 + kCullMargin && x < s_room_r) ||
-+        (a < 0 && a >= -kCullMargin && x + 16 > s_room_l)) {
++    if ((a >= 0x110 && a < 0x110 + s_reach_r && x < s_room_r) ||
++        (a < 0 && a >= -s_reach_l && x + 16 > s_room_l)) {
          cpu->_flag_C = 0;
          cpu->P = (uint8_t)(cpu->P & ~CPU_P_C);
      }
-@@ -77,22 +84,20 @@ static void ClearCarry(CpuState *cpu)
+@@ -77,22 +86,20 @@ static void ClearCarry(CpuState *cpu)
  static void ObjCullRight(CpuState *cpu, uint32_t pc24)    /* $EB41 BCC: A = sx - links */
  {
      (void)pc24;
@@ -3091,7 +3135,7 @@ index 1599bfd..eabb784 100644
 +    if (!s_active || !cpu->_flag_C) return;   /* C=0: schon akzeptiert */
      int a = (int16_t)cpu->A;
 -    if (a >= 0x100 && a < 0x100 + kCullMargin) ClearCarry(cpu);
-+    if (a >= 0x100 && a < 0x100 + kCullMargin && a < s_room_r) ClearCarry(cpu);
++    if (a >= 0x100 && a < 0x100 + s_reach_r && a < s_room_r) ClearCarry(cpu);
  }
  static void ObjCullLeft(CpuState *cpu, uint32_t pc24)     /* $EB4C BCS reject: A = sx + rechts */
  {
@@ -3100,7 +3144,7 @@ index 1599bfd..eabb784 100644
 +    if (!s_active || !cpu->_flag_C) return;
      int a = (int16_t)cpu->A;
 -    if (a < 0 && a >= -kCullMargin) ClearCarry(cpu);
-+    if (a < 0 && a >= -kCullMargin && a > s_room_l) ClearCarry(cpu);
++    if (a < 0 && a >= -s_reach_l && a > s_room_l) ClearCarry(cpu);
  }
  
 -static void WsActivate(void)
@@ -3111,7 +3155,7 @@ index 1599bfd..eabb784 100644
      static int hooks_set;
      if (!hooks_set) {
          hooks_set = 1;
-@@ -105,39 +110,73 @@ static void WsActivate(void)
+@@ -105,39 +112,73 @@ static void WsActivate(void)
          interp_bridge_add_pre_opcode_hook(0x00EB4Cu, ObjCullLeft);
          interp_bridge_add_pre_opcode_hook(0xC0EB4Cu, ObjCullLeft);
      }
@@ -3199,7 +3243,7 @@ index 1599bfd..eabb784 100644
      for (unsigned t = 0; t < 1024; t++) {
          unsigned a = base + t * 16;
          if (a + 16 > 0x8000) break;
-@@ -148,58 +187,38 @@ static int FindBlankTile(const Ppu *ppu)
+@@ -148,58 +189,38 @@ static int FindBlankTile(const Ppu *ppu)
      return -1;
  }
  
@@ -3284,7 +3328,7 @@ index 1599bfd..eabb784 100644
      return kWsShadowExact;
  }
  
-@@ -258,7 +277,7 @@ static void Bg3RestoreBorder(Ppu *ppu)
+@@ -258,7 +279,7 @@ static void Bg3RestoreBorder(Ppu *ppu)
  /* Wie snes_beam_frame_driver_draw_ppu_frame(), aber mit dem BG3-Eingriff NACH
   * ppu_rasterRenderBegin (das laedt das aufgezeichnete VRAM des Fields und wuerde ihn
   * sonst ueberschreiben). Ohne aktiven Mod: unveraenderter Framework-Aufruf. */
@@ -3293,7 +3337,7 @@ index 1599bfd..eabb784 100644
  {
      if (!s_active || s_policy != kPolicyNatural || !ppu_rasterReplayReady()) {
          snes_beam_frame_driver_draw_ppu_frame();
-@@ -277,63 +296,210 @@ void TerraWsDrawFrame(Ppu *ppu)
+@@ -277,63 +298,255 @@ void TerraWsDrawFrame(Ppu *ppu)
      ppu_rasterRenderEnd(ppu);
  }
  
@@ -3365,7 +3409,7 @@ index 1599bfd..eabb784 100644
 +
 +static void BlackenSides(Ppu *ppu)
 +{
-+    const int m = ppu->extraLeftRight;
++    const int m = ppu->extraLeftRight, origin = ppu->extraFrameLeft;          /* column of the 256 px picture's left edge; m, unless the view stands at a room's end */
 +    if (!s_active || s_policy != kPolicyNatural || m <= 0 || !ppu->renderBuffer) return;
 +    const int width = 256 + 2 * m;
 +    if (!s_map_ok && (SkyBesideGround(ppu, 0) || SkyBesideGround(ppu, 1))) {
@@ -3382,9 +3426,10 @@ index 1599bfd..eabb784 100644
 +    for (int side = 0; side < 2; side++) {
 +        int x0 = side ? m + 256 : 0, x1 = side ? width : m;      /* the side's columns */
 +        if (s_map_ok) {
++            x0 = side ? origin + 256 : 0; x1 = side ? width : origin;
 +            if (s_edge_uniform[side]) continue;
 +            /* screen column of the first/last column of the room */
-+            int lo = m + s_lo * 8 - s_cam_x, hi = m + s_hi * 8 - s_cam_x;
++            int lo = origin + s_lo * 8 - s_cam_x, hi = origin + s_hi * 8 - s_cam_x;
 +            if (side) { if (hi > x0) x0 = hi; }
 +            else if (lo < x1) x1 = lo;
 +        } else {
@@ -3459,6 +3504,46 @@ index 1599bfd..eabb784 100644
 +    if (l->cam_x < -256 || l->cam_y < 0) return;
 +    l->ok = MapMatchesVram(ppu, l);
 +    if (l->ok) l->blank = FindBlankTile(ppu, l->bg);
++}
++
++/* The wide picture stops at the room's end, as the game's own picture does: what is missing on one side is shown on the other, and a
++ * room narrower than the picture stands still in its middle. Only the place of the columns on the screen changes, the game's camera is
++ * not touched. Status line and text boxes (BG3) and the icon of the thing in hand (sprites 0 to 3) keep their place on the screen.
++ * between: on the way through a door the limits are those of the other room; the view stays where it was. */
++static int s_origin = -1;
++static void AnchorView(Ppu *ppu, int between)
++{
++    const int m = ppu->extraLeftRight, span = 2 * m;
++    int l = s_cam_x - s_lo * 8, r = s_hi * 8 - s_cam_x - 256, origin;
++    if (m <= 0) return;
++    if (l < 0) l = 0;
++    if (r < 0) r = 0;
++    if (between && s_origin >= 0) { l = r = 0; origin = s_origin; s_edge_uniform[0] = s_edge_uniform[1] = 0; }
++    else if (l + r >= span) {
++        if (l > m) l = r < m ? span - r : m;
++        if (r > span - l) r = span - l;
++        origin = l;
++    } else {                                 /* the whole room fits; an edge of one single tile goes on */
++        const int rest = span - l - r;
++        origin = l + rest / 2;
++        if (s_edge_uniform[0]) l += rest / 2;
++        if (s_edge_uniform[1]) r += rest - rest / 2;
++    }
++    PpuSetWidescreenViewAnchor(ppu, true);
++    PpuSetExtraSideSpace(ppu, l, r, ppu->extraBottomCur);
++    ppu->extraFrameLeft = (uint16_t)origin;
++    ppu->extraFrameRight = (uint16_t)(span - origin);
++    PpuSetWidescreenBg3Fixed(ppu, true);
++    static const uint8_t icon[4] = { 0x6E, 0x6F, 0x7E, 0x7F };
++    int is_icon = 1;
++    for (int i = 0; i < 4; i++)
++        if ((ppu->oam[i * 2 + 1] & 0xFF) != icon[i] || (ppu->oam[i * 2] & 0xFF) != 56u + 8 * (i & 1) || (ppu->oam[i * 2] >> 8) != 16u + 8 * (i >> 1)) is_icon = 0;
++    if (is_icon) {
++        PpuSetWsHudOamBand(ppu, 40, 1, 255);
++        PpuSetWsHudOamShiftRange(ppu, 0, 4);
++    }
++    s_origin = origin;
++    s_reach_l = l + 25; s_reach_r = r + 25;
  }
  
  void TerraWsApplyPolicy(Ppu *ppu)
@@ -3466,6 +3551,7 @@ index 1599bfd..eabb784 100644
      if (!s_active) return;
 -    /* BG2 (Welt): Welt-Shadow. Rand aus der Weltkarte (Provider), sonst aus dem Verlauf. */
 +    s_room_l = 0; s_room_r = 256;
++    s_reach_l = s_reach_r = kCullMargin;
      if (s_policy == kPolicyNatural) {
 -        const int L = 1;
 -        /* Phase aus dem PPU (P1), hohe Bits aus der WRAM-Kamera. */
@@ -3510,7 +3596,8 @@ index 1599bfd..eabb784 100644
 +            const int first = s_cam_x >> 3, mapw = (int)(LW(0x826) >> 3);
 +            if (s_hi > mapw) s_hi = mapw;
 +            /* on the way through a door the limits are already those of the other room */
-+            if (s_hi < s_lo + 32 || first < s_lo - 1 || first + 32 > s_hi + 1) { s_lo = first; s_hi = first + 32; }
++            const int between = s_hi < s_lo + 32 || first < s_lo - 1 || first + 32 > s_hi + 1;
++            if (between) { s_lo = first; s_hi = first + 32; }
 +            for (int side = 0; side < 2; side++)
 +                for (int k = 0; k < 2; k++) {
 +                    WorldLayer *l = &s_world[k];
@@ -3524,6 +3611,7 @@ index 1599bfd..eabb784 100644
 +                }
 +            for (int side = 0; side < 2; side++) s_edge_uniform[side] = a->uniform[side];
 +            s_room_l = s_lo * 8 - s_cam_x; s_room_r = s_hi * 8 - s_cam_x;
++            AnchorView(ppu, between);
 +            for (int k = 0; k < 2; k++) {
 +                WorldLayer *l = &s_world[k];
 +                if (!l->ok) continue;
@@ -3541,6 +3629,7 @@ index 1599bfd..eabb784 100644
 -            /* Statische Szene (Raum, Menue, Titel): kein Streaming, die Karte passt nicht zum
 -             * VRAM. Der Rand wiederholt die Randspalte (clamp) statt den VRAM zu wrappen. */
 -            WsShadowUseVram(L);
++            s_origin = -1;
 +            /* Menus, title and the like: no map. Nothing of the tilemaps' wrap may show at the sides. */
 +            WsShadowUseVram(0);
 +            WsShadowUseVram(1);
