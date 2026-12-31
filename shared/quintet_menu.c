@@ -210,11 +210,22 @@ static void Suspend_Frame(void) {}
 /* Every start says how this menu is opened: nothing on the screen told it, and it was looked for in vain (on the
  * maintainer's own phone, in a sister project). Not in runs without a screen, whose pictures are compared; QM_HINT=1
  * says it there too. */
+/* GOD MODE is kept from one start to the next: said after the menu's hint, or health that fills up again looks like a fault. */
+static bool TestingOn(void) {
+  for (int i = 0; G && i < G->n_items; i++)
+    if (G->items[i].kind == kQm_Toggle && !strcmp(G->items[i].label, "GOD MODE")) return G->items[i].get(G->items[i].ud) != 0;
+  return false;
+}
 static void Hint(void) {
   static int frame;
-  if (frame > 90 || ++frame != 90) return;
+  if (frame > 480 || (++frame != 90 && frame != 480)) return;
   const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
   if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
+  if (frame == 480) {
+    const char *on = "GOD MODE is on (Game options)", *said = G && G->translate ? G->translate(on) : NULL;
+    if (TestingOn()) snes_osd_push(said ? said : on, 6000);
+    return;
+  }
   bool pad = false;
 #if SNESRECOMP_SDL3
   pad = SDL_HasGamepad();

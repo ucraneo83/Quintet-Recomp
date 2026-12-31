@@ -66,12 +66,12 @@ index a3dc8ca..a22f964 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index e25d8d9..949d9ad 100644
+index e25d8d9..d2354fa 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc29
++1.2.0-rc30
 diff --git a/recomp-ui/cmake/recomp_ui_assets.cmake b/recomp-ui/cmake/recomp_ui_assets.cmake
 index 58540af..b6a4ca7 100644
 --- a/recomp-ui/cmake/recomp_ui_assets.cmake
@@ -3360,7 +3360,7 @@ index 10fe0b5..7b08d99 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 280c1b5..d872fc1 100644
+index 280c1b5..6d34fc1 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -11,6 +11,7 @@
@@ -4039,16 +4039,17 @@ index 280c1b5..d872fc1 100644
      OverlaySelftestPadMainTick(frameCtr);
      /* SNESRECOMP_VOLUME_DEMO=<frame>: press VolumeDown once at that frame, so
       * a headless screenshot can show the bar. */
-@@ -4565,7 +4889,7 @@ error_reading:;
+@@ -4565,7 +4889,8 @@ error_reading:;
  
      uint32 human = OverlayFilterGuestInput(
          snes_savestate_menu_filter_guest_input(OverlayNavInputs()));
 -    uint32 inputs = human | (g_gamepad[1].axis_buttons << 12);
 +    uint32 inputs = human | (OnePlayer() ? 0 : g_gamepad[1].axis_buttons << 12);
++    if (OnePlayer()) inputs &= 0xfffu;          /* no second controller: Terranigma still has its makers' keys on it (B: full health) */
  
      /* Overlay self-test (SNESRECOMP_OVERLAY_SELFTEST=<frame>, off by default).
       * The overlays can only be driven by a human, so nothing automated ever
-@@ -4647,6 +4971,7 @@ error_reading:;
+@@ -4647,6 +4972,7 @@ error_reading:;
        continue;   /* guest was frozen: no frame to run or present */
      }
      g_open_launcher_hotkey = 0;
@@ -4056,7 +4057,7 @@ index 280c1b5..d872fc1 100644
      if (g_game_menu_hotkey && g_game->menu_open && !snes_rewind_is_open() &&
          !snes_savestate_menu_is_open()) {
        g_game_menu_hotkey = 0;
-@@ -4808,6 +5133,7 @@ error_reading:;
+@@ -4808,6 +5134,7 @@ error_reading:;
      free(g_frame_timings);
      g_frame_timings = NULL;
    }
@@ -4064,7 +4065,7 @@ index 280c1b5..d872fc1 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -5041,8 +5367,8 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -5041,8 +5368,8 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -4075,7 +4076,7 @@ index 280c1b5..d872fc1 100644
      if (pressed && !g_game_menu_active) g_game_menu_hotkey = 1;
      return;
    }
-@@ -5074,8 +5400,11 @@ static uint32 GetActiveControllers(void) {
+@@ -5074,8 +5401,11 @@ static uint32 GetActiveControllers(void) {
    uint32 ctrl = g_script_controllers |
                  (g_config.player_src[0] == 1 ? 1u : 0u) |
                  (g_config.player_src[1] == 1 ? 2u : 0u);
@@ -4088,7 +4089,7 @@ index 280c1b5..d872fc1 100644
    return ctrl << 30;
  }
  
-@@ -5123,7 +5452,7 @@ static void OpenOneGamepad(int i) {
+@@ -5123,7 +5453,7 @@ static void OpenOneGamepad(int i) {
    const int seats = HostConfiguredSeats();
    /* The seat the launcher picked this very device for comes first. */
    for (int j = 0; j < seats; ++j)
@@ -4097,7 +4098,7 @@ index 280c1b5..d872fc1 100644
          g_gamepad[j].joystick_id == -1) {
        found_idx = j;
        break;
-@@ -5134,7 +5463,7 @@ static void OpenOneGamepad(int i) {
+@@ -5134,7 +5464,7 @@ static void OpenOneGamepad(int i) {
     * device the launcher picked. */
    for (int k = 0; found_idx < 0 && k < 1 + kSnesHostPadSeats; k++) {
      uint8 j = scan_order[k];
@@ -4106,7 +4107,7 @@ index 280c1b5..d872fc1 100644
          !SeatHeldForOtherPad(j, joystick_id)) {
        found_idx = j;
        break;
-@@ -5145,7 +5474,7 @@ static void OpenOneGamepad(int i) {
+@@ -5145,7 +5475,7 @@ static void OpenOneGamepad(int i) {
    if (found_idx >= 0) {
      GamepadInfo *gi = &g_gamepad[found_idx];
      memset(gi, 0, sizeof(GamepadInfo));
@@ -4115,7 +4116,7 @@ index 280c1b5..d872fc1 100644
      gi->joystick_id = joystick_id;
    }
  }
-@@ -5280,6 +5609,58 @@ void snesrecomp_set_no_sprite_limits(int on) {
+@@ -5280,6 +5610,58 @@ void snesrecomp_set_no_sprite_limits(int on) {
  }
  int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
  
@@ -4174,7 +4175,7 @@ index 280c1b5..d872fc1 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -5288,46 +5669,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -5288,46 +5670,29 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -4952,6 +4953,50 @@ index 066355d..df106f1 100644
  #error "setup_host_dispatch.c is only compiled into SNESRECOMP_SETUP_HOST builds"
  #endif
  
+diff --git a/snesrecomp/runner/src/snapshot_guard.c b/snesrecomp/runner/src/snapshot_guard.c
+index 1c15838..d5f09be 100644
+--- a/snesrecomp/runner/src/snapshot_guard.c
++++ b/snesrecomp/runner/src/snapshot_guard.c
+@@ -3,6 +3,7 @@
+ #include <stdint.h>
+ #include <string.h>
+ 
++bool g_snes_snapshot_guard_quick;
+ static const uint8_t magic[8]={'R','S','G','U','A','R','D',1};
+ bool snes_snapshot_guard_identity_valid(const char *id) {
+     if (!id || !*id) return false;
+@@ -22,7 +23,7 @@ size_t snes_snapshot_guard_finish(void *data,size_t capacity,size_t payload_size
+     memcpy(p,magic,8);
+     put32(p+8,(uint32_t)payload_size);put32(p+12,(uint32_t)((uint64_t)payload_size>>32));
+     memset(p+16,0,32);memcpy(p+16,id,strlen(id));
+-    put32(p+size-4,crc32_compute(p,size-4));
++    put32(p+size-4,g_snes_snapshot_guard_quick ? 0 : crc32_compute(p,size-4));
+     return size;
+ }
+ bool snes_snapshot_guard_open(const void *data,size_t size,const char *id,const void **payload,size_t *length) {
+@@ -37,7 +38,7 @@ bool snes_snapshot_guard_open(const void *data,size_t size,const char *id,const
+     uint64_t n=(uint64_t)get32(p+8)|((uint64_t)get32(p+12)<<32);
+     uint8_t expected[32]={0};memcpy(expected,id,strlen(id));
+     if (n!=size-SNES_SNAPSHOT_GUARD_OVERHEAD || memcmp(expected,p+16,32) ||
+-        get32(p+size-4)!=crc32_compute(p,size-4)) return false;
++        (!g_snes_snapshot_guard_quick && get32(p+size-4)!=crc32_compute(p,size-4))) return false;
+     *payload=p+SNES_SNAPSHOT_GUARD_PREFIX;*length=(size_t)n;
+     return true;
+ }
+diff --git a/snesrecomp/runner/src/snapshot_guard.h b/snesrecomp/runner/src/snapshot_guard.h
+index 5ff92aa..25bee1c 100644
+--- a/snesrecomp/runner/src/snapshot_guard.h
++++ b/snesrecomp/runner/src/snapshot_guard.h
+@@ -9,6 +9,9 @@
+ #define SNES_SNAPSHOT_GUARD_OVERHEAD 52u
+ bool snes_snapshot_guard_identity_valid(const char *identity);
+ /* Payload has already been written after PREFIX bytes. NULL data counts size. */
++/* Set by the rewind around its own snapshots, which never leave this program's memory: no check sum over a megabyte,
++ * which made every sixth picture take half as long again. */
++extern bool g_snes_snapshot_guard_quick;
+ size_t snes_snapshot_guard_finish(void *data, size_t capacity,
+     size_t payload_size, const char *identity);
+ bool snes_snapshot_guard_open(const void *data, size_t size,
 diff --git a/snesrecomp/runner/src/snes/apu.c b/snesrecomp/runner/src/snes/apu.c
 index b81177d..288d56c 100644
 --- a/snesrecomp/runner/src/snes/apu.c
@@ -5186,6 +5231,40 @@ index 62d5e74..fd86a05 100644
      snes_osd_push(buf, 0);
  }
  
+diff --git a/snesrecomp/runner/src/snes_rewind.c b/snesrecomp/runner/src/snes_rewind.c
+index 3507658..6ca4ecb 100644
+--- a/snesrecomp/runner/src/snes_rewind.c
++++ b/snesrecomp/runner/src/snes_rewind.c
+@@ -22,6 +22,7 @@
+ 
+ #include "snes_overlay_draw.h"
+ #include "common_rtl.h"
++#include "snapshot_guard.h"
+ #include "netplay/snes_netplay.h"
+ 
+ /* Thumbnail geometry matches the save-state menu so the two overlays look
+@@ -164,7 +165,9 @@ static void capture(void) {
+         if (!slot->blob) { slot->cap = 0; return; }
+     }
+ 
++    g_snes_snapshot_guard_quick = true;
+     n = RtlSaveSnapshotToMemory(slot->blob, slot->cap);
++    g_snes_snapshot_guard_quick = false;
+     if (!n) {
+         /* Did not fit, or the machine refused. Record nothing rather than a
+          * partial snapshot: restoring one would put the machine into a state
+@@ -251,7 +254,10 @@ void snes_rewind_commit(void) {
+     if (!s_open) return;
+     s_open = 0;
+     if (!slot || !slot->valid) return;
+-    if (!RtlLoadSnapshotFromMemory(slot->blob, slot->len)) {
++    g_snes_snapshot_guard_quick = true;
++    const bool back = RtlLoadSnapshotFromMemory(slot->blob, slot->len);
++    g_snes_snapshot_guard_quick = false;
++    if (!back) {
+         /* Refused (bad magic, version drift, short read). The machine is
+          * untouched -- the loader validates before it writes anything -- so
+          * the honest move is to leave the player where they were. */
 diff --git a/snesrecomp/runner/src/ui_buttons.h b/snesrecomp/runner/src/ui_buttons.h
 new file mode 100755
 index 0000000..1d966c4
@@ -5949,10 +6028,10 @@ index 0000000..66058b9
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..9976205
+index 0000000..c7101f6
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1242 @@
+@@ -0,0 +1,1253 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -6165,11 +6244,22 @@ index 0000000..9976205
 +/* Every start says how this menu is opened: nothing on the screen told it, and it was looked for in vain (on the
 + * maintainer's own phone, in a sister project). Not in runs without a screen, whose pictures are compared; QM_HINT=1
 + * says it there too. */
++/* GOD MODE is kept from one start to the next: said after the menu's hint, or health that fills up again looks like a fault. */
++static bool TestingOn(void) {
++  for (int i = 0; G && i < G->n_items; i++)
++    if (G->items[i].kind == kQm_Toggle && !strcmp(G->items[i].label, "GOD MODE")) return G->items[i].get(G->items[i].ud) != 0;
++  return false;
++}
 +static void Hint(void) {
 +  static int frame;
-+  if (frame > 90 || ++frame != 90) return;
++  if (frame > 480 || (++frame != 90 && frame != 480)) return;
 +  const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
 +  if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
++  if (frame == 480) {
++    const char *on = "GOD MODE is on (Game options)", *said = G && G->translate ? G->translate(on) : NULL;
++    if (TestingOn()) snes_osd_push(said ? said : on, 6000);
++    return;
++  }
 +  bool pad = false;
 +#if SNESRECOMP_SDL3
 +  pad = SDL_HasGamepad();

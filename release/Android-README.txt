@@ -5,10 +5,15 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 29   CRC32 0478D900
-  IllusionOfGaia-Android.apk   build 25   CRC32 E51953F3
-  Terranigma-Android.apk       build 24   CRC32 D0EB3649
+  SoulBlazer-Android.apk       build 30   CRC32 412D7868
+  IllusionOfGaia-Android.apk   build 26   CRC32 551D0894
+  Terranigma-Android.apk       build 25   CRC32 009B2F92
 New:
+  - Terranigma: smoother, above all in fights at 60 Hz; about a quarter less work for the phone in each picture.
+  - Terranigma: no white line at the bottom at the lower end of a map.
+  - Soul Blazer: no longer a much dearer picture every sixth time.
+  - When GOD MODE is on, the start says so: it is kept from one start to the next.
+New in the builds before (29, 25, 24):
   - Illusion of Gaia and Terranigma: the wide picture stops where a map ends and shows more of the other side,
     instead of black.
   - SELECT and START are level with L and R. MENU, the cross, A and B stay where they are when the menu opens,
@@ -30,10 +35,11 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 28, 24 and 23 (693D7C3B, 9D70245D, 4B908EE0). Just install over them: ROM and saves stay.
+They replace builds 29, 25 and 24 (0478D900, E51953F3, D0EB3649). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
-menu, save states, turning the phone many times). On a real phone only earlier builds have run so far.
+menu, save states, turning the phone many times). On a real phone all three have run in earlier
+builds, Terranigma up to build 24.
 
 What you need
   Android 7 or newer on a 64-bit ARM device, and your own ROM. No game is in the apps.

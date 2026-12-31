@@ -1046,9 +1046,9 @@ class TN:
     _step4=step
     def step(s,d):
         s.heal(); return s._step4(d)
-    def pods(s,lim=8):
-        """plant pods that spit seeds and block the way: lift them while they are closed, and throw them behind"""
-        m=s.map; n=0
+    def pods(s,lim=14):
+        """plant pods that spit seeds and block the way: lift them while they are closed, and throw them behind. A lift that failed is tried again, first from another side"""
+        m=s.map; n=0; tried={}
         for _ in range(lim):
             c=[]
             for o in s.objects():
@@ -1056,16 +1056,17 @@ class TN:
                 x,y=o['t']
                 for d,(a,b) in D.items():
                     q=(x-a,y-b); L=s.path(q)
-                    if L is not None and s.free(q[0]-a,q[1]-b): c.append((len(L),o['a'],o['t'],q,d))
+                    if L is not None and s.free(q[0]-a,q[1]-b): c.append((tried.get((o['a'],o['t'],d),0),len(L),o['a'],o['t'],q,d))
             if not c: return n
-            _,a,t,q,d=min(c); s.pushed.add((m,a,t))
+            k,_,a,t,q,d=min(c); tried[a,t,d]=k+1
+            if sum(v for z,v in tried.items() if z[:2]==(a,t))>=4: s.pushed.add((m,a,t))
             if s.go(q)!='ok': continue
             for _ in range(80):          # closed?
                 s.heal()
                 if s.w(a+0xa)==0xc23b or s.kind(*t)==6: break
                 s.p.run('',6)
             s.p.run(d,26); s.p.run('',4); s.p.run('a',6); s.p.run('',50); s.p.run(REV[d],10); s.p.run('',4); s.p.run('a',6); s.p.run('',50); s.bad.pop(m,None)
-            g=not any(o['a']==a and o['t']==t and 0x97c1e0<=o['pc']<0x97c2a0 for o in s.objects()); n+=g; s.log('pod',t,'%x'%m,'thrown away' if g else 'still there')
+            g=not any(o['a']==a and o['t']==t and 0x97c1e0<=o['pc']<0x97c2a0 for o in s.objects()); n+=g; s.log('pod',t,'%x'%m,'thrown away' if g else 'still there from '+d)
         return n
     def label(s):
         """a name in the box: centred, so not on the usual 12-pixel grid. Tries every shift and takes the one that can be read"""

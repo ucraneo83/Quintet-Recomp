@@ -5,7 +5,7 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
-  Build 25, 1.1.0-rc25, 2026-12-31: Windows CA4015A3, Linux/Steam Deck 32B5DEE5
+  Build 25, 1.1.0-rc26, 2026-12-31: Windows 987E3722, Linux/Steam Deck D44BDB80
     New: The wide picture stops at the end of a room or map and shows more of the other side there, instead of black; a room narrower than the screen stands still in the middle; status line and text boxes keep their place. Android: SELECT and START level with L and R, the buttons stay where they are when the menu opens, the menu keeps clear of them, a new icon.
   Build 24, 1.1.0-rc24, 2026-12-30: Windows 26EA5622, Linux/Steam Deck 17ED84B3
     New: a start screen of our own in place of the launcher window: the game's name, the cartridge, CHOOSE ROM with a list that works with a controller, IMPORT SAVE (the present save is kept), PLAY, EXIT GAME, and a box to skip it next time. New lines in the settings menu: START SCREEN and RENDERER under PICTURE, RUN-AHEAD (less delay, off by default) under CONTROLS. The message after saving a state names the right slot. No longer there: installing mod packages, controller profiles, choosing one controller, own shader files; see the notes.

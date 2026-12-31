@@ -332,3 +332,14 @@ Builds 25 and 26, 21 and 22, 20 and 21 went out for Android only.
 - Android: SELECT and START level with L and R, the buttons keep their places when the menu opens (both from the ActRaiser 2 port), the settings menu is drawn a little smaller between them when the picture is wide (after Demon's Crest of the same maintainer), icons of our own. Messages on the screen start to the right of the MENU button when the phone lies sideways.
 - On a real Android phone: the maintainer has started and played all three games in release rc31. Release rc32 has run in the Android emulator only so far.
 - Terranigma's route is complete to the ending in the emulator (`tests/play/tnplay.py`, 88 stages).
+
+## Release rc33 (2026-12-31): Soul Blazer build 30, Gaia 26, Terranigma 25
+
+All from the maintainer's play on a phone with rc32:
+
+- Terranigma, a white line at the bottom at the lower end of a map: the text layer's black frame covers the last row on the console; without it (`Bg3ZeroBorder`) the row lies below the map and shows the backdrop colour. `LastRow` now repeats the row above there too. The same line, dark, was in the first tower.
+- Terranigma, slow motion in the first tower at 60 Hz, none at 50 Hz: the game itself misses no picture there (counted on `$42`, which stands still when the logic takes longer than a picture; 0 of 1100 at 60 and at 50 Hz, as in the emulator), so it was the device's computing time. (1) The rewind's snapshot, every sixth picture, carried a check sum over 1.2 MB: 10.2 ms for that picture against 6.6 for the others on a PC; it is left out for snapshots that never leave the memory (Soul Blazer too). (2) The wait for vblank at `$86:8009` is declared as an idle poll; the framework now accepts a clear `$4210` in one, stops before HDMA takes its clocks and interprets the last lines. Together about a quarter less per picture. Compared with the full interpretation: 450 check sums of picture and video memory equal, work memory equal but for one picture while a map loads. `TERRA_POLL=0` switches it off.
+- Tried and dropped: a faster processor at 60 Hz. The sound chip's upload counts on the processor's speed and crashed.
+- Health: the slow regeneration belongs to the original (the first spear, `$064A` = `$81`, one point every 256 pictures in the Underworld), as does waking with full health after a defeat. No bulb helps by itself at zero. The game still has its makers' keys on the second controller (B: full health); in a one-player game nothing reaches that port any more.
+- GOD MODE is kept from one start to the next: when it is on, the start says so.
+- Gaia: RENDERER says AUTO (OpenGL, as before); if OpenGL does not start, SDL's own renderer takes over instead of the program ending.

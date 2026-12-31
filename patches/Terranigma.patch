@@ -70,12 +70,12 @@ index 380b811..36f3ef3 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..75ae4fd 100644
+index 6e8bf73..afcaee5 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc24
++0.2.0-rc25
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -423,10 +423,18 @@ index 0000000..3bc1752
 +scale3 = 1.0
 +wrap_mode3 = clamp_to_edge
 diff --git a/src/game_rtl.c b/src/game_rtl.c
-index 497518b..0f59b20 100644
+index 497518b..cc9525d 100644
 --- a/src/game_rtl.c
 +++ b/src/game_rtl.c
-@@ -39,16 +39,21 @@
+@@ -34,21 +34,33 @@
+ 
+ #include "game_rtl.h"
+ 
++#include <stdlib.h>
++#include "snes/interp_bridge.h"
++
+ #include "beam_frame_driver.h"
+ #include "snes/ppu.h"
  #include "common_rtl.h"
  
  #include "terranigma_widescreen.h"
@@ -438,6 +446,10 @@ index 497518b..0f59b20 100644
  static void GameInitialize(void)
  {
      g_snes_ppu_report_pal = 1;
++    /* The wait for the next picture, $86:8009 (LDA $004210, BPL): most of the time is spent there. The framework goes
++     * through it without working out every instruction, with the same result (docs/IDLE_POLL.md). TERRA_POLL=0: not. */
++    const char *poll = getenv("TERRA_POLL");
++    if (!poll || *poll != '0') { interp_bridge_set_idle_poll(0x868009); interp_bridge_set_idle_poll(0x86800D); }
 +    TerraSpeedApply();
  }
  
@@ -448,7 +460,7 @@ index 497518b..0f59b20 100644
      snes_beam_frame_driver_run_frame();
  }
  
-@@ -68,6 +73,21 @@ void GameSessionReset(void)
+@@ -68,6 +80,21 @@ void GameSessionReset(void)
      snes_beam_frame_driver_reset();
  }
  
@@ -470,7 +482,7 @@ index 497518b..0f59b20 100644
  const RtlGameInfo kGameInfo = {
      .title = "terranigma",
      .initialize = &GameInitialize,
-@@ -78,7 +98,7 @@ const RtlGameInfo kGameInfo = {
+@@ -78,7 +105,7 @@ const RtlGameInfo kGameInfo = {
      .hardware_reset = &GameSessionReset,
      .state_save_extra = &snes_beam_frame_driver_state_save,
      .state_load_extra = &snes_beam_frame_driver_state_load,
@@ -718,10 +730,10 @@ index 0000000..66058b9
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..9976205
+index 0000000..c7101f6
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1242 @@
+@@ -0,0 +1,1253 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -934,11 +946,22 @@ index 0000000..9976205
 +/* Every start says how this menu is opened: nothing on the screen told it, and it was looked for in vain (on the
 + * maintainer's own phone, in a sister project). Not in runs without a screen, whose pictures are compared; QM_HINT=1
 + * says it there too. */
++/* GOD MODE is kept from one start to the next: said after the menu's hint, or health that fills up again looks like a fault. */
++static bool TestingOn(void) {
++  for (int i = 0; G && i < G->n_items; i++)
++    if (G->items[i].kind == kQm_Toggle && !strcmp(G->items[i].label, "GOD MODE")) return G->items[i].get(G->items[i].ud) != 0;
++  return false;
++}
 +static void Hint(void) {
 +  static int frame;
-+  if (frame > 90 || ++frame != 90) return;
++  if (frame > 480 || (++frame != 90 && frame != 480)) return;
 +  const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
 +  if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
++  if (frame == 480) {
++    const char *on = "GOD MODE is on (Game options)", *said = G && G->translate ? G->translate(on) : NULL;
++    if (TestingOn()) snes_osd_push(said ? said : on, 6000);
++    return;
++  }
 +  bool pad = false;
 +#if SNESRECOMP_SDL3
 +  pad = SDL_HasGamepad();
@@ -3072,7 +3095,7 @@ index 0000000..31fc7d4
 +void TerraSpeedSet(int fifty);
 +extern int g_terraSpeedMenu, g_terraSpeedBase;   /* choice (-1 none) and the mod's state when it was made */
 diff --git a/src/terranigma_widescreen.c b/src/terranigma_widescreen.c
-index 1599bfd..651c34a 100644
+index 1599bfd..03bc9cb 100644
 --- a/src/terranigma_widescreen.c
 +++ b/src/terranigma_widescreen.c
 @@ -22,7 +22,9 @@
@@ -3248,7 +3271,8 @@ index 1599bfd..651c34a 100644
  }
  
 -static int WorldTile(uint32_t tx, uint32_t ty, uint16_t *out)
--{
++static int WorldTile(int k, int tx, int ty, uint16_t *out)
+ {
 -    unsigned W = LW(kLayerD + 0x26) >> 4;
 -    unsigned mp = LW(kLayerD + 0x32), mask = LW(kLayerD + 0x62), td = LW(kLayerD + 0x3A);
 -    if (!W) return 0;
@@ -3265,8 +3289,7 @@ index 1599bfd..651c34a 100644
 -static int s_lo, s_hi;   /* erlaubter Kachelbereich [lo,hi) dieses Frames */
 -
 -static void ComputeVisible(unsigned camx)
-+static int WorldTile(int k, int tx, int ty, uint16_t *out)
- {
+-{
 -    int mapw = (int)(LW(kLayerD + 0x26) >> 4) * 2;
 -    int w26 = (int)LW(kLayerD + 0x26), w28 = (int)LW(kLayerD + 0x28);
 -    if (w26 <= w28) {                       /* Raum: Kamera fest, Raum = ein Bild breit */
@@ -3337,7 +3360,7 @@ index 1599bfd..651c34a 100644
  {
      if (!s_active || s_policy != kPolicyNatural || !ppu_rasterReplayReady()) {
          snes_beam_frame_driver_draw_ppu_frame();
-@@ -277,63 +298,255 @@ void TerraWsDrawFrame(Ppu *ppu)
+@@ -277,63 +298,268 @@ void TerraWsDrawFrame(Ppu *ppu)
      ppu_rasterRenderEnd(ppu);
  }
  
@@ -3354,7 +3377,20 @@ index 1599bfd..651c34a 100644
 +    int dark = 0, lit = 0;                    /* lit: columns that are dark here and not in the row above */
 +    for (int x = 0; x < width; x++)
 +        if (!(last[x] & 0xF8F8F8)) { dark++; lit += (above[x] & 0xF8F8F8) != 0; }
-+    if (dark >= 250 && lit >= 64) memcpy(last, above, sizeof(uint32_t) * (size_t)width);
++    if (dark >= 250 && lit >= 64) { memcpy(last, above, sizeof(uint32_t) * (size_t)width); return; }
++    /* With the frame taken away (Bg3ZeroBorder) the row can lie below the end of the map, where there is nothing but the
++     * backdrop colour: a white line under Crysta's gate. One colour nearly all along, and not in the row above. */
++    uint32_t c = 0;
++    int votes = 0, seen = 0, here = 0, there = 0;
++    for (int x = 0; x < width; x++) {
++        if (!((last[x] | above[x]) & 0xF8F8F8)) continue;          /* black sides */
++        seen++;
++        if (!votes) c = last[x];
++        votes += last[x] == c ? 1 : -1;
++    }
++    for (int x = 0; x < width; x++) { here += last[x] == c; there += above[x] == c; }
++    if (seen >= 128 && here * 4 >= seen * 3 && there * 4 < seen)
++        for (int x = 0; x < width; x++) if (last[x] == c) last[x] = above[x];
 +}
 +
 +/* The game never shows its backdrop colour (CGRAM 0) at the picture's sides: a black BG3 frame
