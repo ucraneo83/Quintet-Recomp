@@ -56,14 +56,15 @@ public class Game extends SDLActivity {
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }
 
     /* The on-screen pad shows while the game runs; with a controller connected only its MENU button stays, for controllers without L3 (after the Cybernator port of the same maintainer). */
-    static native int nativeState();          // 0 not running yet, 1 game, 2 settings menu
+    static native int nativeState();          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
     static native void nativeButtons(int pad);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchPad pad;
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             int now = nativeState();
-            pad.setMenu(now == 2);
+            pad.setMenu(now >= 2);
+            pad.setSwapped(now == 3);
             pad.setSmall(controller());
             pad.show(now != 0);
             handler.postDelayed(this, 200);

@@ -97,6 +97,14 @@ class Play:
     def quit(s):
         try: s.h[1]=4; s.fi.write(b'.'); s.p.wait(10)
         except Exception: s.p.kill()
+SHAPES={'sb':(1,2,3,4),'iog':(1,2,3),'tn':(1,2,3)}          # 1 4:3, 2 16:9, 3 16:10, 4 21:9 (Soul Blazer only)
+def shapefiles(g,a,opt=''):
+    """the settings files for a picture shape. In Gaia and Terranigma 4:3 is "wide picture off", a setting of its own"""
+    if g=='sb': return {'sb_menu.ini':f'aspect={a}\n'+opt}
+    f={'menu.ini':f'aspect={a}\n'+opt}
+    if g=='iog': f['config.ini']=f'[Graphics]\nWidescreen = {int(a!=1)}\n'
+    elif a==1: f['menu.ini']+='wide=0\nwidebase=1\n'
+    return f
 def sheet(ims,path,cols=4,scale=1):
     from PIL import Image
     w=max(i.shape[1] for i in ims); h=max(i.shape[0] for i in ims); o=Image.new('RGB',(cols*(w+4),(len(ims)+cols-1)//cols*(h+4)),(90,90,90))

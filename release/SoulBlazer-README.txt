@@ -1,7 +1,12 @@
 Soul Blazer - PC and Steam Deck port
 ========================================
 
+AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
+under the maintainer's supervision.
+
 Builds (CRC32 of the program)
+  Build 27, 1.2.0-rc27, 2026-12-30: Windows E2000E16, Linux/Steam Deck 65C6C6B1
+    New: Buttons in menus: A/Cross accepts and B/Circle goes back; a new option swaps them, for the settings menu and the launcher alike (MENU ACCEPTS under CONTROLS, or the box at the bottom of the launcher). The buttons in the game stay as they are. Select + R opens the new page of save states. Save states: the line in the settings menu opens a page of its own, with the same buttons as the rest and with picture and date; before, the button that opened the list closed it again. Settings menu: lines can be tapped or clicked; holding a direction moves more slowly. Windows: on some PCs the launcher or the game stayed black, although nothing failed; the picture is then shown through Direct3D 11. At every size the picture's lines and columns are now evenly wide, also with smoothing off: no shimmering while scrolling (with the HD filter of the 3D ground, figures and text still have the old scaling). Settings menu: one push of the stick moves one line; the start says how to open the menu (hold Select + Start, or Esc). The launcher has an Exit button. The ROM is found inside a zip among other games by its checksum.
   Build 24, 1.2.0-rc24, 2026-12-30: Windows 835791AA, Linux/Steam Deck CA9DCDCC
     New: the launcher has the same font as in the other two games; its drawn box picture is gone: the launchers of all three games now show a Super Nintendo cartridge. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 23, 1.2.0-rc23, 2026-12-30: Windows 3FEB8175, Linux/Steam Deck 3D0BA6E4
@@ -52,11 +57,11 @@ Builds (CRC32 of the program)
 
 What you need
   Your own ROM: Soul Blazer (USA).sfc, CRC32 31B965DB. No game data is in this package.
-  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+  It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
   Unpack the zip, start SoulBlazerSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
-  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
@@ -99,7 +104,7 @@ Known
 
 Credits and licence
   Based on soulblazerecomp 1.1.5 by NineKain (github.com/NineKain/soulblazerecomp)
-  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
-  free to use and share, not to be sold. See the LICENSE files.
-  What this project adds was built with Claude, from Anthropic, under the maintainer's supervision.
+  and on snesrecomp (RetroPortingToolKit): PolyForm Noncommercial 1.0.0, free to use and
+  share, not to be sold. The launcher is recomp-ui by Matthew Stanley, under the MIT licence.
+  Other parts have their own licences: see CREDITS.md and the folder licenses.
   Soul Blazer belongs to its rights holders. This is an unofficial fan project.

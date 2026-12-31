@@ -34,6 +34,12 @@ Good places to start:
 | `licences.py` | does every font in a finished package come with its licence text (also run by `pack.py` and `android/build.sh`) |
 | `menu_unit.sh`, `menu_unit.c` | the settings menu without a game: holding a direction, saving on a full disk (`menu_unit.sh <port source>`, a few seconds) |
 | `play/padmap.py` | a simulated controller without any setup: all twelve buttons, then two changed in the menu with the controller alone, then again after a restart |
+| `play/shapes.py` | every picture shape (4:3, 16:9, 16:10, 21:9) at many places of a played game, alone and with other options; sheets of the whole pictures and of the left and right edges while walking. To be looked at after every change that reaches a build |
+| `play/scroll.py` | walks in all directions, picture by picture, in every shape: the margins must move with the middle, no late or jumping columns, the same steps as in 4:3 |
+| `sharp_unit.c` | `shared/sharp_scale.h` without a game: lines and columns of the picture have the same thickness on any screen |
+| `play/states_menu.py` | the menu's page SAVE STATES worked with buttons and taps in the finished program: save, walk on, save elsewhere, load; pictures of the pages |
+| `play/ui_shots.py` | the start and every page of the settings menu from the finished Steam Deck packages, at 1280 x 800 as they reach the screen |
+| `play/statescene.py` | save states of many scenes loaded one after another, forwards and backwards: nothing of the scene before may stay in the picture |
 | `play/aside.py` | the app goes to the background and is ended there: the next start goes on from the same place |
 | `../android/check_apk.py` | what is in a finished Android app: entry points, signature, no pieces of the ROM, no personal paths |
 | `pack.py` | makes the packages |

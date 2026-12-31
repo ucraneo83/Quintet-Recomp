@@ -1,7 +1,12 @@
 Terranigma - PC and Steam Deck port
 ========================================
 
+AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
+under the maintainer's supervision.
+
 Builds (CRC32 of the program)
+  Build 22, 0.2.0-rc22, 2026-12-30: Windows 5F14324F, Linux/Steam Deck 7FE867EC
+    New: Buttons in menus: A/Cross accepts and B/Circle goes back; a new option swaps them, for the settings menu and the launcher alike (MENU ACCEPTS under CONTROLS, or the box at the bottom of the launcher). The buttons in the game stay as they are. Select + R opens the new page of save states. Save states: the line in the settings menu opens a page of its own, with the same buttons as the rest and with picture and date; before, the button that opened the list closed it again. Settings menu: lines can be tapped or clicked; holding a direction moves more slowly. Widescreen: no more blue strips beside the ground when Africa returns. Windows: on some PCs the launcher or the game stayed black, although nothing failed; the picture is then shown through Direct3D 11. At every size the picture's lines and columns are now evenly wide, also with smoothing off: no shimmering while scrolling (with the HD filter of the 3D ground, figures and text still have the old scaling). Settings menu: one push of the stick moves one line; the start says how to open the menu (hold Select + Start, or Esc). The launcher has an Exit button. The ROM is found inside a zip among other games by its checksum.
   Build 19, 0.2.0-rc19, 2026-12-30: Windows 8C5CB1D0, Linux/Steam Deck 634FBA41
     New: the launcher shows a Super Nintendo cartridge instead of the plain symbol. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 18, 0.2.0-rc18, 2026-12-30: Windows 26A84CCA, Linux/Steam Deck 92001124
@@ -42,11 +47,11 @@ Builds (CRC32 of the program)
 
 What you need
   Your own ROM: Terranigma (Europe).sfc, CRC32 974523FF. No game data is in this package.
-  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+  It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
   Unpack the zip, start TerranigmaSNESRecomp.exe, choose "Browse For ROM" once, press PLAY.
-  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
@@ -84,7 +89,7 @@ Known
 
 Credits and licence
   Based on Terranigma-Recomp 0.1.0 by Benexdrake (github.com/Benexdrake/Terranigma-Recomp)
-  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
-  free to use and share, not to be sold. See the LICENSE files.
-  What this project adds was built with Claude, from Anthropic, under the maintainer's supervision.
+  and on snesrecomp (RetroPortingToolKit): PolyForm Noncommercial 1.0.0, free to use and
+  share, not to be sold. The launcher is recomp-ui by Matthew Stanley, under the MIT licence.
+  Other parts have their own licences: see CREDITS.md and the folder licenses.
   Terranigma belongs to its rights holders. This is an unofficial fan project.

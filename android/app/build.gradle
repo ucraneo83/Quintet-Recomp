@@ -8,15 +8,17 @@ android {
     defaultConfig {
         applicationId "io.github.ucraneo83.quintet.${project.property('game')}"
         minSdk 24
-        targetSdk 33          // SDL 2.32 breaks two rules of 34 (receivers, USB requests)
+        targetSdk 34          // phones refuse less; what SDL 2.32 does against its rules: Game.registerReceiver
         versionCode num(project.property('ver'))
         versionName project.property('ver')
-        ndk { abiFilters 'arm64-v8a' }
+        ndk { abiFilters project.findProperty('abi') ?: 'arm64-v8a' }
         resValue 'string', 'app_name', project.property('title')
         resValue 'string', 'rom_name', project.property('romname')
         resValue 'string', 'rom_crc', project.property('romcrc')
         resValue 'string', 'rom_file', project.property('romfile')
         resValue 'string', 'exe_name', project.property('exe')
+        resValue 'string', 'cart_label', '#' + project.property('label')          // the cartridge's colours, as in the launcher
+        resValue 'string', 'cart_stripe', '#' + project.property('stripe')
     }
     buildFeatures { resValues true }
     buildTypes { release { minifyEnabled false } }          // unsigned: build.sh signs it

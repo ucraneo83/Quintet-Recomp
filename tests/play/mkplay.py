@@ -14,6 +14,8 @@ for g in sys.argv[1:]:
     if y in t: t=t.replace(x,''); assert t.count(y)==1; t=t.replace(y,x+y)
     # padmap.py: what the program hands to the game, picture by picture
     x=re.search(r'      const uint32 word = [^;]*;\n',t).group(0); t=t.replace(x,x+'      { static FILE *w; static int q; if (!q) { q = 1; const char *e = getenv("PLAY_WORDS"); if (e) w = fopen(e, "w"); } if (w) { fprintf(w, "%x\\n", (unsigned)(word & 0xfff)); fflush(w); } }\n')
+    # Gaia decides about drawing after the player's turn: fast running shows every 16th picture only, but one that was asked for must be drawn
+    if g=='iog': x='(!g_script_entries && g_turbo && '; assert t.count(x)==1; t=t.replace(x,'(!g_script_entries && !g_pl_shot && g_turbo && ')
     open(f,'w').write(t)
     c=[l.strip().split('=',1) for l in open(f'{s}/build-rc/CMakeCache.txt') if re.match(r'(CMAKE_BUILD_TYPE|CMAKE_C_FLAGS|CMAKE_CXX_FLAGS|SNESRECOMP_\w+|CMAKE_EXE_LINKER_FLAGS|CMAKE_PREFIX_PATH|SDL2_DIR|CMAKE_TOOLCHAIN_FILE):',l)]
     a=[f'-D{k}={v.replace(s+"/",d+"/")}' for k,v in c if 'INTERNAL' not in k and 'STATIC' not in k and v]

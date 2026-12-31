@@ -1,7 +1,12 @@
 Illusion of Gaia - PC and Steam Deck port
 ========================================
 
+AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
+under the maintainer's supervision.
+
 Builds (CRC32 of the program)
+  Build 23, 1.1.0-rc23, 2026-12-30: Windows 99820F86, Linux/Steam Deck F66ED24E
+    New: Buttons in menus: A/Cross accepts and B/Circle goes back; a new option swaps them, for the settings menu and the launcher alike (MENU ACCEPTS under CONTROLS, or the box at the bottom of the launcher). The buttons in the game stay as they are. Select + R opens the new page of save states. Save states: the line in the settings menu opens a page of its own, with the same buttons as the rest and with picture and date; before, the button that opened the list closed it again. Settings menu: lines can be tapped or clicked; holding a direction moves more slowly. Windows: on some PCs the launcher or the game stayed black, although nothing failed; the picture is then shown through Direct3D 11. At every size the picture's lines and columns are now evenly wide, also with smoothing off: no shimmering while scrolling (with the HD filter of the 3D ground, figures and text still have the old scaling). Settings menu: one push of the stick moves one line; the start says how to open the menu (hold Select + Start, or Esc). The launcher has an Exit button. The ROM is found inside a zip among other games by its checksum.
   Build 20, 1.1.0-rc20, 2026-12-30: Windows A6179FA9, Linux/Steam Deck FCE63D8E
     New: the launcher shows a Super Nintendo cartridge instead of the plain symbol. Settings menu: holding left or right on a switch changes it once and no longer over and over; numbers still run on. A full disk can no longer empty the settings files. The licence texts of the launcher's fonts are in the package.
   Build 19, 1.1.0-rc19, 2026-12-30: Windows 51DCF372, Linux/Steam Deck 85CD219A
@@ -44,11 +49,11 @@ Builds (CRC32 of the program)
 
 What you need
   Your own ROM: Illusion of Gaia (USA).sfc, CRC32 1C3848C0. No game data is in this package.
-  It may be inside a zip file, if that zip holds only this one ROM. 7z and rar do not work.
+  It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
   Unpack the zip, start babel-recomp.exe, choose "Browse For ROM" once, press PLAY.
-  This Windows version was run on a Windows PC by script only; nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
@@ -82,7 +87,7 @@ Known
 
 Credits and licence
   Based on Babel Recomp 1.0.1 by mrOt4 (github.com/mrOt4/babel-recomp)
-  and on snesrecomp and recomp-ui (RetroPortingToolKit). PolyForm Noncommercial 1.0.0:
-  free to use and share, not to be sold. See the LICENSE files.
-  What this project adds was built with Claude, from Anthropic, under the maintainer's supervision.
+  and on snesrecomp (RetroPortingToolKit): PolyForm Noncommercial 1.0.0, free to use and
+  share, not to be sold. The launcher is recomp-ui by Matthew Stanley, under the MIT licence.
+  Other parts have their own licences: see CREDITS.md and the folder licenses.
   Illusion of Gaia belongs to its rights holders. This is an unofficial fan project.

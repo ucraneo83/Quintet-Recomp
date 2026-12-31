@@ -9,6 +9,8 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 #ifdef _MSC_VER
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
@@ -23,6 +25,8 @@
 #include "snes_overlay_draw.h"
 #include "snes_osd.h"
 #include "safe_file.h"
+#include "ui_buttons.h"
+#include "snes_osd.h"
 #include "common_rtl.h"      /* save states, battery memory */
 
 #define LW 256
@@ -203,11 +207,38 @@ static void Suspend_Frame(void) {
 static void Suspend_Frame(void) {}
 #endif
 
+/* Every start says how this menu is opened: nothing on the screen told it, and it was looked for in vain (on the
+ * maintainer's own phone, in a sister project). Not in runs without a screen, whose pictures are compared; QM_HINT=1
+ * says it there too. */
+static void Hint(void) {
+  static int frame;
+  if (frame > 90 || ++frame != 90) return;
+  const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
+  if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
+  bool pad = false;
+#if SNESRECOMP_SDL3
+  pad = SDL_HasGamepad();
+#else
+  for (int i = 0; i < SDL_NumJoysticks() && !pad; i++) pad = SDL_IsGameController(i);
+#endif
+#ifdef __ANDROID__
+  const char *s = pad ? "Menu: hold Select + Start" : "Menu: the MENU button";
+#else
+  const char *s = pad ? "Menu: hold Select + Start" : "Menu: Esc";
+#endif
+  const char *own = G && G->translate ? G->translate(s) : NULL;
+  snes_osd_push(own ? own : s, 6000);
+}
+
+static void States_Frame(void);
 void Qm_Frame(void) {
   Suspend_Frame();
-  static int open_at = -2;                   /* QM_OPEN=<picture>: opens the menu there, for tests */
-  if (open_at == -2) { const char *e = getenv("QM_OPEN"); open_at = e ? atoi(e) : -1; }
-  if (open_at >= 0 && open_at-- == 0) snesrecomp_open_game_menu();
+  States_Frame();
+  Hint();
+  static const char *open_at = (const char *)1;   /* QM_OPEN=<picture>[,<picture>]: opens the menu there, for tests */
+  static int picture;
+  if (open_at == (const char *)1) open_at = getenv("QM_OPEN");
+  if (open_at && picture++ == atoi(open_at)) { open_at = strchr(open_at, ','); if (open_at) open_at++; snesrecomp_open_game_menu(); }
   Load();
   /* Two places set the stick: the launcher and this menu. The later choice counts. */
   if (g_loaded && g_config.gamepad_deadzone != g_dzset) {
@@ -363,7 +394,7 @@ static void PadSave(void) {
 
 /* ── Menu state ──────────────────────────────────────────────────────────── */
 
-enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_N };
+enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_STATES, SCR_N };
 
 static struct {
   int open, scr, sel[SCR_N], top;   /* top: first visible row of GAME OPTIONS */
@@ -373,12 +404,34 @@ static struct {
   int restart_note;
   int hdx, hdy;                     /* held direction (d-pad / stick) */
   uint32_t hs, hl;
-  int sx, sy;                       /* stick state */
+  int hsrc;                         /* who holds it */
+  int by;                           /* who acted last ... */
+  uint32_t by_t, open_t;            /* ... and when; when the menu was opened */
+  struct { int used; int32_t who; int x, y; } pad[4];   /* the left stick of each controller */
+  int dir;                          /* where the stick points: 0 nowhere, 1 up, 2 down, 3 left, 4 right */
+  uint32_t dir_t;                   /* its last step */
+  int row_y[32];                    /* where the rows were drawn, for a finger or the mouse; 0: not on this page */
+  const char *note;                 /* SAVE STATES: what just happened */
 } M;
+
+/* One push must act once, however often it arrives: Steam can hand the stick on as arrow keys, a Steam Deck's
+ * controls can appear as two controllers. So after one source has acted, another is not listened to for a
+ * moment. (The idea is from the maintainer's Gargoyle's Quest port, where the fault was found on a Deck.) */
+enum { SRC_NONE, SRC_KEYS, SRC_STICK, SRC_TAP, SRC_PAD = 16 };
+static bool Mine(int src) {
+  const uint32_t now = SDL_GetTicks();
+  if (M.by != SRC_NONE && M.by != src && now - M.by_t < 250) return false;
+  M.by = src; M.by_t = now;
+  return true;
+}
 
 enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
 enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_BACK, PIC_N };
-enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_BACK, CTL_N };
+enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_BACK, CTL_N };
+enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_BACK, STA_N };
+/* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
+ * Numbers still run on at that pace. */
+enum { kHoldDelay = 450, kHoldRate = 170, kSlideRate = 90, kStickPause = 90 };
 
 /* ACCESSIBILITY: the rows every game has, then the game's own. */
 static int FlashGet(void *ud) { (void)ud; return g_flash; }
@@ -408,6 +461,7 @@ static int RowCount(void) {
   case SCR_CONTROLS: return CTL_N;
   case SCR_GAME: return G->n_items + 1;
   case SCR_ACCESS: return FlashRows() + G->n_access_items + 1;
+  case SCR_STATES: return STA_N;
   default: return NB + 2;   /* buttons, reset, back */
   }
 }
@@ -415,9 +469,11 @@ static int Selectable(int row) {
   const QmItem *it = ItemAt(row);
   return !it || (it->kind != kQm_Header && it->kind != kQm_Info);
 }
+static void StatesOpen(void);
 static void Enter(int scr) {
   M.scr = scr;
   M.armed = 0;
+  M.note = NULL;
   while (!Selectable(M.sel[scr])) M.sel[scr]++;
 }
 
@@ -426,10 +482,14 @@ void Qm_Open(void) {
   Load();
   memset(&M, 0, sizeof M);
   M.open = 1;
+  M.open_t = SDL_GetTicks();
   M.capture = -1;
+  UiButtons_Load();
   PadLoad();
+  if (snesrecomp_menu_page() == 1) StatesOpen();
 }
 int Qm_IsOpen(void) { return M.open; }
+int Qm_LowerAccepts(void) { return UiButtons_LowerAccepts(); }
 static void Close(void) { M.open = 0; M.armed = 0; M.capture = -1; }
 
 static void Back(void) {
@@ -439,6 +499,42 @@ static void Back(void) {
   else if (M.scr == SCR_KEYS || M.scr == SCR_PADS) M.scr = SCR_CONTROLS;
   else if (M.scr == SCR_CRT) M.scr = SCR_PICTURE;
   else M.scr = SCR_MAIN;
+}
+
+/* SAVE STATES as a page of this menu. The framework's own panel (still behind Select + R in ports without this page) has
+ * other buttons: the lower one leaves it, so whoever opened it with that button saw it close again at once. The same files and pictures. */
+enum { kSlots = 12, kThumbW = 128, kThumbH = 112 };
+static int g_slot, g_load;                   /* the slot shown; 1 + the slot to be loaded when the game goes on */
+static struct { int slot, there, pic; char when[24]; uint32_t dot[kThumbW * kThumbH]; } g_st = { .slot = -1 };
+static void StatesOpen(void) { g_st.slot = -1; Enter(SCR_STATES); M.sel[SCR_STATES] = STA_SAVE; }
+static void SlotRead(void) {
+  char path[300], pic[320];
+  struct stat st;
+  if (g_st.slot == g_slot) return;
+  g_st.slot = g_slot; g_st.there = g_st.pic = 0; g_st.when[0] = 0;
+  RtlSaveSlotPath(g_slot, path, sizeof path);
+  if (stat(path, &st) != 0 || st.st_size <= 0) return;
+  g_st.there = 1;
+  const time_t at = st.st_mtime;
+  const struct tm *tm = localtime(&at);
+  if (tm) strftime(g_st.when, sizeof g_st.when, "%Y-%m-%d %H:%M", tm);
+  snprintf(pic, sizeof pic, "%s.thumb", path);
+  FILE *f = fopen(pic, "rb");
+  uint32_t head[3];
+  if (!f) return;
+  g_st.pic = fread(head, 4, 3, f) == 3 && head[0] == 0x42485453u && head[1] == kThumbW && head[2] == kThumbH &&
+             fread(g_st.dot, 4, kThumbW * kThumbH, f) == kThumbW * kThumbH;
+  fclose(f);
+}
+/* Loading waits until the menu is closed and the machine stands between two pictures. */
+static void States_Frame(void) {
+  char path[300];
+  if (!g_load) return;
+  const int slot = g_load - 1;
+  g_load = 0;
+  RtlSaveSlotPath(slot, path, sizeof path);
+  if (RtlLoadSnapshot(path)) { snesrecomp_after_state_load(); snes_osd_push_slot_loaded(slot); }
+  else snes_osd_push(Tr("This state cannot be loaded"), 4000);
 }
 
 static void ItemStep(const QmItem *it, int d) {
@@ -465,6 +561,7 @@ static void Adjust(int d) {
       g_dzset = g_config.gamepad_deadzone = (g_deadzone * 32767 + 50) / 100;
       Qm_Save();
     }
+    else if (r == CTL_OK) UiButtons_Set(!UiButtons_LowerAccepts());
     break;
   case SCR_PICTURE:
     switch (r) {
@@ -485,6 +582,9 @@ static void Adjust(int d) {
       g_crt[r - 1] = Clampi(g_crt[r - 1] + (d < 0 ? -5 : 5), r == 5 ? 70 : 0, r == 5 ? 150 : 100);
       CrtApply(); Qm_Save();
     }
+    break;
+  case SCR_STATES:
+    if (r == STA_SLOT) { g_slot = (g_slot + d + kSlots) % kSlots; M.note = NULL; }
     break;
   case SCR_WIDE:
     if (r == 0) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
@@ -518,7 +618,7 @@ static void Activate(void) {
     case MAIN_ACCESS: Enter(SCR_ACCESS); break;
     case MAIN_CONTROLS: Enter(SCR_CONTROLS); break;
     case MAIN_GAME: Enter(SCR_GAME); break;
-    case MAIN_STATES: Close(); snesrecomp_open_savestates(); break;
+    case MAIN_STATES: StatesOpen(); break;
     case MAIN_RESET: if (Confirmed()) { Close(); snesrecomp_reset_game(); } break;
     case MAIN_RESUME: Close(); break;
     case MAIN_QUIT: if (Confirmed()) { Close(); snesrecomp_request_exit(); } break;
@@ -531,6 +631,18 @@ static void Activate(void) {
     else if (r == 0) CrtToggle();
     break;
   case SCR_WIDE: Adjust(1); break;
+  case SCR_STATES:
+    SlotRead();
+    if (r == STA_SLOT) Adjust(1);
+    else if (r == STA_SAVE) {
+      if (g_st.there && !Confirmed()) break;         /* it replaces the one that is there */
+      M.armed = 0;
+      M.note = G->save_slot && G->save_slot(g_slot) ? "SAVED" : "IT COULD NOT BE SAVED";
+      g_st.slot = -1;
+    }
+    else if (!g_st.there) M.note = "THIS SLOT IS EMPTY";
+    else { g_load = g_slot + 1; Close(); }
+    break;
   case SCR_CONTROLS:
     if (r == CTL_KEYS) Enter(SCR_KEYS);
     else if (r == CTL_PAD) { Enter(SCR_PADS); PadLoad(); }
@@ -555,6 +667,7 @@ static void Move(int dx, int dy) {
     const int n = RowCount();
     do M.sel[M.scr] = (M.sel[M.scr] + dy + n) % n; while (!Selectable(M.sel[M.scr]));
     M.armed = 0;
+    M.note = NULL;
   }
   if (dx) Adjust(dx);
 }
@@ -580,11 +693,84 @@ static void BindPad(int btn) {
   M.capture = -1;
 }
 
-static void SetHeld(int dx, int dy) { M.hdx = dx; M.hdy = dy; M.hs = M.hl = SDL_GetTicks(); }
+static void Push(int src, int dx, int dy) {
+  if (!Mine(src)) return;
+  Move(dx, dy);
+  M.hdx = dx; M.hdy = dy; M.hsrc = src; M.hs = M.hl = SDL_GetTicks();
+}
+static void LetGo(int src) { if (M.hsrc == src) M.hdx = M.hdy = 0; }
+
+/* The controller an event comes from. */
+static int32_t EvPad(const SDL_Event *ev) {
+#if SNESRECOMP_SDL3
+  return (int32_t)(ev->type == SDL_CONTROLLERAXISMOTION ? ev->gaxis.which : ev->gbutton.which);
+#else
+  return ev->type == SDL_CONTROLLERAXISMOTION ? ev->caxis.which : ev->cbutton.which;
+#endif
+}
+
+/* The stick as four directions. It counts from kStickOn and until it is back under kStickOff: with one limit
+ * for both, a hand that trembles moves the line again and again. Of several controllers the stick that is
+ * pushed farthest counts; a stick between two directions does not begin one. */
+enum { kStickOn = 18000, kStickOff = 11000 };
+static void StickMoved(int32_t who, bool vertical, int v) {
+  int at = -1, x = 0, y = 0;
+  for (int i = 0; i < 4 && at < 0; i++) if (M.pad[i].used && M.pad[i].who == who) at = i;
+  for (int i = 0; i < 4 && at < 0; i++) if (!M.pad[i].used || (!M.pad[i].x && !M.pad[i].y)) at = i;
+  if (at < 0) return;
+  if (!M.pad[at].used || M.pad[at].who != who) { M.pad[at].used = 1; M.pad[at].who = who; M.pad[at].x = M.pad[at].y = 0; }
+  if (vertical) M.pad[at].y = v; else M.pad[at].x = v;
+  for (int i = 0; i < 4; i++) {
+    const int ax = abs(M.pad[i].x), ay = abs(M.pad[i].y);
+    if (M.pad[i].used && (ax > ay ? ax : ay) > (abs(x) > abs(y) ? abs(x) : abs(y))) { x = M.pad[i].x; y = M.pad[i].y; }
+  }
+  const int ax = abs(x), ay = abs(y), most = ax > ay ? ax : ay, less = ax > ay ? ay : ax;
+  if (M.dir) {
+    const int along = M.dir == 1 ? -y : M.dir == 2 ? y : M.dir == 3 ? -x : x;
+    if (along > kStickOff) return;
+    LetGo(SRC_STICK);
+    if (most > kStickOff) { M.dir = 0; return; }        /* on the way to another direction: not yet */
+    M.dir = 0;
+  }
+  if (most > kStickOn && most * 2 > less * 3) {
+    if (SDL_GetTicks() - M.dir_t < kStickPause) return;       /* a stick that springs back and forth */
+    M.dir_t = SDL_GetTicks();
+    M.dir = ay > ax ? (y < 0 ? 1 : 2) : (x < 0 ? 3 : 4);
+    Push(SRC_STICK, M.dir == 3 ? -1 : M.dir == 4 ? 1 : 0, M.dir == 1 ? -1 : M.dir == 2 ? 1 : 0);
+  }
+}
+
+/* A finger or the mouse on the menu, in the menu's own dots (256 x 224): the row under it is chosen and acts at once.
+ * On a value the left half goes back, the right half on; on the volume it sets the slider there. */
+static void Tap(int x, int y) {
+  int at = -1, best = 9;
+  if (M.capture >= 0) { M.capture = -1; return; }
+  if (x < 6 || x > 250) return;
+  for (int i = 0; i < 32; i++)
+    if (M.row_y[i] && abs(y - M.row_y[i] - 4) < best) { best = abs(y - M.row_y[i] - 4); at = i; }
+  if (at < 0 || at >= RowCount() || !Selectable(at) || !Mine(SRC_TAP)) return;
+  if (at != M.sel[M.scr]) { M.sel[M.scr] = at; M.armed = 0; M.note = NULL; }
+  if (M.scr == SCR_MAIN && at == MAIN_VOLUME) {
+    if (x >= 122) snesrecomp_set_volume(Clampi((x - 128) * 100 / 62 / 5 * 5, 0, 100));
+    return;
+  }
+  const QmItem *it = ItemAt(at);
+  const int slot = M.scr == SCR_STATES && at == STA_SLOT;
+  const int steps = slot || Slides() || (it && it->kind == kQm_Choice) || (M.scr == SCR_PICTURE && (at == PIC_SIZE || at == PIC_VSYNC)) ||
+                    (M.scr == SCR_WIDE && at == 0);
+  if (steps && (slot ? x < 88 : x < 204)) {
+    if (x >= (slot ? 60 : 130)) Adjust(-1);           /* on the row's name: only choose it */
+  } else Activate();
+}
 
 void Qm_Event(const SDL_Event *ev, int pad_button) {
   if (!M.open) return;
   switch (ev->type) {
+  case SDL_MOUSEBUTTONDOWN: {
+    int x, y;
+    if (ev->button.button == SDL_BUTTON_LEFT && SDL_GetTicks() - M.open_t > 250 && snesrecomp_menu_point((int)ev->button.x, (int)ev->button.y, &x, &y)) Tap(x, y);
+    break;
+  }
   case SDL_KEYDOWN: {
     const int key = SNESRECOMP_SDL_EVENT_KEY(*ev), repeat = SNESRECOMP_SDL_EVENT_REPEAT(*ev);
 #if SNESRECOMP_SDL3
@@ -598,6 +784,10 @@ void Qm_Event(const SDL_Event *ev, int pad_button) {
       return;
     }
     if (repeat && (key == SDLK_INSERT || key == SDLK_ESCAPE)) return;
+    if (key != SDLK_INSERT && key != SDLK_ESCAPE && key != SDLK_BACKSPACE && key != SDLK_UP && key != SDLK_DOWN && key != SDLK_LEFT &&
+        key != SDLK_RIGHT && key != SDLK_RETURN && key != SDLK_KP_ENTER && key != SDLK_SPACE) return;
+    if ((key == SDLK_INSERT || key == SDLK_ESCAPE) && SDL_GetTicks() - M.open_t < 250) return;   /* what opened it, once more */
+    if (!Mine(SRC_KEYS)) return;
     if (key == SDLK_INSERT) { Close(); return; }
     if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE) { Back(); return; }
     if (key == SDLK_UP) Move(0, -1);
@@ -613,14 +803,17 @@ void Qm_Event(const SDL_Event *ev, int pad_button) {
       return;
     }
     switch (pad_button) {
-    case kGamepadBtn_DpadUp:    Move(0, -1); SetHeld(0, -1); break;
-    case kGamepadBtn_DpadDown:  Move(0, 1);  SetHeld(0, 1);  break;
-    case kGamepadBtn_DpadLeft:  Move(-1, 0); SetHeld(-1, 0); break;
-    case kGamepadBtn_DpadRight: Move(1, 0);  SetHeld(1, 0);  break;
-    case kGamepadBtn_A: Activate(); break;          /* the lower button */
-    case kGamepadBtn_B: Back(); break;              /* the right button */
+    case kGamepadBtn_DpadUp:    Push(SRC_PAD + EvPad(ev), 0, -1); break;
+    case kGamepadBtn_DpadDown:  Push(SRC_PAD + EvPad(ev), 0, 1);  break;
+    case kGamepadBtn_DpadLeft:  Push(SRC_PAD + EvPad(ev), -1, 0); break;
+    case kGamepadBtn_DpadRight: Push(SRC_PAD + EvPad(ev), 1, 0);  break;
+    case kGamepadBtn_A:                                                            /* the lower button */
+    case kGamepadBtn_B:                                                            /* the right button */
+      if (!Mine(SRC_PAD + EvPad(ev))) break;
+      if ((pad_button == kGamepadBtn_A) == !!UiButtons_LowerAccepts()) Activate(); else Back();
+      break;
     case kGamepadBtn_Start:
-    case kGamepadBtn_Guide: Close(); break;
+    case kGamepadBtn_Guide: if (Mine(SRC_PAD + EvPad(ev))) Close(); break;
     default: break;
     }
     break;
@@ -628,25 +821,22 @@ void Qm_Event(const SDL_Event *ev, int pad_button) {
     const int b = SNESRECOMP_SDL_EVENT_BUTTON(*ev);
     if (b == SDL_CONTROLLER_BUTTON_DPAD_UP || b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ||
         b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
-      M.hdx = M.hdy = 0;
+      LetGo(SRC_PAD + EvPad(ev));
     break;
   }
+  case SDL_CONTROLLERDEVICEREMOVED:       /* it cannot let go any more */
+    memset(M.pad, 0, sizeof M.pad);
+    M.dir = M.hdx = M.hdy = 0;
+    break;
   case SDL_CONTROLLERAXISMOTION: {
     const int ax = SNESRECOMP_SDL_EVENT_AXIS(*ev), v = SNESRECOMP_SDL_EVENT_AXIS_VALUE(*ev);
-    const int d = v > 16000 ? 1 : v < -16000 ? -1 : 0;
     if (M.capture >= 0) {                 /* the lower shoulder buttons are axes; the stick stays the D-pad */
       if (M.scr == SCR_PADS && v > 16000 && SDL_GetTicks() - M.capture_t > 150 &&
           (ax == SDL_CONTROLLER_AXIS_TRIGGERLEFT || ax == SDL_CONTROLLER_AXIS_TRIGGERRIGHT))
         BindPad(ax == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2);
       return;
     }
-    if (ax == SDL_CONTROLLER_AXIS_LEFTX && d != M.sx) {
-      M.sx = d;
-      if (d) { Move(d, 0); SetHeld(d, 0); } else M.hdx = 0;
-    } else if (ax == SDL_CONTROLLER_AXIS_LEFTY && d != M.sy) {
-      M.sy = d;
-      if (d) { Move(0, d); SetHeld(0, d); } else M.hdy = 0;
-    }
+    if (ax == SDL_CONTROLLER_AXIS_LEFTX || ax == SDL_CONTROLLER_AXIS_LEFTY) StickMoved(EvPad(ev), ax == SDL_CONTROLLER_AXIS_LEFTY, v);
     break;
   }
   default: break;
@@ -668,6 +858,7 @@ static void TextC(int y, const char *s, uint32_t c) { s = Tr(s); Text((LW - Len(
 static void TextR(int y, const char *s, uint32_t c) { Text(240 - Len(s) * 8, y, s, c); }
 
 static void Frame(void) {
+  memset(M.row_y, 0, sizeof M.row_y);
   Fill(4, 8, 248, 208, C_BG);
   for (int y = 10; y < 214; y += 2) Fill(6, y, 244, 1, C_STRIPE);
   Box(4, 8, 248, 208, C_FRAME);
@@ -677,6 +868,7 @@ static void Frame(void) {
   Fill(7, 24, 242, 1, C_MID);
 }
 static void RowAt(int i, int y, const char *label, uint32_t c) {
+  if (i >= 0 && i < 32) M.row_y[i] = y;
   const int sel = M.sel[M.scr] == i;
   if (sel) {
     Fill(8, y - 2, 240, 12, C_BG2);
@@ -703,13 +895,30 @@ static void Slider(int y, int pct, int sel) {
   snprintf(b, sizeof b, "%d%%", pct);
   TextR(y, b, C_LIGHT);
 }
+/* The line that says which button does what. The touch pad of the Android app has A and B too, and goes by the letter. */
+static const char *Buttons(int change) {
+  static const char *const say[2][2][2] = {
+    { { "B/CIRCLE OK  A/CROSS BACK", "A/CROSS OK  B/CIRCLE BACK" }, { "B/CIRCLE CHANGE  A/CROSS BACK", "A/CROSS CHANGE  B/CIRCLE BACK" } },
+    { { "B OK  A BACK", "A OK  B BACK" }, { "B CHANGE  A BACK", "A CHANGE  B BACK" } },
+  };
+  int touch = 0;
+#ifdef __ANDROID__
+  touch = 1;
+  for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) touch = 0;
+#endif
+  return say[touch][change != 0][UiButtons_LowerAccepts() != 0];
+}
 static void Footer(const char *help) {
   Fill(7, 174, 242, 1, C_MID);
   if (M.armed) TextC(178, "PRESS AGAIN TO CONFIRM", C_RED);
   else if (M.restart_note && (!help || !help[0])) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
   else if (help) TextC(178, help, C_GOLD);
+#ifdef __ANDROID__
+  TextC(189, "TAP A LINE, OR USE THE BUTTONS", C_DIM);
+#else
   TextC(189, "UP/DOWN MOVE  LEFT/RIGHT SET", C_DIM);
-  TextC(199, "A/CROSS OK  B/CIRCLE BACK", C_DIM);
+#endif
+  TextC(199, Buttons(0), C_DIM);
 }
 static void More(int y, int sel) { TextR(y, ">>", ValueColour(C_BLUE, sel)); }
 
@@ -748,7 +957,7 @@ static void DrawMain(void) {
     const int y = 31 + 14 * i;
     RowAt(i, y, name[i], C_LIGHT);
     if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
-    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME) More(y, s == i);
+    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME || i == MAIN_STATES) More(y, s == i);
   }
   Footer(help[s]);
 }
@@ -832,6 +1041,28 @@ static void DrawAccess(void) {
   Footer(it ? it->help : "");
 }
 
+static void DrawStates(void) {
+  static const char *const help[STA_N] = { "TWELVE PLACES TO KEEP ONE", "KEEPS THIS VERY MOMENT", "BACK TO THE MOMENT KEPT", "" };
+  static const char *const name[STA_N] = { "SLOT", "SAVE", "LOAD", "BACK" };
+  enum { PX = 114, PY = 32 };
+  const int s = M.sel[SCR_STATES];
+  char b[16];
+  SlotRead();
+  TextC(14, "SAVE STATES", C_GOLD);
+  for (int i = 0; i < STA_N; i++) RowAt(i, 38 + 20 * i, name[i], i == STA_LOAD && !g_st.there ? C_MID : C_LIGHT);
+  snprintf(b, sizeof b, s == STA_SLOT ? "<%d>" : " %d ", g_slot + 1);
+  Text(72, 38, b, ValueColour(C_BLUE, s == STA_SLOT));
+  Fill(PX - 2, PY - 2, kThumbW + 4, kThumbH + 4, C_MID);
+  if (g_st.pic) for (int y = 0; y < kThumbH; y++) for (int x = 0; x < kThumbW; x++) L[(PY + y) * LW + PX + x] = 0xFF000000u | g_st.dot[y * kThumbW + x];
+  else Fill(PX, PY, kThumbW, kThumbH, C_BG);
+  const char *in = g_st.there ? g_st.pic ? "" : "NO PICTURE" : "EMPTY";
+  in = Tr(in);
+  Text(PX + (kThumbW - Len(in) * 8) / 2, PY + 52, in, C_DIM);
+  Text(PX, PY + kThumbH + 6, g_st.when, C_LIGHT);
+  if (M.note) { Footer(NULL); TextC(178, M.note, C_GOLD); }
+  else Footer(s == STA_SAVE && g_st.there && !M.armed ? "REPLACES THE ONE KEPT HERE" : help[s]);
+}
+
 static void DrawGame(void) {
   enum { VISIBLE = 10 };
   const int n = RowCount(), s = M.sel[SCR_GAME];
@@ -853,7 +1084,7 @@ static void DrawGame(void) {
 }
 
 static void DrawControls(void) {
-  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "" };
+  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "" };
   const int s = M.sel[SCR_CONTROLS];
   char b[16];
   TextC(14, "CONTROLS", C_GOLD);
@@ -862,10 +1093,12 @@ static void DrawControls(void) {
   RowAt(CTL_DEAD, 66, "STICK DEAD ZONE", C_LIGHT);
   snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
   Choice(66, b, s == CTL_DEAD, C_BLUE);
-  RowAt(CTL_BACK, 82, "BACK", C_LIGHT);
-  Text(24, 108, Tr("SHORTCUTS"), C_BLUE);
+  RowAt(CTL_OK, 82, "MENU ACCEPTS", C_LIGHT);
+  Choice(82, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
+  RowAt(CTL_BACK, 98, "BACK", C_LIGHT);
+  Text(24, 113, Tr("SHORTCUTS"), C_BLUE);
   static const char *const cut[4][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" }, { "OR HOLD", "SELECT + START" } };
-  for (int i = 0; i < 4; i++) { Text(24, 122 + 14 * i, Tr(cut[i][0]), C_DIM); TextR(122 + 14 * i, cut[i][1], C_DIM); }
+  for (int i = 0; i < 4; i++) { Text(24, 125 + 12 * i, Tr(cut[i][0]), C_DIM); TextR(125 + 12 * i, cut[i][1], C_DIM); }
   Footer(help[s]);
 }
 
@@ -883,7 +1116,7 @@ static void DrawBinds(int keys) {
   }
   RowAt(NB, y, "STANDARD BUTTONS", C_LIGHT);
   RowAt(NB + 1, y + 12, "BACK", C_LIGHT);
-  TextC(201, "A/CROSS CHANGE  B/CIRCLE BACK", C_DIM);
+  TextC(201, Buttons(1), C_DIM);
   if (M.capture >= 0) {
     Fill(16, 78, 224, 60, C_BG);
     Box(16, 78, 224, 60, C_GOLD);
@@ -895,7 +1128,7 @@ static void DrawBinds(int keys) {
 }
 
 /* For tests: QM_SCRIPT="DDA.sB" presses one button every few pictures (U D L R, A ok, B back, . wait) and
- * s writes the panel to $SNESRECOMP_DUMP_DIR/menu_<n>.ppm; the menu closes when the script ends. */
+ * T0640,0360 taps there in the window, s writes the panel to $SNESRECOMP_DUMP_DIR/menu_<n>.ppm; the menu closes when the script ends. */
 static void ScriptStep(void) {
   static const char *p = (const char *)1;
   static unsigned pump, shots;
@@ -908,6 +1141,16 @@ static void ScriptStep(void) {
   case 'R': Move(1, 0); break;
   case 'A': Activate(); break;
   case 'B': Back(); break;
+  case 'T': {                                /* T0640,0360: the mouse, or a finger, there in the window */
+    int x = 0, y = 0;
+    SDL_Event e;
+    if (sscanf(p + 1, "%4d,%4d", &x, &y) != 2) break;
+    p += 9;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y;
+    SDL_PushEvent(&e);
+    break;
+  }
   case 's': {
     const char *dir = getenv("SNESRECOMP_DUMP_DIR");
     char path[600];
@@ -920,6 +1163,7 @@ static void ScriptStep(void) {
     }
     break;
   }
+  case '|': p++; Close(); return;            /* the rest is for the next time the menu opens */
   case 0: p = NULL; Close(); return;
   default: break;
   }
@@ -928,9 +1172,9 @@ static void ScriptStep(void) {
 
 const uint32_t *Qm_Panel(int *w, int *h) {
   const uint32_t now = SDL_GetTicks();
-  if ((M.hdx || M.hdy) && now - M.hs >= SNES_OVL_REPEAT_DELAY && now - M.hl >= SNES_OVL_REPEAT_RATE) {
+  if ((M.hdx || M.hdy) && now - M.hs >= kHoldDelay && now - M.hl >= (M.hdx && Slides() ? kSlideRate : kHoldRate)) {
     M.hl = now;
-    Move(Slides() ? M.hdx : 0, M.hdy);
+    if (Mine(M.hsrc)) Move(Slides() ? M.hdx : 0, M.hdy);
   }
   if (M.capture >= 0 && M.scr == SCR_PADS && now - M.capture_t > 5000) M.capture = -1;
 
@@ -944,6 +1188,7 @@ const uint32_t *Qm_Panel(int *w, int *h) {
   case SCR_CONTROLS: DrawControls(); break;
   case SCR_GAME: DrawGame(); break;
   case SCR_ACCESS: DrawAccess(); break;
+  case SCR_STATES: DrawStates(); break;
   case SCR_KEYS: DrawBinds(1); break;
   case SCR_PADS: DrawBinds(0); break;
   }

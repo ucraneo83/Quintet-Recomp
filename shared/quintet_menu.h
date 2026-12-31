@@ -60,6 +60,7 @@ typedef struct QmGame {
   int (*ini_key)(const char *key, int value);
   void (*ini_write)(FILE *f);
   const char *(*translate)(const char *english);   /* NULL result: keep the English text */
+  int (*save_slot)(int slot);        /* SAVE STATES: writes a slot with its picture, 1 if it worked */
   const QmPalette *palette;          /* NULL: the menu's own colours */
 } QmGame;
 
@@ -73,5 +74,6 @@ double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
 /* SnesDesktopHostGame.menu_* */
 void Qm_Open(void);
 int  Qm_IsOpen(void);
+int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 void Qm_Event(const SDL_Event *ev, int pad_button);
 const uint32_t *Qm_Panel(int *w, int *h);

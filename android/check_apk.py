@@ -12,7 +12,8 @@ for a in sys.argv[2:]:
     al={l.split()[-1] for l in subprocess.run([NM+'llvm-readelf','-lW','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout.split('\n') if l.strip().startswith('LOAD')}
     lib=re.findall(r'NEEDED.*\[(.*)\]',subprocess.run([NM+'llvm-readelf','-dW','/tmp/libmain_chk.so'],capture_output=True,text=True).stdout)
     sig=subprocess.run([BT+'/apksigner','verify',a],capture_output=True,text=True).returncode; b=subprocess.run([BT+'/aapt2','dump','badging',a],capture_output=True,text=True).stdout
-    ok=not hits and not paths and not miss and sig==0 and al=={'0x4000'}; bad+=not ok
-    print(os.path.basename(a),os.path.getsize(a),'bytes |',len(z.namelist()),'files | ROM pieces',len(hits),'| paths',sorted(paths)[:4],'| missing entries',miss,'| signature','ok' if sig==0 else 'BAD','| pages',al,'| needs',lib,'->','ok' if ok else 'WRONG'); print('  ',' '.join(re.findall(r"^(?:package:.*?versionName='[^']*'|sdkVersion:\S+|targetSdkVersion:\S+|uses-permission: name='\S+'|native-code: \S+|application-label:\S+.*)",b,re.M)))
+    m=re.search(r"targetSdkVersion:'(\d+)'",b); old=not m or int(m.group(1))<34          # phones refuse to install apps made for older systems
+    ok=not old and not hits and not paths and not miss and sig==0 and al=={'0x4000'}; bad+=not ok
+    print(os.path.basename(a),os.path.getsize(a),'bytes |',len(z.namelist()),'files | ROM pieces',len(hits),'| paths',sorted(paths)[:4],'| missing entries',miss,'| signature','ok' if sig==0 else 'BAD','| pages',al,'| made for an old Android' if old else '','| needs',lib,'->','ok' if ok else 'WRONG'); print('  ',' '.join(re.findall(r"^(?:package:.*?versionName='[^']*'|sdkVersion:\S+|targetSdkVersion:\S+|uses-permission: name='\S+'|native-code: \S+|application-label:\S+.*)",b,re.M)))
     print('  ',sorted({n.split('/')[0]+'/'+(n.split('/')[1] if '/' in n else '') for n in z.namelist()}))
 sys.exit(bad)

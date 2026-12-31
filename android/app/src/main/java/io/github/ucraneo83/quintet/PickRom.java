@@ -29,13 +29,35 @@ public class PickRom extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (getExternalFilesDir(null) != null && rom(this).length() > 0) { play(); return; }
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setPadding(48, 48, 48, 48);
+        final android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        final boolean across = m.widthPixels > m.heightPixels;          // the cartridge beside the text, or above it
+        LinearLayout all = new LinearLayout(this), l = new LinearLayout(this);
+        all.setOrientation(across ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL); all.setGravity(Gravity.CENTER); all.setPadding(48, 48, 48, 48);
+        l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setPadding(across ? 64 : 0, across ? 0 : 48, 0, 0);
+        all.addView(new CartView(this, color(R.string.cart_label), color(R.string.cart_stripe), Math.min(Math.round(300 * m.density), (across ? m.widthPixels * 2 : m.widthPixels * 4) / 5)),
+                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         text = new TextView(this); text.setTextSize(18); text.setGravity(Gravity.CENTER); text.setPadding(0, 0, 0, 40);
         text.setText(getString(R.string.app_name) + "\n\nThis app contains no game. Choose your own ROM:\n" + getString(R.string.rom_name) + "\n(also inside a zip file)");
         Button c = new Button(this); c.setText("Choose ROM"); c.setOnClickListener(v -> pick());
-        l.addView(text); l.addView(c); setContentView(l); c.requestFocus();
+        Button x = new Button(this); x.setText("Exit"); x.setOnClickListener(v -> finishAndRemoveTask());
+        l.addView(text); l.addView(c); l.addView(x); all.addView(l); setContentView(all); c.requestFocus();
     }
+    /** A controller here as in our menus: A, the lower button, presses and B goes back, or the other way round (ui.ini, shared/ui_buttons.h). */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k != android.view.KeyEvent.KEYCODE_BUTTON_A && k != android.view.KeyEvent.KEYCODE_BUTTON_B) return super.dispatchKeyEvent(e);
+        boolean accept = (k == android.view.KeyEvent.KEYCODE_BUTTON_A) == lowerAccepts();
+        if (e.getAction() == android.view.KeyEvent.ACTION_UP && !e.isCanceled()) {
+            android.view.View v = getCurrentFocus();
+            if (!accept) onBackPressed(); else if (v != null) v.performClick();
+        }
+        return true;
+    }
+    private boolean lowerAccepts() {
+        try (InputStream f = new java.io.FileInputStream(new File(getExternalFilesDir(null), "ui.ini"))) { byte[] b = new byte[80]; int n = f.read(b); return n <= 0 || !new String(b, 0, n).startsWith("accept=right"); }
+        catch (IOException | RuntimeException x) { return true; }
+    }
+    private int color(int name) { return android.graphics.Color.parseColor(getString(name)); }
     private void pick() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         try { startActivityForResult(i, PICK); } catch (RuntimeException e) { text.setText("This device has no file chooser."); }
@@ -49,14 +71,20 @@ public class PickRom extends Activity {
     /** null: taken; otherwise what is wrong with the file */
     private String take(Uri u) {
         try {
-            byte[] d;
-            try (InputStream in = getContentResolver().openInputStream(u)) { d = all(in); }
-            if (d == null) return "This file is too large for the game's ROM.";
-            byte[] r = fits(d);
-            if (r == null && d.length > 4 && d[0] == 'P' && d[1] == 'K')
-                try (ZipInputStream z = new ZipInputStream(new java.io.ByteArrayInputStream(d))) {
+            byte[] r = null;
+            try (InputStream f = getContentResolver().openInputStream(u)) {
+                if (f == null) throw new IOException();
+                java.io.BufferedInputStream in = new java.io.BufferedInputStream(f, 65536);
+                in.mark(4); boolean zip = in.read() == 'P' && in.read() == 'K'; in.reset();
+                if (zip) {          // of any size: only one file of it at a time is in memory
+                    ZipInputStream z = new ZipInputStream(in);
                     for (ZipEntry e; r == null && (e = z.getNextEntry()) != null; ) { byte[] x = e.isDirectory() ? null : all(z); if (x != null) r = fits(x); }
+                } else {
+                    byte[] d = all(in);
+                    if (d == null) return "This file is too large for the game's ROM.";
+                    r = fits(d);
                 }
+            }
             if (r == null) return "This is not the right ROM.\nNeeded: " + getString(R.string.rom_name) + "\nCRC32 " + getString(R.string.rom_crc);
             File f = rom(this), t = new File(f.getPath() + ".new");
             try (FileOutputStream o = new FileOutputStream(t)) { o.write(r); o.getFD().sync(); }
