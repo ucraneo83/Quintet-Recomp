@@ -14,7 +14,10 @@ void Qm_AndroidFrame(void) { atomic_store(&s_frames, 1); }
 
 /* 0: the game does not run yet, 1: it runs, 2: the settings menu is open (it listens to keys, not to the pad),
  * 3: the same, and B accepts, not A */
-JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls) {
+static atomic_int s_touch;
+int Qm_AndroidTouch(void) { return atomic_load(&s_touch); }          /* the buttons on the screen are there */
+JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv *env, jclass cls, jboolean controller) {
+  atomic_store(&s_touch, !controller);
   (void)env; (void)cls;
   return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
 }

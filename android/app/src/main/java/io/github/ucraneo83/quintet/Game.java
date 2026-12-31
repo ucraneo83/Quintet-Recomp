@@ -57,13 +57,13 @@ public class Game extends SDLActivity {
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER); }          // upright the picture is at the top, the buttons below
 
     /* The on-screen pad shows while the game runs; with a controller connected only its MENU button stays, for controllers without L3 (after the Cybernator port of the same maintainer). */
-    static native int nativeState();          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
+    static native int nativeState(boolean controller);          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
     static native void nativeButtons(int pad);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchPad pad;
     private final Runnable watch = new Runnable() {
         @Override public void run() {
-            int now = nativeState();
+            int now = nativeState(pad != null && pad.isSmall());
             pad.setMenu(now >= 2);
             pad.setSwapped(now == 3);
             pad.setSmall(controller());
@@ -75,7 +75,7 @@ public class Game extends SDLActivity {
     @Override protected void onPause() { handler.removeCallbacks(watch); if (pad != null) pad.release(); super.onPause(); }
     /** The phone's Back works like Esc: it opens the settings menu and goes one step back in it. SDL would swallow it. A controller's own back button stays with SDL. */
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || pad == null || nativeState() == 0 || SDLControllerManager.isDeviceSDLJoystick(e.getDeviceId())) return super.dispatchKeyEvent(e);
+        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || pad == null || nativeState(pad.isSmall()) == 0 || SDLControllerManager.isDeviceSDLJoystick(e.getDeviceId())) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
         else if (e.getAction() == KeyEvent.ACTION_UP) onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE);
         return true;

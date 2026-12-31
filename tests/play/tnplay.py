@@ -3,6 +3,7 @@ import os
 import sys
 from tn import *
 LEGS=[]
+def patient(t): return t*6 if p.__class__ is Play else t          # limits in seconds: our version runs slower than the emulator
 def leg(f): LEGS.append(f); return f
 def to(*M,story=True):
     """through rooms one after another"""
@@ -758,7 +759,7 @@ def sweep(T=1e9):          # walk through the room so that the sleepers wake; be
     return n
 def train(want,k=0,T=300,frames=400000):      # back and forth between two rooms until the level is reached, all by fighting
     import time; t0=time.time(); f=p.f; LV=lambda:int(p.ram[0x656]); XP=lambda:s.w(0x690)|int(p.ram[0x692])<<16; last=LV(); x=XP(); n=0
-    while LV()<want and time.time()-t0<T and p.f-f<frames:
+    while LV()<want and time.time()-t0<patient(T) and p.f-f<frames:
         n+=sweep(); s.story(); s.bad.clear()
         if LV()!=last: last=LV(); print('  LEVEL',last,'exp',XP(),'beaten',n,p.f-f,int(time.time()-t0),'s',flush=True)
         if s.leave(k=k) is not True: print('  door?',hex(s.map),s.pos)
@@ -988,7 +989,7 @@ def fight2(lim=3000):          # with an eye on the curse
 XPV=lambda:int('%x%04x'%(p.ram[0x692],s.w(0x690)))
 def train2(want,ka,kb,T=60,lim=1500,log=True):          # between two rooms, with an eye on the curse
     t1=time.time(); f=p.f; x=XPV(); lv=int(p.ram[0x656]); n=0; rooms=(s.map,)
-    while p.ram[0x656]<want and time.time()-t1<T:
+    while p.ram[0x656]<want and time.time()-t1<patient(T):
         fight2(lim); s.story(lim=300); s.bad.clear(); m=s.map; k=ka if m==rooms[0] else kb; r=s.leave(k=k); p.run('',10); s.loaded(); s.story(lim=300); n+=1
         if int(p.ram[0x656])!=lv: lv=int(p.ram[0x656]); print('  LEVEL',lv,XPV(),p.f-f,int(time.time()-t1),flush=True)
         if s.map==m: n+=100; s.go(s.pos)
@@ -1091,7 +1092,7 @@ def kway(Q,fight=1200,loot=True):          # rooms by the number of the door: [(
     return True
 def soil():          # what earlier runs learned about the ground of the surface, if it is there
     import json
-    TN.TREK=20; f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tnsoil.json')
+    TN.TREK=patient(20); f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tnsoil.json')
     if os.path.exists(f) and 2 not in s.SOIL: a,b=json.load(open(f)); s.SOIL[2]=(set(a),{int(k):v for k,v in b.items()})
 WALL={}
 def far(x,y,n=3):          # over the world map to a cell, planned
@@ -1669,7 +1670,7 @@ def feel(z,step=8,lim=3000,last=False,near=20):          # over the map to the p
             p.save('feel%d'%n); heapq.heappush(Q,(d(s.px)+(g+1)*2,g+1,n))
     p.load('feel0'); p.hist=base; s.log('no way felt to',z,'nearest',min(((abs(x*step-z[0])+abs(y*step-z[1])),x*step,y*step) for x,y in seen),'places',n); return False
 def shore(*Q):          # over the surface by way of these cells
-    soil(); TN.TREK=20
+    soil()
     for i,q in enumerate(Q):
         if s.map!=2: return
         z=(q[0]*16+8,q[1]*16+8); p.save('shore'); r=s.trek(z,wall=WALL,cell=8)
@@ -2413,7 +2414,7 @@ def aboard2(cx,cy,xs):          # back to the beach from inland: by way of a cel
         if onsea(): return
     need(False,'on the ship')
 def walk(cx,cy,T=90):          # over the map to a cell, with time to find the way
-    soil(); TN.TREK=T; r=s.trek((cx*16+8+s.px[0]//4096*4096,cy*16+8),wall=WALL,cell=8); need(r is not None and s.map==2,'the way to %s'%((cx,cy),))
+    soil(); TN.TREK=patient(T); r=s.trek((cx*16+8+s.px[0]//4096*4096,cy*16+8),wall=WALL,cell=8); need(r is not None and s.map==2,'the way to %s'%((cx,cy),))
 def upinto(k,xs=range(-8,20,2)):          # into entrance k of the world map from right below it
     e=exits(2)[k]; p.save('below')
     for i,x in enumerate(xs):

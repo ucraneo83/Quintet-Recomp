@@ -78,3 +78,4 @@ int  Qm_IsOpen(void);
 int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 void Qm_Event(const SDL_Event *ev, int pad_button);
 const uint32_t *Qm_Panel(int *w, int *h);
+int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */

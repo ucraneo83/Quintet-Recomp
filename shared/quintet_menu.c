@@ -1194,6 +1194,20 @@ static void ScriptStep(void) {
   if (p) p++;
 }
 
+/* Sideways the buttons on the screen stand at both ends (PadLayout.java: .41 of the height, or the room beside the picture). The menu
+ * gets what is between them; on nearly square screens they lie over some of it, as the host draws it at no less than 2/3 of its size.
+ * After Demon's Crest of the same maintainer. QM_TEST_PHONE=1: the same on a PC, for tests. */
+int Qm_Room(int w, int h) {
+#ifdef __ANDROID__
+  int Qm_AndroidTouch(void);
+  const int touch = Qm_AndroidTouch();
+#else
+  const int touch = getenv("QM_TEST_PHONE") != NULL;
+#endif
+  if (!touch || w * 100 < h * 115) return 0;
+  const double side = (w - h / .75) / 2, column = side > .41 * h ? side : .41 * h;
+  return (int)(w - 2 * column + .5);
+}
 const uint32_t *Qm_Panel(int *w, int *h) {
   const uint32_t now = SDL_GetTicks();
   if ((M.hdx || M.hdy) && now - M.hs >= kHoldDelay && now - M.hl >= (M.hdx && Slides() ? kSlideRate : kHoldRate)) {

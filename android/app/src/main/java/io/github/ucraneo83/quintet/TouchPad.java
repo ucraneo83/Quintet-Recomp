@@ -56,6 +56,11 @@ final class TouchPad extends View {
         lay();
     }
 
+    /** Only MENU is there: a controller is used. */
+    boolean isSmall() {
+        return small;
+    }
+
     /* a controller is connected: only MENU stays */
     void setSmall(boolean on) {
         if (on == small) return;
