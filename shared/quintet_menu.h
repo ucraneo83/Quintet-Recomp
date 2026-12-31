@@ -60,6 +60,7 @@ typedef struct QmGame {
   int (*ini_key)(const char *key, int value);
   void (*ini_write)(FILE *f);
   const char *(*translate)(const char *english);   /* NULL result: keep the English text */
+  int start_screen;                  /* the program has our start screen (start_screen.h): a row to show or skip it */
   int (*save_slot)(int slot);        /* SAVE STATES: writes a slot with its picture, 1 if it worked */
   const QmPalette *palette;          /* NULL: the menu's own colours */
 } QmGame;

@@ -1,6 +1,7 @@
 /* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 #include <SDL.h>
 #include <ctype.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -453,7 +454,17 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       SDL_Delay(8);
     }
     result = S.play ? kStart_Play : kStart_Quit;
-    if (S.play) snprintf(rom, cap, "%s", S.rom);
+    if (S.play) {
+      snprintf(rom, cap, "%s", S.rom);
+#ifdef _WIN32
+      for (const char *c = S.rom; *c; c++) if (*c & 0x80) {          /* the host opens files with the old functions: the short name has plain letters only */
+        wchar_t w1[kPath], w2[kPath];
+        MultiByteToWideChar(CP_UTF8, 0, S.rom, -1, w1, kPath);
+        if (GetShortPathNameW(w1, w2, kPath)) WideCharToMultiByte(CP_UTF8, 0, w2, -1, rom, (int)cap, NULL, NULL);
+        break;
+      }
+#endif
+    }
   }
   SharpScale_Reset();
   if (t) SDL_DestroyTexture(t);

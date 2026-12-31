@@ -426,8 +426,15 @@ static bool Mine(int src) {
 }
 
 enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
-enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_BACK, PIC_N };
-enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_BACK, CTL_N };
+enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_GROUND, PIC_RENDERER, PIC_START, PIC_BACK, PIC_N };
+/* rows this program has no use for */
+static int PicHidden(int i) {
+#ifdef __ANDROID__
+  if (i == PIC_RENDERER || i == PIC_SIZE) return 1;
+#endif
+  return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
+}
+enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_BACK, CTL_N };
 enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_BACK, STA_N };
 /* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
  * Numbers still run on at that pace. */
@@ -466,6 +473,7 @@ static int RowCount(void) {
   }
 }
 static int Selectable(int row) {
+  if (M.scr == SCR_PICTURE && PicHidden(row)) return 0;
   const QmItem *it = ItemAt(row);
   return !it || (it->kind != kQm_Header && it->kind != kQm_Info);
 }
@@ -562,6 +570,7 @@ static void Adjust(int d) {
       Qm_Save();
     }
     else if (r == CTL_OK) UiButtons_Set(!UiButtons_LowerAccepts());
+    else if (r == CTL_AHEAD) snesrecomp_set_run_ahead((snesrecomp_get_run_ahead() + d + 4) % 4);
     break;
   case SCR_PICTURE:
     switch (r) {
@@ -573,6 +582,9 @@ static void Adjust(int d) {
     case PIC_SPRITES: snesrecomp_set_no_sprite_limits(!snesrecomp_get_no_sprite_limits()); break;
     case PIC_FPS: g_fps = !snes_osd_fps_visible(); snes_osd_set_fps_visible(g_fps); Qm_Save(); break;
     case PIC_CRT: CrtToggle(); break;
+    case PIC_GROUND: snesrecomp_hd_ground(1); break;
+    case PIC_RENDERER: snesrecomp_renderer(d); M.restart_note = 1; break;
+    case PIC_START: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
     default: break;
     }
     break;
@@ -756,8 +768,8 @@ static void Tap(int x, int y) {
   }
   const QmItem *it = ItemAt(at);
   const int slot = M.scr == SCR_STATES && at == STA_SLOT;
-  const int steps = slot || Slides() || (it && it->kind == kQm_Choice) || (M.scr == SCR_PICTURE && (at == PIC_SIZE || at == PIC_VSYNC)) ||
-                    (M.scr == SCR_WIDE && at == 0);
+  const int steps = slot || Slides() || (it && it->kind == kQm_Choice) || (M.scr == SCR_PICTURE && (at == PIC_SIZE || at == PIC_VSYNC || at == PIC_RENDERER)) ||
+                    (M.scr == SCR_WIDE && at == 0) || (M.scr == SCR_CONTROLS && at == CTL_AHEAD);
   if (steps && (slot ? x < 88 : x < 204)) {
     if (x >= (slot ? 60 : 130)) Adjust(-1);           /* on the row's name: only choose it */
   } else Activate();
@@ -964,16 +976,20 @@ static void DrawMain(void) {
 
 static void DrawPicture(void) {
   static const char *const kVsync[3] = { "OFF", "ON", "ADAPTIVE" };
-  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "CRT FILTER", "BACK" };
+  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "CRT FILTER", "FINE 3D GROUND", "RENDERER", "START SCREEN", "BACK" };
   static const char *const help[PIC_N] = { "WINDOW OR FULL SCREEN", "ONLY COUNTS IN A WINDOW", "SOFT PIXELS INSTEAD OF SHARP",
-    "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND", "OK OPENS ITS OPTIONS", "" };
+    "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND", "OK OPENS ITS OPTIONS",
+    "SHARPER MAPS AND FLYING SCENES", "COUNTS FROM THE NEXT START ON", "WITH THE ROM, PLAY AND EXIT", "" };
   const int s = M.sel[SCR_PICTURE], full = snesrecomp_get_fullscreen();
   int ww = 0, wh = 0;
   char b[48];
   uint32_t c;
   TextC(14, "PICTURE", C_GOLD);
+  int shown = 0, y = 30, step;
+  for (int i = 0; i < PIC_N; i++) shown += !PicHidden(i);
+  step = shown > 10 ? 12 : shown > 9 ? 14 : 15;
   for (int i = 0; i < PIC_N; i++) {
-    const int y = 33 + 15 * i;
+    if (PicHidden(i)) continue;
     RowAt(i, y, name[i], C_LIGHT);
     switch (i) {
     case PIC_DISPLAY: Choice(y, full ? "FULL SCREEN" : "WINDOW", s == i, C_BLUE); break;
@@ -987,8 +1003,12 @@ static void DrawPicture(void) {
     case PIC_SPRITES: Choice(y, snesrecomp_get_no_sprite_limits() ? "REMOVED" : "ORIGINAL", s == i, C_BLUE); break;
     case PIC_FPS: Toggle(y, snes_osd_fps_visible(), s == i); break;
     case PIC_CRT: { const char *t = CrtText(&c); Choice(y, t, s == i, c); break; }
+    case PIC_GROUND: Toggle(y, snesrecomp_hd_ground(0) > 0, s == i); break;
+    case PIC_RENDERER: snprintf(b, sizeof b, "%s", snesrecomp_renderer(0)); for (char *p = b; *p; p++) *p = (char)toupper((unsigned char)*p); Choice(y, b, s == i, C_BLUE); break;
+    case PIC_START: Choice(y, UiButtons_SkipStart() ? "SKIPPED" : "SHOWN", s == i, C_BLUE); break;
     default: break;
     }
+    y += step;
   }
   Footer(help[s]);
 }
@@ -1084,21 +1104,25 @@ static void DrawGame(void) {
 }
 
 static void DrawControls(void) {
-  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "" };
+  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK FOR THE PC", "" };
   const int s = M.sel[SCR_CONTROLS];
   char b[16];
   TextC(14, "CONTROLS", C_GOLD);
-  RowAt(CTL_KEYS, 34, "KEYBOARD", C_LIGHT); More(34, s == CTL_KEYS);
-  RowAt(CTL_PAD, 50, "CONTROLLER", C_LIGHT); More(50, s == CTL_PAD);
-  RowAt(CTL_DEAD, 66, "STICK DEAD ZONE", C_LIGHT);
+  RowAt(CTL_KEYS, 31, "KEYBOARD", C_LIGHT); More(31, s == CTL_KEYS);
+  RowAt(CTL_PAD, 45, "CONTROLLER", C_LIGHT); More(45, s == CTL_PAD);
+  RowAt(CTL_DEAD, 59, "STICK DEAD ZONE", C_LIGHT);
   snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
-  Choice(66, b, s == CTL_DEAD, C_BLUE);
-  RowAt(CTL_OK, 82, "MENU ACCEPTS", C_LIGHT);
-  Choice(82, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
-  RowAt(CTL_BACK, 98, "BACK", C_LIGHT);
-  Text(24, 113, Tr("SHORTCUTS"), C_BLUE);
+  Choice(59, b, s == CTL_DEAD, C_BLUE);
+  RowAt(CTL_OK, 73, "MENU ACCEPTS", C_LIGHT);
+  Choice(73, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
+  RowAt(CTL_AHEAD, 87, "RUN-AHEAD", C_LIGHT);
+  const int ahead = snesrecomp_get_run_ahead();
+  snprintf(b, sizeof b, ahead ? "%d" : "OFF", ahead);
+  Choice(87, b, s == CTL_AHEAD, ahead ? C_GREEN : C_MID);
+  RowAt(CTL_BACK, 101, "BACK", C_LIGHT);
+  Text(24, 116, Tr("SHORTCUTS"), C_BLUE);
   static const char *const cut[4][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" }, { "OR HOLD", "SELECT + START" } };
-  for (int i = 0; i < 4; i++) { Text(24, 125 + 12 * i, Tr(cut[i][0]), C_DIM); TextR(125 + 12 * i, cut[i][1], C_DIM); }
+  for (int i = 0; i < 4; i++) { Text(24, 127 + 11 * i, Tr(cut[i][0]), C_DIM); TextR(127 + 11 * i, cut[i][1], C_DIM); }
   Footer(help[s]);
 }
 
