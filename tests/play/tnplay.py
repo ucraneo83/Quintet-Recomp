@@ -2680,7 +2680,7 @@ if __name__=='__main__':
     p=Emu('tn','t_full_emu') if kind=='emu' else Play('tn','t_full_port',god=True); s=TN(p); s.echo=True; Eyes(p,lambda:s.map) if kind=='port' else None; names=[f.__name__ for f in LEGS]; i0=names.index(first) if first else 0
     if i0: p.load('leg_'+names[i0-1])
     for f in LEGS[i0:]:
-        t=p.f; e=None; got0=set(TN.got); push0=set(s.pushed)          # what he had when the stage began
+        t=p.f; e=None; got0=set(TN.got); s.pushed.clear(); push0=set()          # what he had when the stage began; blocks and pods are back in their places when a room is entered again
         for k in range(TRIES):
             try: f(); e=None; break
             except Fail as x:
