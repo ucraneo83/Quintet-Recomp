@@ -5,9 +5,9 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 29   CRC32 67EDBA60
-  IllusionOfGaia-Android.apk   build 25   CRC32 7014139A
-  Terranigma-Android.apk       build 24   CRC32 152184C3
+  SoulBlazer-Android.apk       build 29   CRC32 0478D900
+  IllusionOfGaia-Android.apk   build 25   CRC32 E51953F3
+  Terranigma-Android.apk       build 24   CRC32 D0EB3649
 New:
   - Illusion of Gaia and Terranigma: the wide picture stops where a map ends and shows more of the other side,
     instead of black.
