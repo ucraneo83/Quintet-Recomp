@@ -43,6 +43,24 @@ static void KeyOf(int sym) { SDL_Event e; memset(&e, 0, sizeof e); e.type = SDL_
 #define LY SDL_CONTROLLER_AXIS_LEFTY
 #define LX SDL_CONTROLLER_AXIS_LEFTX
 static int Rows(void) { const int n = M.scr == SCR_MAIN ? M.sel[SCR_MAIN] : 90 + M.scr; M.scr = SCR_MAIN; M.sel[SCR_MAIN] = 0; Panel(600); M.sel[SCR_MAIN] = 0; return n; }
+/* the lines of SETTINGS that can be reached, and how they stand: with nothing to choose behind them they are not there */
+static void Empty(void) {
+  static const int want[4] = { MAIN_N, MAIN_N - 1, MAIN_N - 1, MAIN_N - 2 };
+  static const char *const say[4] = { "SETTINGS with both pages: lines", "one shape: WIDESCREEN is not there", "no options: GAME OPTIONS is not there", "neither" };
+  const QmGame *was = G;
+  for (int k = 0; k < 4; k++) {
+    QmGame g = *was; int n = 0, at = 0, gap = 1;
+    if (k & 1) g.shapes = k == 3 ? 0 : 1;
+    if (k & 2) g.n_items = 0;
+    G = &g; M.scr = SCR_MAIN; M.sel[SCR_MAIN] = 0; Panel(32);
+    do { Move(0, 1); n++; } while (M.sel[SCR_MAIN] && n < 30);
+    for (int i = 0; i < MAIN_N; i++) if (M.row_y[i]) { if (at && M.row_y[i] != at + 13) gap = 0; at = M.row_y[i]; }
+    Check(say[k], n == want[k] && gap, n);
+    M.scr = SCR_WIDE; M.sel[SCR_WIDE] = 0; Adjust(1); Adjust(-1);          /* no shapes at all: must not divide by it */
+    M.scr = SCR_MAIN; M.sel[SCR_MAIN] = 0;
+  }
+  G = was; Panel(600);
+}
 static void OnePush(void) {
   static const int shake[] = { 9000, 17000, 15800, 16300, 15500, 17500, 15000, 16100, 20000, 15900, 16200, 14000, 9000, 0 };
   M.scr = SCR_MAIN; M.sel[SCR_MAIN] = 0; Panel(600); int n;
@@ -85,6 +103,7 @@ int main(void) {
   for (int h = 0; h < 3; h++) { g_config.volume = 0; Hold(h); snprintf(what, sizeof what, "volume held 2 s with the %s: goes on to", by[h]); Check(what, g_config.volume > 50, g_config.volume); }
   M.sel[SCR_MAIN] = 0; Pad(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN, kGamepadBtn_DpadDown); Panel(700); Pad(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_DPAD_DOWN, kGamepadBtn_DpadDown);
   Check("down held 0.7 s: rows moved, not too many", M.sel[SCR_MAIN] >= 2 && M.sel[SCR_MAIN] <= 3, M.sel[SCR_MAIN]);
+  Empty();
   OnePush();
 
   Qm_Save(); PadSave(); WriteConfigFile("config.ini"); keybinds_save();

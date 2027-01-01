@@ -590,6 +590,8 @@ static int PicHidden(int i) {
 enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BUTTON, CTL_BACK, CTL_N };
 enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_KEEP, STA_BACK, STA_N };
 static int StatesHidden(int i) { return i == STA_KEEP && !G->playing; }
+/* a page with nothing to choose on it is not offered (Robotrek's wish: a game that does not have everything yet) */
+static int MainHidden(int i) { return (i == MAIN_WIDE && G->shapes < 2 && !G->n_wide_items) || (i == MAIN_GAME && !G->n_items); }
 /* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
  * Numbers still run on at that pace. */
 enum { kHoldDelay = 450, kHoldRate = 170, kSlideRate = 90, kStickPause = 90 };
@@ -626,6 +628,7 @@ static int RowCount(void) {
   }
 }
 static int Selectable(int row) {
+  if (M.scr == SCR_MAIN && MainHidden(row)) return 0;
   if (M.scr == SCR_PICTURE && PicHidden(row)) return 0;
   if (M.scr == SCR_STATES && StatesHidden(row)) return 0;
   if (M.scr == SCR_CONTROLS && row == CTL_BUTTON) return HasTouch();
@@ -752,7 +755,7 @@ static void Adjust(int d) {
     else if (r == STA_KEEP) { g_goon = !g_goon; KeepPlace_Switch(g_goon); M.note = NULL; Qm_Save(); }
     break;
   case SCR_WIDE:
-    if (r == 0) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
+    if (r == 0 && G->shapes > 1) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
     break;
   default: break;
   }
@@ -1127,12 +1130,13 @@ static void DrawMain(void) {
     "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
   const int s = M.sel[SCR_MAIN];
   TextC(14, "SETTINGS", C_GOLD);
-  for (int i = 0; i < MAIN_N; i++) {
-    const int y = 30 + 13 * i;
+  for (int i = 0, y = 30; i < MAIN_N; i++) {
+    if (MainHidden(i)) continue;
     RowAt(i, y, name[i], C_LIGHT);
     if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
     else if (i == MAIN_CLEAR) Toggle(y, g_clear, s == i);
     else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME || i == MAIN_STATES) More(y, s == i);
+    y += 13;
   }
   Footer(help[s]);
 }
