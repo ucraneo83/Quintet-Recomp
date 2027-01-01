@@ -12,10 +12,10 @@ with ThreadPoolExecutor(2) as e: list(e.map(lambda a:build(*a),[('1.3.0',W+'/p13
 def pack(files,top='Game-SteamDeck/'):
     b=io.BytesIO(); t=tarfile.open(fileobj=b,mode='w:gz')
     for n,d in files.items():
-        i=tarfile.TarInfo(top+n); i.size=len(d); t.addfile(i,io.BytesIO(d))
+        i=tarfile.TarInfo(top+n); i.size=len(d); i.mtime=1798832770.5; t.addfile(i,io.BytesIO(d))          # as tests/pack.py: with an entry of its own for the time
     t.close(); return b.getvalue()
 new=open(W+'/p140','rb').read(); old=open(W+'/p130','rb').read()
-GOOD={'Game':new,'README.txt':b'new readme','assets/img/a.tga':b'new a','assets/b/c/new.txt':b'brand new','install/install.sh':b'#!/bin/sh\n','Install on Steam Deck.desktop':b'x','saves/save.srm':b'NEVER','menu.ini':b'NEVER','empty.txt':b''}
+GOOD={'Game':new,'README.txt':b'new readme','assets/img/a.tga':b'new a','assets/b/c/new.txt':b'brand new','install/install.sh':b'#!/bin/sh\n','Install on Steam Deck.desktop':b'x','saves/save.srm':b'NEVER','menu.ini':b'NEVER','empty.txt':b'','assets/'+'long/'*22+'name.txt':b'a path that does not fit into 100 letters'}
 def start(case,tag='v1.4.0',files=GOOD,sha=None,size=None,cut=0,slow=0,code=200,asset='Game-SteamDeck.tar.gz',pre=False,body='**x**\n<!-- update: One line | and "two" -->',text=None):
     p=pack(files) if files is not None else b''; real=hashlib.sha256(p).hexdigest()
     J=text if text is not None else json.dumps({'url':'x','assets':[{'name':'Other.zip','uploader':{'name':'a"b','x':[1,{'name':'Game-SteamDeck.tar.gz'}]},'size':3,'digest':None},{'name':asset,'size':size or len(p),'digest':'sha256:'+(sha or real)}],'tag_name':tag,'prerelease':pre,'draft':False,'body':body})
@@ -57,7 +57,7 @@ J=[lambda:one('newer','RUNNING 1.4.0',same=False),lambda:one('news','[One line] 
    lambda:one('pre-release','NO ANSWER THAT FITS',pre=True),lambda:one('no file for us','NO ANSWER THAT FITS',asset='Game-Windows.zip'),
    lambda:one('cut off','THE CONNECTION BROKE OFF',cut=5000),lambda:one('wrong checksum','THE DOWNLOAD IS DAMAGED',sha='0'*64),lambda:one('wrong size','THE DOWNLOAD IS NOT WHOLE',size=999999),lambda:one('larger than promised','THE CONNECTION BROKE OFF',size=2000),
    lambda:one('stopped','STATE 3 1.4.0',arg='stop',slow=40000),lambda:one('another version inside','NOT THE PROGRAM THAT WAS PROMISED',files=lines(Game=old)),lambda:one('without the program','NOT THE PROGRAM THAT WAS PROMISED',files={'README.txt':b'x'}),
-   lambda:one('path leads out','THE DOWNLOAD IS DAMAGED',files=lines(**{'../../evil':b'x'})),lambda:one('path leads out 2','THE DOWNLOAD IS DAMAGED',files=lines(**{'assets/../../evil':b'x'})),
+   lambda:one('path leads out','THE DOWNLOAD IS DAMAGED',files=lines(**{'../../evil':b'x'})),lambda:one('long path leads out','THE DOWNLOAD IS DAMAGED',files=lines(**{'assets/'+'long/'*22+'../'*25+'evil':b'x'})),lambda:one('path leads out 2','THE DOWNLOAD IS DAMAGED',files=lines(**{'assets/../../evil':b'x'})),
    lambda:one('folder cannot be written','CANNOT BE WRITTEN',prep=lambda d:os.chmod(d,0o555)),lambda:one("a file in the way","A FILE COULD NOT BE REPLACED",prep=locked)]
 J.append(lambda:one('full disk','THE DISK IS FULL',arg='full'))          # files may not grow past a size: as a full disk, at the unpacking
 with ThreadPoolExecutor(4) as e: list(e.map(lambda f:f(),[j for j in J if j]))

@@ -353,6 +353,18 @@ static int Unpack(const uint8_t *z, size_t n) {
   return s_parts > 0;
 }
 #else
+/* "27 mtime=1798832770.533435\n18 path=long/name\n": only the path matters */
+static int PaxPath(const uint8_t *d, size_t n, char *out, size_t cap) {
+  for (size_t at = 0; at < n;) {
+    size_t len = 0, k = at;
+    while (k < n && d[k] >= '0' && d[k] <= '9' && len < n) len = len * 10 + (size_t)(d[k++] - '0');
+    if (k >= n || d[k] != ' ' || len <= k - at + 1 || len > n - at || d[at + len - 1] != '\n') return 0;
+    const size_t text = at + len - 1 - (k + 1);
+    if (text > 5 && !memcmp(d + k + 1, "path=", 5)) { if (text - 5 >= cap) return 0; memcpy(out, d + k + 6, text - 5); out[text - 5] = 0; }
+    at += len;
+  }
+  return 1;
+}
 static int Unpack(const uint8_t *z, size_t n) {          /* gzip, tar as tests/pack.py writes them */
   size_t at = 10, size;
   if (n < 30 || z[0] != 0x1F || z[1] != 0x8B || z[2] != 8 || z[3] & 0xE6) return 0;
@@ -362,6 +374,7 @@ static int Unpack(const uint8_t *z, size_t n) {          /* gzip, tar as tests/p
   uint8_t *t = malloc(size);
   if (!t || !rom_zip_inflate(z + at, n - 8 - at, t, size) || rom_zip_crc(t, size) != rom_zip_le(z + n - 8, 4)) { free(t); return 0; }
   int ok = 1;
+  char pax[260] = "";
   for (size_t p = 0; ok && p + 512 <= size && t[p];) {
     char num[13], name[260];
     memcpy(num, t + p + 124, 12); num[12] = 0;
@@ -369,11 +382,13 @@ static int Unpack(const uint8_t *z, size_t n) {          /* gzip, tar as tests/p
     const int type = t[p + 156];
     if (len > size - p - 512) { ok = 0; break; }
     snprintf(name, sizeof name, "%.155s%s%.100s", !memcmp(t + p + 257, "ustar", 5) ? (char *)t + p + 345 : "", !memcmp(t + p + 257, "ustar", 5) && t[p + 345] ? "/" : "", (char *)t + p);
+    if (type == 'x') ok = PaxPath(t + p + 512, len, pax, sizeof pax);          /* more about the next entry */
+    else if (pax[0]) { snprintf(name, sizeof name, "%s", pax); pax[0] = 0; }
     if (type == '0' || !type) {
       uint8_t *d = malloc(len + 1);
       if (d) { memcpy(d, t + p + 512, len); d[len] = 0; }
       ok = d && Put(name, strlen(name), d, len);
-    } else if (type != '5') ok = 0;          /* links and the like are not in our packages */
+    } else if (type != '5' && type != 'x' && type != 'g') ok = 0;          /* links and the like are not in our packages */
     p += 512 + (len + 511) / 512 * 512;
   }
   free(t);
