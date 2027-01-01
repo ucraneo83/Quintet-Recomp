@@ -257,7 +257,7 @@ static void Hint(void) {
  * GOD MODE comes again when the menu closes if it was cut short. */
 static void HintOver(void) {
   if (s_hint < 90) s_hint = 90;
-  if (s_god_said && (Uint32)SDL_GetTicks() - s_god_said < 5000) s_hint = 479;
+  if (s_god_said && (int32_t)(SDL_GetTicks() - s_god_said) < 5000) s_hint = 479;
   s_god_said = 0;
   snes_osd_push(" ", 1);
 }
@@ -1375,7 +1375,7 @@ int Qm_ButtonPress(int x, int y, int w, int h) {
   const uint32_t now = SDL_GetTicks();
   double r, mid;
   if (!G || !HasTouch() || !ButtonPlace(w, h, &r, &mid) || hypot(x - mid, y - mid) > 1.2 * r) return 0;
-  if (last && now - last < 250) return 1;                    /* a Steam Deck may send one touch twice */
+  if (last && (int32_t)(now - last) < 250) return 1;                    /* a Steam Deck may send one touch twice */
   last = now | 1;
   if (!Qm_ButtonState()) { Qm_ButtonPeek(); return 1; }
   if (!M.open) return 2;

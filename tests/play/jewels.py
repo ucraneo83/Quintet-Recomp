@@ -3,7 +3,7 @@ Where they are is read from the player's own ROM: 21 in chests, 16 in hidden spo
 a routine of their own, 3 from a freed labourer in the mine, 2 from Snake Panic. For each the player starts at the saved places of iogplay.py that are nearest by
 doors, walks there, takes it; passed when the count (given to the jeweller + in the bag) goes up and, for a hidden one, its flag is set. A picture of each."""
 import sys,glob,shutil,collections
-KIND=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in('port','emu') else 'port'; ONLY={int(a) for a in sys.argv[1:] if a.isdigit()}; sys.argv=['iogplay.py']
+ALONG='along' in sys.argv; KIND=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in('port','emu') else 'port'; ONLY={int(a) for a in sys.argv[1:] if a.isdigit()}; sys.argv=['iogplay.py']
 import iogplay as G0
 from play import *
 from iogtab import R as ROM, chests
@@ -26,6 +26,7 @@ J.sort(key=lambda j:j[1])
 if __name__=='__main__':
     LEG=[os.path.basename(f)[:-5] for f in sorted(glob.glob(SRC+'leg_*.json'),key=os.path.getmtime)]
     p=(Emu if KIND=='emu' else Play)('iog','jewels_'+KIND+'_run',god=True); s=G0.s=IOG(p); G0.p=p; p.run('',60); os.makedirs(p.d+'/st',exist_ok=True)
+    s.inner=set(range(0xcc))|s.inner          # stairs inside the houses are in no table: try every narrow way up, as in the dungeons
     count=lambda:(p.b(0xab0)>>4)*10+(p.b(0xab0)&15)+sum(v==1 for v in p.ram[0xab4:0xac4])+p.b(0xb56)
     def take(n):
         for x in ('.sav','.json'): shutil.copy(SRC+n+x,p.d+'/st/x'+x)
@@ -60,6 +61,39 @@ if __name__=='__main__':
                 if got(j,c): return True
         return False
     done=json.load(open(DONE)) if os.path.exists(DONE) else {}
+    if ALONG:          # the recorded playthrough once more; where the player comes past a missing one and can get to it, he takes it, then goes on as recorded
+        KEY=lambda j:'%s %02x %d,%d'%(j[0],j[1],*j[2]); tried=collections.Counter()
+        for a,b in zip(LEG,LEG[1:]):
+            A=json.load(open(SRC+a+'.json'))['hist']; B=json.load(open(SRC+b+'.json'))['hist']; n=len(A)
+            if B[:n-1]!=A[:-1]: print(b,'does not follow',a,flush=True); continue
+            todo=[x[:] for x in B[n-1:]]
+            if todo and todo[0][0]==A[-1][0]!='poke': todo[0][1]-=A[-1][1]
+            take(a); last=-9999; was=None; f0=p.f
+            p.load('x')          # exactly as it was saved
+            for x in todo:
+                if x[0]=='poke': p.poke(x[1],bytes.fromhex(x[2])); continue
+                m,k=x
+                while k>0:
+                    q=min(k,60); p.run(m,q); k-=q; sc=s.scene
+                    if sc!=was: was=sc; last=-9999
+                    M=[j for j in J if j[1]==sc and not done.get(KEY(j)) and tried[KEY(j)]<12]
+                    if not M or p.f-last<400 or s.boxed() or p.w(0x9aa)==0: continue
+                    last=p.f; p.save('by')
+                    for j in M:
+                        t=j[2]; near=[q for q in ((t[0],t[1]+1),(t[0]-1,t[1]),(t[0]+1,t[1]),(t[0],t[1]+2),(t[0],t[1]),(t[0]-1,t[1]-1),(t[0]+1,t[1]-1),(t[0]-1,t[1]+1)) if s.path(q,block=dark()) is not None]
+                        if not near and j[0]!='person': continue
+                        tried[KEY(j)]+=1; c=count(); f=p.f
+                        try:
+                            class Long(Exception): pass
+                            def clock(q):
+                                if q.f-f>12000: raise Long
+                            p.watch=clock; s.looted=set(); s.settle(); s.story(); ok=s.scene==sc and pick(j,c)
+                        except Exception as e: ok=False
+                        p.watch=None
+                        if ok: done[KEY(j)]='on the way, '+b; json.dump(done,open(DONE,'w')); p.png(OUT+'/way_%s_%02x.png'%(j[0],sc),scale=2); print('   TAKEN',KEY(j),'on the way through',b,flush=True)
+                        p.load('by')
+            here=(s.scene,s.pos); take(b); print(b,p.f-f0,'in step' if here==(s.scene,s.pos) else 'elsewhere',flush=True)
+        print(len(done),'of',len(J),'| still missing:',[KEY(j) for j in J if not done.get(KEY(j))]); p.quit(); sys.exit()
     for k,j in enumerate(J,1):
         key='%s %02x %d,%d'%(j[0],j[1],*j[2]); n=next((n for n in LEG if j[3] in WHERE[n][1]),None)
         if n and not done.get(key): done[key]='playthrough, '+n; json.dump(done,open(DONE,'w')); print('%2d %-24s taken in the recorded playthrough, %s'%(k,key,n),flush=True)

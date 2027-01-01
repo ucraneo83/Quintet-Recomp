@@ -67,13 +67,13 @@ static void GlShow_Swap(SDL_Window *window) {
   if (!s_gls.state) {
     const char *e = getenv("GL_SHOW"); int seen = e && e[0] == '0' ? 1 : e && e[0] == '1' ? 0 : -1;
     if (seen < 0) {
-      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
+      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; const Uint32 from = SDL_GetTicks(); GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
       if (SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) { SDL_GL_SwapWindow(window); return; }
       cut = GLS(GlShowIs, "glIsEnabled")(0x0C11); GLS(GlShowGetF, "glGetFloatv")(0x0C22, c); GLS(GlShowGet, "glGetIntegerv")(0x8CA6, &fb);
       if (cut) GLS(GlShowUint, "glDisable")(0x0C11);
       if (fb && bind) bind(0x8CA9, 0);
       GLS(GlShowColor, "glClearColor")(24 / 255.f, 12 / 255.f, 36 / 255.f, 1);
-      for (k = 0; k < 12 && seen < 1; k++) {           /* a window that has just opened may take a few pictures */
+      for (k = 0; k < 12 && seen < 1 && (k < 5 || SDL_GetTicks() - from < 1000); k++) {           /* a window that has just opened may take a few pictures; one look can take a third of a second (the limit is from ActRaiser 2) */
         GLS(GlShowUint, "glClear")(0x4000); SDL_GL_SwapWindow(window); SDL_Delay(k < 3 ? 17 : 40);
         if (k >= 2) seen = GlShow_Arrives(GlShow_Window(window), 24, 12, 36);
       }

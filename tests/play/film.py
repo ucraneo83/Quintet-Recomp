@@ -47,7 +47,9 @@ for j in range(i0,i1+1):
     os.makedirs(p.d+'/st',exist_ok=True)
     for x in ('.sav','.json'): shutil.copy(SRC+L[j-1]+x,p.d+'/st/x'+x)
     p.load('x'); see.was=dict(box=0,boss=0); t=time.time(); f=p.f; was=N
+    most=int(os.environ.get('LIMIT','0')) or 10**9          # LIMIT=20000: only the beginning of each stage
     for x in todo:
+        if p.f-f>=most: break
         if x[0]=='poke': p.poke(x[1],bytes.fromhex(x[2])); continue
         b,k=x
         while k>0: q=min(k,20); p.run(b,q,shot=bool(want)); k-=q; see(L[j])

@@ -5,10 +5,16 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2027-01-01
-  SoulBlazer-Android.apk       build 35   CRC32 8D3667A4
-  IllusionOfGaia-Android.apk   build 31   CRC32 C34DC836
-  Terranigma-Android.apk       build 30   CRC32 5D35EAE4
+  SoulBlazer-Android.apk       build 36   CRC32 5DDE6135
+  IllusionOfGaia-Android.apk   build 32   CRC32 8E21A20F
+  Terranigma-Android.apk       build 31   CRC32 2BC1A14D
 New:
+  - Soul Blazer: in the ending Lisa no longer stands at the edge of the wide picture, without a face, before she comes in.
+  - Illusion of Gaia: small dark rooms no longer end in a hard black edge. In the hall of the jeweller's mansion the wide
+    picture no longer shows a piece of another room at the left.
+  - Illusion of Gaia: the four cheats in GAME OPTIONS are gone; GOD MODE stays.
+  - Terranigma: no sliver of the next room at the end of some rooms (the inn of Louran).
+New in the builds before (35, 31, 30):
   - Held upright, MENU is at the top left too, in a strip of its own above the picture. It covers nothing and stays in the
     same place with the menu open or closed, with or without a controller. Below the picture, level: L, SELECT, >>, START, R.
 New in the builds before (34, 30, 29):

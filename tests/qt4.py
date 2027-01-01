@@ -20,14 +20,6 @@ def job(j):
         r=[]
         for k in range(4): d=run(g,f'second{k}',L,files=f,env=E('DDDDADDDDDD'+'R'*k)); a=pics(d[1])[-1]; sv(a,f'second{k}'); r.append((d[0],a.shape[:2],box(a),conf(d[1],'CompanionLayout')))
         return g,n,r
-    if n=='cheats':
-        S='wait 30\nloadstate 2\nwait 80\npoke ace 0300\nwait 1\npoke ad6 0000\nwait 60\ndump a\nquit\n'; r=[]
-        for s in ('..','DDDDA'+'D'*8+'RDRDR'): m=wr(run(g,'cheat%d'%len(s),S,files=f,env=E(s))[1]); r.append(dict(hp=W(m,0xace),maxhp=W(m,0xaca),dp=W(m,0xad6),strength=W(m,0xade),defence=W(m,0xadc)))
-        return g,n,'off',r[0],'on',r[1]
-    if n=='jewels':
-        r=[]
-        for s in ('..','DDDDA'+'D'*11+'AA'): m=wr(run(g,'jew%d'%len(s),L,files=f,env=E(s))[1]); r.append((list(map(int,m[0xab4:0xac4])),int(m[0xb56])))
-        return g,n,'slots and stack without',r[0],'with',r[1]
     if n=='hold':
         r=[]
         for s in ('..','DDDDADDRRR'): rc,d,o=run(g,'hold%d'%len(s),'wait 30\nloadstate 2\nwait 60\npress a 400\ndump a\nquit\n',files={'saves/save1.sav':TEXT},env=E(s)); m=wr(d); r.append('text still open' if W(m,0x9ec)&0x2000 else 'text finished')

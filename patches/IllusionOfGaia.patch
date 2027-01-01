@@ -28,13 +28,145 @@ index 49b4e3d..e3cd436 100644
      SNES_GAME_VERSION="${SNESRECOMP_BUILD_VERSION}"
      SNES_GAME_TITLE="Illusion Of Gaia Usa"
  )
+diff --git a/MODS.md b/MODS.md
+index f6bf143..742d033 100644
+--- a/MODS.md
++++ b/MODS.md
+@@ -15,7 +15,6 @@ play stays the stock USA ROM (the launcher verifies it).
+ | | Equipped indicator | Frames the equipped item on the inventory screen |
+ | | New Game Plus | Replay a finished save keeping Will's stats and abilities |
+ | | Hold to advance dialogue | Keep A/B/Y held to page through dialogue; questions still wait for a press |
+-| Cheats (`iog.cheats`) | Infinite HP, DP, Stats | Classic cheats with adjustable minimums |
+ | Apocalypse Gaia (`iog.apocalypse`) | Apocalypse Gaia boss | The restored, unfinished final boss (bring your own patch) |
+ | Randomizer (`iog.randomizer`) | Randomizer seed | Play an Illusion of Gaia Randomizer (IoGR) seed |
+ | Graphics effects (`iog.graphics`) | HD scaling | Crisp pixels at any resolution, or smooth redrawn edges (xBR), up to 4K |
+@@ -71,17 +70,13 @@ you go?" on the world map and the stone girls. These are translated by hand
+ (`src/iog_hand_text.inc`). The French and German hand translations are
+ written without accents.
+ 
+-## Run button, hotswapping, cheats
++## Run button, hotswapping
+ 
+ - **Run**: hold the run button (default Y) and a direction; Will uses the
+   game's own dash whenever he can move.
+ - **Hotswapping**: hold X and press L or R to cycle the equipped item
+   through the inventory (past either end nothing is equipped). The game's
+   item sound confirms it.
+-- **Cheats**: *Infinite HP* refills HP every frame; *DP* keeps at least the
+-  chosen amount; *Stats* keeps strength, defense and max HP at least at the
+-  chosen values (0 leaves one alone). The HUD shows new values when the game
+-  next redraws it.
+ 
+ These change the game's memory while you play, so they are part of the
+ netplay mod set: both players need the same selection.
+@@ -256,7 +251,7 @@ not change what it is recognised as).
+   game), never your password. Log out deletes it.
+ - No network or a server problem never stops the game; unlocks made offline
+   are sent when the connection comes back.
+-- Achievements are not loaded for a session with **cheats** or a
++- Achievements are not loaded for a session with **god mode** or a
+   **randomizer seed**, and stop when **New Game+** is applied: those games
+   are not the one the achievements describe.
+ - Unlocks appear as a message in the corner of the screen.
 diff --git a/VERSION b/VERSION
-index 7dea76e..f8a8c70 100644
+index 7dea76e..0a1b2f1 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc31
++1.1.0-rc32
+diff --git a/mods/preloaded/packages/iog.cheats/1.0.0/manifest.toml b/mods/preloaded/packages/iog.cheats/1.0.0/manifest.toml
+deleted file mode 100644
+index d3e4cf7..0000000
+--- a/mods/preloaded/packages/iog.cheats/1.0.0/manifest.toml
++++ /dev/null
+@@ -1,86 +0,0 @@
+-format_version = 1
+-id = "iog.cheats"
+-version = "1.0.0"
+-name = "Cheats"
+-author = "mr0ta"
+-description = "Classic cheats. They change the game's memory while you play; turn them off to play normally."
+-license = "PolyForm-Noncommercial-1.0.0"
+-resolver = "declarative"
+-save_compatibility = "shared"
+-
+-[[target]]
+-game_id = "illusionofgaiausa-usa"
+-rom_sha256 = "32adc048fd89228a4310c03df243e83de7d436cdb2460b4cc83ade20d359b2bd"
+-
+-[[feature]]
+-id = "infinite_hp"
+-name = "Infinite HP"
+-description = "Your HP refills to the maximum every frame."
+-group = "Cheats"
+-default_enabled = false
+-
+-[[plugin]]
+-feature = "infinite_hp"
+-id = "iog.cheat.hp"
+-
+-[[feature]]
+-id = "dp"
+-name = "Dark Power (DP)"
+-description = "Never have less than this much DP."
+-group = "Cheats"
+-default_enabled = false
+-
+-[[option]]
+-feature = "dp"
+-id = "amount"
+-label = "Minimum DP"
+-type = "integer"
+-default = 99
+-min = 0
+-max = 999
+-step = 1
+-
+-[[plugin]]
+-feature = "dp"
+-id = "iog.cheat.dp"
+-
+-[[feature]]
+-id = "stats"
+-name = "Stats"
+-description = "Never have less than these stats (0 leaves one unchanged)."
+-group = "Cheats"
+-default_enabled = false
+-
+-[[option]]
+-feature = "stats"
+-id = "strength"
+-label = "Minimum strength"
+-type = "integer"
+-default = 0
+-min = 0
+-max = 99
+-step = 1
+-
+-[[option]]
+-feature = "stats"
+-id = "defense"
+-label = "Minimum defense"
+-type = "integer"
+-default = 0
+-min = 0
+-max = 99
+-step = 1
+-
+-[[option]]
+-feature = "stats"
+-id = "max_hp"
+-label = "Minimum max HP"
+-type = "integer"
+-default = 0
+-min = 0
+-max = 40
+-step = 1
+-
+-[[plugin]]
+-feature = "stats"
+-id = "iog.cheat.stats"
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..998c7c1 100644
 --- a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
@@ -1983,7 +2115,7 @@ index 0000000..ea1308a
 +}
 diff --git a/recomp-ui/src/common/gl_show.h b/recomp-ui/src/common/gl_show.h
 new file mode 100755
-index 0000000..4eb13fe
+index 0000000..df8fedf
 --- /dev/null
 +++ b/recomp-ui/src/common/gl_show.h
 @@ -0,0 +1,137 @@
@@ -2056,13 +2188,13 @@ index 0000000..4eb13fe
 +  if (!s_gls.state) {
 +    const char *e = getenv("GL_SHOW"); int seen = e && e[0] == '0' ? 1 : e && e[0] == '1' ? 0 : -1;
 +    if (seen < 0) {
-+      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
++      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; const Uint32 from = SDL_GetTicks(); GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
 +      if (SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) { SDL_GL_SwapWindow(window); return; }
 +      cut = GLS(GlShowIs, "glIsEnabled")(0x0C11); GLS(GlShowGetF, "glGetFloatv")(0x0C22, c); GLS(GlShowGet, "glGetIntegerv")(0x8CA6, &fb);
 +      if (cut) GLS(GlShowUint, "glDisable")(0x0C11);
 +      if (fb && bind) bind(0x8CA9, 0);
 +      GLS(GlShowColor, "glClearColor")(24 / 255.f, 12 / 255.f, 36 / 255.f, 1);
-+      for (k = 0; k < 12 && seen < 1; k++) {           /* a window that has just opened may take a few pictures */
++      for (k = 0; k < 12 && seen < 1 && (k < 5 || SDL_GetTicks() - from < 1000); k++) {           /* a window that has just opened may take a few pictures; one look can take a third of a second (the limit is from ActRaiser 2) */
 +        GLS(GlShowUint, "glClear")(0x4000); SDL_GL_SwapWindow(window); SDL_Delay(k < 3 ? 17 : 40);
 +        if (k >= 2) seen = GlShow_Arrives(GlShow_Window(window), 24, 12, 36);
 +      }
@@ -3172,7 +3304,7 @@ index 0000000..e33df70
 +}
 diff --git a/snesrecomp/runner/src/desktop/gl_show.h b/snesrecomp/runner/src/desktop/gl_show.h
 new file mode 100755
-index 0000000..4eb13fe
+index 0000000..df8fedf
 --- /dev/null
 +++ b/snesrecomp/runner/src/desktop/gl_show.h
 @@ -0,0 +1,137 @@
@@ -3245,13 +3377,13 @@ index 0000000..4eb13fe
 +  if (!s_gls.state) {
 +    const char *e = getenv("GL_SHOW"); int seen = e && e[0] == '0' ? 1 : e && e[0] == '1' ? 0 : -1;
 +    if (seen < 0) {
-+      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
++      int k, fb = 0; float c[4] = {0, 0, 0, 0}; unsigned char cut; const Uint32 from = SDL_GetTicks(); GlShowBind bind = GLS(GlShowBind, "glBindFramebuffer");
 +      if (SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) { SDL_GL_SwapWindow(window); return; }
 +      cut = GLS(GlShowIs, "glIsEnabled")(0x0C11); GLS(GlShowGetF, "glGetFloatv")(0x0C22, c); GLS(GlShowGet, "glGetIntegerv")(0x8CA6, &fb);
 +      if (cut) GLS(GlShowUint, "glDisable")(0x0C11);
 +      if (fb && bind) bind(0x8CA9, 0);
 +      GLS(GlShowColor, "glClearColor")(24 / 255.f, 12 / 255.f, 36 / 255.f, 1);
-+      for (k = 0; k < 12 && seen < 1; k++) {           /* a window that has just opened may take a few pictures */
++      for (k = 0; k < 12 && seen < 1 && (k < 5 || SDL_GetTicks() - from < 1000); k++) {           /* a window that has just opened may take a few pictures; one look can take a third of a second (the limit is from ActRaiser 2) */
 +        GLS(GlShowUint, "glClear")(0x4000); SDL_GL_SwapWindow(window); SDL_Delay(k < 3 ? 17 : 40);
 +        if (k >= 2) seen = GlShow_Arrives(GlShow_Window(window), 24, 12, 36);
 +      }
@@ -3398,7 +3530,7 @@ index 0000000..4cdd06e
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..a1849aa 100644
+index 0fdbc4d..4881213 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -3547,7 +3679,17 @@ index 0fdbc4d..a1849aa 100644
  
  /* The renderer list (config.ini [Graphics] Renderer, the launcher's Renderer
   * cycle). Index 0 is Auto: SDL's own pick of render driver, exactly the
-@@ -529,8 +608,7 @@ static int RendererChoice(void) {
+@@ -516,6 +595,9 @@ static void RendererEnumerate(void) {
+      * choice a player should be offered. */
+     if (!strcmp(id, "opengl") || !strcmp(id, "opengles2") || !strcmp(id, "opengles"))
+       continue;
++    /* Direct3D 9 shows a black window with some old graphics drivers, and then nobody finds the way back. A choice of it
++     * kept from an older build counts as Auto. */
++    if (!strcmp(id, "direct3d")) continue;
+     snprintf(g_renderer_id[g_renderer_count], kRendererNameMax, "%s", id);
+     snprintf(g_renderer_label[g_renderer_count], kRendererNameMax, "%s", RendererPretty(id));
+     g_renderer_count++;
+@@ -529,8 +611,7 @@ static int RendererChoice(void) {
    RendererEnumerate();
    const char *want = g_config.renderer;
    if (!want[0])
@@ -3557,18 +3699,29 @@ index 0fdbc4d..a1849aa 100644
    for (int i = 0; i < g_renderer_count; ++i)
      if (!strcmp(g_renderer_id[i], want)) return i;
    if (strcmp(want, "auto"))
-@@ -547,7 +625,9 @@ static void RendererApply(int choice) {
+@@ -541,13 +622,20 @@ static int RendererChoice(void) {
+  * presenter, the render driver hint SDL reads at renderer creation. */
+ static void RendererApply(int choice) {
+   RendererEnumerate();
++#ifdef _WIN32
++  /* Wherever SDL's own renderer is used without a wish (Auto, or OpenGL that does not start), SDL would begin with Direct3D 9,
++   * which shows a black window with some old drivers. (For every choice: ActRaiser 2 of the same maintainer.) */
++  SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "direct3d11", SDL_HINT_DEFAULT);
++#endif
+   if (choice < 0 || choice >= g_renderer_count) choice = 0;
+   const char *id = g_renderer_id[choice];
+   snprintf(g_config.renderer, sizeof(g_config.renderer), "%s", id);
    if (!strcmp(id, "opengl"))        g_config.output_method = kOutputMethod_OpenGL;
    else if (!strcmp(id, "software")) g_config.output_method = kOutputMethod_SDLSoftware;
    else {
 -    g_config.output_method = kOutputMethod_SDL;
-+    /* Auto is what this game always came with: OpenGL, which the CRT filter and the fine 3D ground need; where it cannot
++    /* Auto is what this game always came with: OpenGL, which the fine 3D ground needs; where it cannot
 +     * be had, the start falls back to SDL's own renderer. The other two games call it Auto as well. */
 +    g_config.output_method = strcmp(id, "auto") ? kOutputMethod_SDL : kOutputMethod_OpenGL;
      if (strcmp(id, "auto")) {
        SDL_SetHint(SDL_HINT_RENDER_DRIVER, id);
        host_report_breadcrumb("renderer request: %s ([Graphics] Renderer)", id);
-@@ -688,6 +768,21 @@ static uint8 *ParseHexBytes(uint32 addr, const char *hex, int *out_count) {
+@@ -688,6 +776,21 @@ static uint8 *ParseHexBytes(uint32 addr, const char *hex, int *out_count) {
    return bytes;
  }
  
@@ -3590,7 +3743,7 @@ index 0fdbc4d..a1849aa 100644
  static void AddScriptForcePoke(uint32 addr, uint8 *bytes, int count) {
    if (g_script_force_poke_count >= g_script_force_poke_cap) {
      g_script_force_poke_cap = g_script_force_poke_cap
-@@ -796,6 +891,12 @@ static void LoadScript(const char *path) {
+@@ -796,6 +899,12 @@ static void LoadScript(const char *path) {
        e->poke_bytes = bytes;
        e->poke_count = byte_count;
        pending_wait = 0;
@@ -3603,7 +3756,7 @@ index 0fdbc4d..a1849aa 100644
      } else if (strcmp(cmd, "press") == 0) {
        int hold = (sscanf(line, "%*s %*s %d", &n) == 1) ? n : 1;
        ScriptEntry *e = NewScriptEntry(&cap);
-@@ -819,7 +920,7 @@ static void LoadScript(const char *path) {
+@@ -819,7 +928,7 @@ static void LoadScript(const char *path) {
  
  static uint32 TickScript(void) {
    ApplyScriptForcePokes();
@@ -3612,7 +3765,7 @@ index 0fdbc4d..a1849aa 100644
    if (!g_script_entries || g_script_index >= g_script_count)
      return 0;
  
-@@ -833,6 +934,16 @@ static uint32 TickScript(void) {
+@@ -833,6 +942,16 @@ static uint32 TickScript(void) {
      g_script_counter = e->hold_frames;
    }
  
@@ -3629,7 +3782,7 @@ index 0fdbc4d..a1849aa 100644
    if (g_script_phase == 0) {
      if (g_script_counter > 0) {
        g_script_counter--;
-@@ -1071,6 +1182,20 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
+@@ -1071,6 +1190,20 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
    RtlWidescreenPresent(pixel_buffer, pitch, g_my_pixels, g_snes_width, g_snes_height);
  }
  
@@ -3650,7 +3803,7 @@ index 0fdbc4d..a1849aa 100644
  /* The OSD (FPS readout, turbo, save-slot toasts) composited into the frame.
   * The framework rasterizes it for a ~3x window; the frame is 1x, so it lands
   * at half size here and the SDL/GL scale brings it back. Window-space chrome
-@@ -1079,9 +1204,13 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
+@@ -1079,9 +1212,13 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
  static void ComposeOsd(uint8 *dst, int pitch, int dst_w, int dst_h, int scale_div) {
    const uint32_t *px = NULL;
    int w = 0, h = 0;
@@ -3666,7 +3819,7 @@ index 0fdbc4d..a1849aa 100644
    /* The volume bar sits at the right edge, vertically centred, while the
     * volume was just changed. */
    if (snes_osd_volume_image(&px, &w, &h) && px && w > 0 && h > 0) {
-@@ -1263,7 +1392,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1263,7 +1400,7 @@ static void DrawPpuFrameWithPerf(void) {
    /* HD-2D effects want the 4x canvas on every frame. */
    const int live = LiveLayoutActive();
    const int render_scale = live ? 1 :
@@ -3675,7 +3828,7 @@ index 0fdbc4d..a1849aa 100644
        (PpuFrameHasHiresMode7(g_ppu, g_snes_height) || HdFx_Active()) ? 4 : 1;
    uint8 *present_buffer = 0;
    int present_pitch = 0;
-@@ -1303,7 +1432,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1303,7 +1440,7 @@ static void DrawPpuFrameWithPerf(void) {
                               (size_t)(g_snes_height * render_scale) * 4u;
    const bool blending = !live && g_config.frame_blend && g_blend &&
                          frame_bytes <= sizeof(g_blend_stage);
@@ -3684,7 +3837,7 @@ index 0fdbc4d..a1849aa 100644
      pixel_buffer = g_blend_stage;
      pitch = g_snes_width * render_scale * 4;
    }
-@@ -1362,6 +1491,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1362,6 +1499,7 @@ static void DrawPpuFrameWithPerf(void) {
      }
    }
  #endif
@@ -3692,7 +3845,7 @@ index 0fdbc4d..a1849aa 100644
    /* Keep a copy of what was just presented. An overlay freezes the guest, and
     * the backdrop behind it has to come from somewhere that is NOT another
     * call to the game's draw_ppu_frame -- that runs guest code, so calling it
-@@ -1506,6 +1636,12 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1506,6 +1644,12 @@ static void DrawPpuFrameWithPerf(void) {
    ProfileEnd(kProfilePresent, profile_start);
  }
  
@@ -3705,7 +3858,7 @@ index 0fdbc4d..a1849aa 100644
  /* Seat-0 input word the overlays navigate with — the same sources the guest
   * gets, minus the script (an overlay is a human facility). */
  static uint32 OverlayNavInputs(void) {
-@@ -1515,7 +1651,11 @@ static uint32 OverlayNavInputs(void) {
+@@ -1515,7 +1659,11 @@ static uint32 OverlayNavInputs(void) {
    if (TouchPad_TakeMenuTap()) g_settings_menu_hotkey = 1;
    return g_input_state | g_pad_buttons | g_gamepad[0].axis_buttons | TouchPad_Buttons();
  #else
@@ -3718,7 +3871,7 @@ index 0fdbc4d..a1849aa 100644
  #endif
  }
  
-@@ -1528,6 +1668,34 @@ static uint32 OverlayNavInputs(void) {
+@@ -1528,6 +1676,34 @@ static uint32 OverlayNavInputs(void) {
   * keyboard player never saw it, and the headless self-test injects pad words
   * below the event layer, so it never saw it either. Returns true when the
   * event was one of ours. */
@@ -3753,7 +3906,7 @@ index 0fdbc4d..a1849aa 100644
  static bool HandleDeviceEvent(const SDL_Event *event) {
    GamepadInfo *gi;
  #if SNESRECOMP_TOUCH_PAD
-@@ -1544,21 +1712,29 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
+@@ -1544,21 +1720,29 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
    case SDL_CONTROLLERDEVICEREMOVED:
      gi = GetGamepadInfo(SNESRECOMP_SDL_EVENT_DEVICE(*event));
      if (gi) {
@@ -3785,7 +3938,7 @@ index 0fdbc4d..a1849aa 100644
        if (b >= 0)
          HandleGamepadInput(gi, b, event->type == SDL_CONTROLLERBUTTONDOWN);
      }
-@@ -1571,6 +1747,9 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
+@@ -1571,6 +1755,9 @@ static bool HandleDeviceEvent(const SDL_Event *event) {
    case SDL_JOYDEVICEREMOVED:
      gi = GetGamepadInfo(event->jdevice.which);
      if (gi && gi->raw_joystick) {
@@ -3795,7 +3948,7 @@ index 0fdbc4d..a1849aa 100644
        if (gi->joystick) SDL_JoystickClose(gi->joystick);
        memset(gi, 0, sizeof(GamepadInfo));
        gi->joystick_id = -1;
-@@ -1725,7 +1904,7 @@ static bool RewindGesturePressed(void) {
+@@ -1725,7 +1912,7 @@ static bool RewindGesturePressed(void) {
    static bool was_held;
    if (!g_rewind_gesture_ok) return false;
    const uint32 pad = OverlayNavInputs();
@@ -3804,7 +3957,7 @@ index 0fdbc4d..a1849aa 100644
    const bool held = (pad & g_rewind_gesture_pad) == g_rewind_gesture_pad &&
                      (raw & g_rewind_gesture_raw) == g_rewind_gesture_raw;
    const bool pressed = held && !was_held;
-@@ -1733,6 +1912,16 @@ static bool RewindGesturePressed(void) {
+@@ -1733,6 +1920,16 @@ static bool RewindGesturePressed(void) {
    return pressed;
  }
  
@@ -3821,7 +3974,7 @@ index 0fdbc4d..a1849aa 100644
  /* Pad self-test (SNESRECOMP_OVERLAY_SELFTEST_PAD=<frame>, off by default).
   *
   * Attaches a VIRTUAL gamepad and drives the overlays with it, so the whole
-@@ -1976,11 +2165,50 @@ static void RunPromptLoop(bool *running) {
+@@ -1976,11 +2173,50 @@ static void RunPromptLoop(bool *running) {
    if (g_prompt.done) g_prompt.done(g_prompt_result > 0);
  }
  
@@ -3873,7 +4026,7 @@ index 0fdbc4d..a1849aa 100644
                  (snes_settings_menu_overlay_image(&panel, &pw, &ph) && panel) ||
                  (snes_savestate_menu_overlay_image(&panel, &pw, &ph) && panel) ||
                  (g_companion_open && g_game->companion_image &&
-@@ -1994,10 +2222,14 @@ static void PresentFrozenWithOverlay(void) {
+@@ -1994,10 +2230,14 @@ static void PresentFrozenWithOverlay(void) {
     * filmstrip, whose image is a 512x176 strip: the whole frozen game was
     * squashed into a strip-high buffer and presented letterboxed in the
     * middle of the window. */
@@ -3891,7 +4044,7 @@ index 0fdbc4d..a1849aa 100644
    uint8 *pixel_buffer = 0;
    int pitch = 0;
  
-@@ -2009,8 +2241,8 @@ static void PresentFrozenWithOverlay(void) {
+@@ -2009,8 +2249,8 @@ static void PresentFrozenWithOverlay(void) {
  
    if (g_frozen_w > 0 && g_frozen_h > 0)
      snes_ovl_upscale_frame(pixel_buffer, pitch, draw_w, draw_h,
@@ -3902,7 +4055,7 @@ index 0fdbc4d..a1849aa 100644
    else
      memset(pixel_buffer, 0, (size_t)draw_h * (size_t)pitch);
  
-@@ -2018,7 +2250,8 @@ static void PresentFrozenWithOverlay(void) {
+@@ -2018,7 +2258,8 @@ static void PresentFrozenWithOverlay(void) {
      if (is_menu) {
        /* At its own size, centred (a widescreen frame is wider than the
         * panel): stretched, pixel art and text would be distorted. */
@@ -3912,7 +4065,7 @@ index 0fdbc4d..a1849aa 100644
        g_panel_rect[0] = (draw_w - rw) / 2;
        g_panel_rect[1] = (draw_h - rh) / 2;
        g_panel_rect[2] = rw;
-@@ -2079,7 +2312,31 @@ static void PresentFrozenWithOverlay(void) {
+@@ -2079,7 +2320,31 @@ static void PresentFrozenWithOverlay(void) {
  /* Save-state browser's modal pump. The guest is FROZEN throughout: this loop
   * never calls RtlRunFrame and never calls the game's draw_ppu_frame, which is
   * what makes "save right here" a definite point in time. */
@@ -3944,7 +4097,7 @@ index 0fdbc4d..a1849aa 100644
    /* Always on, and deliberately so: the guest is about to stop, and from the
     * outside a deliberate freeze and a hang look identical. Whoever reads the
     * log next should not have to guess which one they got -- and the player
-@@ -2113,6 +2370,44 @@ static void RunSavestateMenuLoop(bool *running) {
+@@ -2113,6 +2378,44 @@ static void RunSavestateMenuLoop(bool *running) {
                           frames);
  }
  
@@ -3989,7 +4142,7 @@ index 0fdbc4d..a1849aa 100644
  /* In-game settings' modal pump, the save-state browser's shape. Changes are
   * applied by the items as they happen; what the host keeps in config.ini is
   * written once, on the way out. */
-@@ -2157,6 +2452,15 @@ static void RunSettingsMenuLoop(bool *running) {
+@@ -2157,6 +2460,15 @@ static void RunSettingsMenuLoop(bool *running) {
   * it -- half a second after the last change -- not only at a clean exit: on
   * a console the session usually ends from the HOME menu, which kills the
   * process, and a save made in the game was then never written at all. */
@@ -4005,7 +4158,7 @@ index 0fdbc4d..a1849aa 100644
  static void SramAutoFlush(void) {
    static uint8 *copy;
    static int copy_size, quiet = -1;
-@@ -2167,6 +2471,12 @@ static void SramAutoFlush(void) {
+@@ -2167,6 +2479,12 @@ static void SramAutoFlush(void) {
    if (copy_size != g_sram_size || gen != RtlStateGeneration()) {
      gen = RtlStateGeneration();
      if (copy_size == g_sram_size && copy) {
@@ -4018,7 +4171,7 @@ index 0fdbc4d..a1849aa 100644
        memcpy(copy, g_sram, (size_t)g_sram_size);
        quiet = -1;
        return;
-@@ -2181,6 +2491,7 @@ static void SramAutoFlush(void) {
+@@ -2181,6 +2499,7 @@ static void SramAutoFlush(void) {
    if (memcmp(copy, g_sram, (size_t)g_sram_size)) {
      memcpy(copy, g_sram, (size_t)g_sram_size);
      quiet = 0;                       /* changed: wait for it to settle */
@@ -4026,7 +4179,7 @@ index 0fdbc4d..a1849aa 100644
    } else if (quiet >= 0 && ++quiet >= 30) {
      quiet = -1;
      RtlWriteSram();
-@@ -2379,6 +2690,7 @@ static void SetFpsSet(void *ud, int v) { (void)ud; snes_osd_set_fps_visible(v);
+@@ -2379,6 +2698,7 @@ static void SetFpsSet(void *ud, int v) { (void)ud; snes_osd_set_fps_visible(v);
  static int SetVolumeGet(void *ud) { (void)ud; return g_config.volume; }
  static void SetVolumeSet(void *ud, int v) { (void)ud; g_config.volume = v; ApplyVolume(); }
  static void SetPercentText(void *ud, int v, char *out, size_t cap) { (void)ud; snprintf(out, cap, "%d%%", v); }
@@ -4034,7 +4187,7 @@ index 0fdbc4d..a1849aa 100644
  static int SetRaGet(void *ud) { (void)ud; return g_config.retroachievements; }
  static void SetRaSet(void *ud, int v) {
    (void)ud;
-@@ -2391,6 +2703,7 @@ static void SetRaSet(void *ud, int v) {
+@@ -2391,6 +2711,7 @@ static void SetRaSet(void *ud, int v) {
  }
  static void SetRaStatus(void *ud, int v, char *out, size_t cap) { (void)ud; (void)v; SnesRa_Status(out, cap); }
  static void SetRaGame(void *ud, int v, char *out, size_t cap) { (void)ud; (void)v; SnesRa_GameStatus(out, cap); }
@@ -4042,7 +4195,7 @@ index 0fdbc4d..a1849aa 100644
  static void SetActSaveStates(void *ud) {
    (void)ud;
    snes_settings_menu_close();
-@@ -2444,6 +2757,7 @@ static void RegisterHostSettings(void) {
+@@ -2444,6 +2765,7 @@ static void RegisterHostSettings(void) {
    it.get = SetVolumeGet; it.set = SetVolumeSet; it.value_text = SetPercentText;
    it.min = 0; it.max = 100; it.step = 5;
    snes_settings_menu_add(&it);
@@ -4050,7 +4203,7 @@ index 0fdbc4d..a1849aa 100644
    SettingsHeader("RETROACHIEVEMENTS");
    memset(&it, 0, sizeof(it));
    it.kind = kSnesSetting_Toggle; it.label = "ACHIEVEMENTS";
-@@ -2455,6 +2769,7 @@ static void RegisterHostSettings(void) {
+@@ -2455,6 +2777,7 @@ static void RegisterHostSettings(void) {
    memset(&it, 0, sizeof(it));
    it.kind = kSnesSetting_Info; it.label = ""; it.value_text = SetRaGame;
    snes_settings_menu_add(&it);
@@ -4058,7 +4211,7 @@ index 0fdbc4d..a1849aa 100644
  }
  
  /* After the game's: what to do with the session. */
-@@ -2489,6 +2804,7 @@ static void RewindKeyDown(int key, int repeat) {
+@@ -2489,6 +2812,7 @@ static void RewindKeyDown(int key, int repeat) {
   * ports: Left/Right scrub (hold to keep scrubbing), Enter or Space commits,
   * Escape cancels, and the pad mirrors them. */
  static void RunRewindLoop(bool *running) {
@@ -4066,7 +4219,7 @@ index 0fdbc4d..a1849aa 100644
    /* Buttons already down when the filmstrip opens (the gesture's own, or a
     * hotkey's) are not presses inside it. */
    uint32 prev_pad = OverlayNavInputs();
-@@ -2514,8 +2830,9 @@ static void RunRewindLoop(bool *running) {
+@@ -2514,8 +2838,9 @@ static void RunRewindLoop(bool *running) {
        const uint32 dir = pad & (SNES_PAD_LEFT | SNES_PAD_RIGHT);
        if (pressed & SNES_PAD_LEFT)  snes_rewind_step(-1);
        if (pressed & SNES_PAD_RIGHT) snes_rewind_step(+1);
@@ -4078,7 +4231,7 @@ index 0fdbc4d..a1849aa 100644
        if (dir && dir != (SNES_PAD_LEFT | SNES_PAD_RIGHT)) {
          if (dir != held_dir) {
            held_dir = dir;
-@@ -2707,6 +3024,7 @@ static SDL_Renderer *g_renderer;
+@@ -2707,6 +3032,7 @@ static SDL_Renderer *g_renderer;
  static SDL_Texture *g_texture;
  static SDL_Rect g_sdl_renderer_rect;
  static SDL_Rect g_sdl_present_rect;
@@ -4086,7 +4239,7 @@ index 0fdbc4d..a1849aa 100644
  
  static bool SdlRenderer_Init(SDL_Window *window) {
    (void)window;
-@@ -2747,6 +3065,8 @@ static bool SdlRenderer_Init(SDL_Window *window) {
+@@ -2747,6 +3073,8 @@ static bool SdlRenderer_Init(SDL_Window *window) {
  }
  
  static void SdlRenderer_Destroy(void) {
@@ -4095,7 +4248,7 @@ index 0fdbc4d..a1849aa 100644
    SDL_DestroyTexture(g_texture);
    SDL_DestroyRenderer(g_renderer);
  }
-@@ -2759,6 +3079,7 @@ static void SdlRenderer_GetOutputSize(int *width, int *height) {
+@@ -2759,6 +3087,7 @@ static void SdlRenderer_GetOutputSize(int *width, int *height) {
  }
  
  static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pitch) {
@@ -4103,7 +4256,7 @@ index 0fdbc4d..a1849aa 100644
    /* SDL_QueryTexture is gone in SDL3; the shim reads w/h either way. */
    int texture_width = 0, texture_height = 0;
    snesrecomp_sdl_get_texture_size(g_texture, &texture_width, &texture_height);
-@@ -2783,17 +3104,24 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
+@@ -2783,17 +3112,24 @@ static void SdlRenderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
    g_sdl_present_rect.y = viewport.y;
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
@@ -4129,7 +4282,7 @@ index 0fdbc4d..a1849aa 100644
    SDL_UnlockTexture(g_texture);
    /* HD scaling: Sharp (and Smooth, which needs the OpenGL presenter) as
     * SDL's pixel-art mode where available. Set per present: the texture is
-@@ -2803,9 +3131,13 @@ static void SdlRenderer_EndDraw(void) {
+@@ -2803,9 +3139,13 @@ static void SdlRenderer_EndDraw(void) {
      snesrecomp_sdl_set_texture_linear(g_texture, g_config.linear_filtering);
    SDL_RenderClear(g_renderer);
    /* SDL3's SDL_RenderTexture takes SDL_FRect, not SDL_Rect. */
@@ -4145,7 +4298,7 @@ index 0fdbc4d..a1849aa 100644
  }
  
  static const struct RendererFuncs kSdlRendererFuncs = {
-@@ -2832,6 +3164,70 @@ static void dump_cpu_state(void) {
+@@ -2832,6 +3172,70 @@ static void dump_cpu_state(void) {
                    g_cpu.A, g_cpu.X, g_cpu.Y, g_cpu.S, g_cpu.D, g_cpu.DB, g_cpu.PB,
                    g_cpu.P, g_cpu.m_flag, g_cpu.x_flag, g_cpu.emulation);
  }
@@ -4216,7 +4369,7 @@ index 0fdbc4d..a1849aa 100644
  static void crash_handler(int sig) {
    extern const char *g_last_recomp_func;
    extern void RecompStackDump(void);
-@@ -3001,6 +3397,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3001,6 +3405,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    signal(SIGSEGV, crash_handler);
  #endif
    signal(SIGABRT, crash_handler);
@@ -4224,7 +4377,7 @@ index 0fdbc4d..a1849aa 100644
  #if defined(__vita__)
    /* Everything lives in ux0:/data/babel-recomp/ (vita_host.c). */
    {
-@@ -3219,6 +3616,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3219,6 +3624,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
    /* Windowed only leaves the system bars over the picture, and the config.ini
     * a first run writes says Fullscreen = 0. */
    g_config.fullscreen = 1;
@@ -4232,7 +4385,7 @@ index 0fdbc4d..a1849aa 100644
  #endif
  #if defined(__SWITCH__)
    /* Safe boot (ZL+R3 held at start): no shader, the default presenter. */
-@@ -3319,6 +3717,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3319,6 +3725,30 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      if (!have_positional)
        FindRomBesideExe(beside_exe, sizeof(beside_exe));
  
@@ -4263,7 +4416,7 @@ index 0fdbc4d..a1849aa 100644
  #if defined(RECOMP_LAUNCHER)
      {
        /* A dummy video driver means CI or a screenshot harness: there is no
-@@ -3397,6 +3819,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3397,6 +3827,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
           * call keeps the identity from drifting across SNES titles. */
          launcher_profile_apply("snes", &gi);
          static char region_buf[64];
@@ -4271,7 +4424,7 @@ index 0fdbc4d..a1849aa 100644
          gi.name = game->display_name;
          if (game->region && game->region[0]) {
            snprintf(region_buf, sizeof(region_buf), "(%s)", game->region);
-@@ -3435,7 +3858,9 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3435,7 +3866,9 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
          gi.renderer_labels  = g_renderer_label_ptr;
          gi.num_renderers    = g_renderer_count;
          gi.config_path = config_file;  /* hotkey editor targets the live config */
@@ -4281,7 +4434,7 @@ index 0fdbc4d..a1849aa 100644
          gi.mods = NULL;
          if (game->mods_provider)
            gi.mods = (const RecompLauncherCModProvider *)game->mods_provider();
-@@ -3495,6 +3920,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3495,6 +3928,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
            g_config.enable_gamepad[0]   = ls.player_src[0] == 2;
            g_config.enable_gamepad[1]   = ls.player_src[1] == 2;
            g_config.gamepad_deadzone    = (ls.deadzone[0] * 32767 + 50) / 100;
@@ -4289,7 +4442,7 @@ index 0fdbc4d..a1849aa 100644
            g_config.skip_launcher       = ls.skip_launcher != 0;
            g_config.frame_blend         = ls.frame_blend != 0;
            g_config.run_ahead           = ls.run_ahead;
-@@ -3652,6 +4078,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
+@@ -3652,6 +4086,7 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
@@ -4297,7 +4450,7 @@ index 0fdbc4d..a1849aa 100644
    host_report_breadcrumb("SDL init ok: video=%s audio=%s",
                           SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "(none)",
                           SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(none)");
-@@ -3770,6 +4197,16 @@ error_reading:;
+@@ -3770,6 +4205,16 @@ error_reading:;
    /* SDL3 dropped the x/y arguments from SDL_CreateWindow. */
    SDL_Window *window = snesrecomp_sdl_create_window(
        g_window_title, window_width, window_height, g_win_flags);
@@ -4314,7 +4467,7 @@ index 0fdbc4d..a1849aa 100644
    if(window == NULL) {
      host_report_breadcrumb("SDL_CreateWindow FAILED: %s", SDL_GetError());
      printf("Failed to create window: %s\n", SDL_GetError());
-@@ -3796,6 +4233,20 @@ error_reading:;
+@@ -3796,6 +4241,20 @@ error_reading:;
      }
    }
  #endif
@@ -4335,7 +4488,7 @@ index 0fdbc4d..a1849aa 100644
    if (!renderer_ok) {
      host_report_breadcrumb("renderer init FAILED (output_method=%d)",
                             g_config.output_method);
-@@ -3968,6 +4419,7 @@ error_reading:;
+@@ -3968,6 +4427,7 @@ error_reading:;
    }
    g_state_generation = RtlStateGeneration();
  
@@ -4343,7 +4496,7 @@ index 0fdbc4d..a1849aa 100644
    /* RetroAchievements: after the mods are active (a game may have blocked
     * it for this session), before the first frame. */
    SnesRa_SetEnabled(g_config.retroachievements);
-@@ -3975,13 +4427,14 @@ error_reading:;
+@@ -3975,13 +4435,14 @@ error_reading:;
      SnesRa_Init(g_window_title, g_game->build_version ? g_game->build_version : "dev");
      SnesRa_LoadGameFromFile(g_rom_path_for_ra);
    }
@@ -4359,7 +4512,7 @@ index 0fdbc4d..a1849aa 100644
      if (g_state_generation != RtlStateGeneration()) {
        ResetAudioTimeline();
        snes_rewind_shutdown();
-@@ -4034,6 +4487,7 @@ error_reading:;
+@@ -4034,6 +4495,7 @@ error_reading:;
              break;
            }
          }
@@ -4367,7 +4520,7 @@ index 0fdbc4d..a1849aa 100644
          if (event.button.button == SDL_BUTTON_LEFT && event.button.clicks == 2) {
            if ((g_win_flags & SNESRECOMP_SDL_WINDOW_FULLSCREEN_DESKTOP) == 0 && (g_win_flags & SDL_WINDOW_FULLSCREEN) == 0 && SDL_GetModState() & KMOD_SHIFT) {
              g_win_flags ^= SDL_WINDOW_BORDERLESS;
-@@ -4055,6 +4509,10 @@ error_reading:;
+@@ -4055,6 +4517,10 @@ error_reading:;
          break;
        }
      }
@@ -4378,7 +4531,7 @@ index 0fdbc4d..a1849aa 100644
      if (!running)
        break;
      LiveCompanionStick();
-@@ -4113,7 +4571,10 @@ error_reading:;
+@@ -4113,7 +4579,10 @@ error_reading:;
          RunCompanionLoop(&running);
          GameReset();
          /* The companion can hand over to the settings or the save states. */
@@ -4390,7 +4543,7 @@ index 0fdbc4d..a1849aa 100644
          continue;
        }
      }
-@@ -4125,9 +4586,25 @@ error_reading:;
+@@ -4125,9 +4594,25 @@ error_reading:;
      }
      if (g_reset_request) {
        g_reset_request = 0;
@@ -4416,7 +4569,7 @@ index 0fdbc4d..a1849aa 100644
      if (g_settings_menu_hotkey || snes_settings_menu_is_open()) {   /* or opened by the live companion */
        g_settings_menu_hotkey = 0;
        snes_settings_menu_open();
-@@ -4137,7 +4614,7 @@ error_reading:;
+@@ -4137,7 +4622,7 @@ error_reading:;
          continue;   /* guest was frozen */
        }
      }
@@ -4425,7 +4578,7 @@ index 0fdbc4d..a1849aa 100644
        SnesRa_Idle();
        snes_host_clock_reset(&video_clock, MonotonicSeconds(), g_simulation_hz, presentation_hz);
        SDL_Delay(16);
-@@ -4212,6 +4689,7 @@ error_reading:;
+@@ -4212,6 +4697,7 @@ error_reading:;
      /* Pacing. A title that decouples presentation (presentation_hz hook)
       * gets re-presented between simulated frames from the captured field;
       * everyone else presents once per simulated frame. */
@@ -4433,7 +4586,7 @@ index 0fdbc4d..a1849aa 100644
      bool paced_realtime = !g_turbo && !g_config.disable_frame_delay;
      bool paced_custom = PresentationDecoupled() && paced_realtime;
      double video_now = MonotonicSeconds();
-@@ -4228,6 +4706,7 @@ error_reading:;
+@@ -4228,6 +4714,7 @@ error_reading:;
        snes_host_clock_reset(&video_clock, video_now, g_simulation_hz, presentation_hz);
        g_reset_clock = false;
      }
@@ -4441,7 +4594,7 @@ index 0fdbc4d..a1849aa 100644
      if (paced_realtime && !snes_host_clock_simulation_due(&video_clock, MonotonicSeconds())) {
        if (snes_host_clock_presentation_due(&video_clock, MonotonicSeconds())) {
          if (paced_custom) {
-@@ -4297,7 +4776,8 @@ error_reading:;
+@@ -4297,7 +4784,8 @@ error_reading:;
  
      uint32 human = OverlayFilterGuestInput(
          snes_savestate_menu_filter_guest_input(OverlayNavInputs()));
@@ -4451,7 +4604,7 @@ index 0fdbc4d..a1849aa 100644
  
      /* Overlay self-test (SNESRECOMP_OVERLAY_SELFTEST=<frame>, off by default).
       * The overlays can only be driven by a human, so nothing automated ever
-@@ -4400,11 +4880,12 @@ error_reading:;
+@@ -4400,11 +4888,12 @@ error_reading:;
       * being skipped costs work for a picture nobody is reading. */
      /* Frames nobody will see are emulated but not drawn: turbo shows one in
       * sixteen; FrameSkip drops the picture while the machine is behind. */
@@ -4465,7 +4618,7 @@ index 0fdbc4d..a1849aa 100644
        if (g_turbo || !snes_runahead_run_frame(word))
          RtlRunFrame(word);
        else
-@@ -4482,6 +4963,7 @@ error_reading:;
+@@ -4482,6 +4971,7 @@ error_reading:;
    }
  
    if (state_trace) fclose(state_trace);
@@ -4473,7 +4626,7 @@ index 0fdbc4d..a1849aa 100644
    host_report_breadcrumb("exit: %s after %u frames", exit_reason, frameCtr);
    host_report_breadcrumb("video totals: simulations=%u presentations=%llu seconds=%.3f",
                           frameCtr, (unsigned long long)presentations,
-@@ -4504,10 +4986,10 @@ error_reading:;
+@@ -4504,10 +4994,10 @@ error_reading:;
    if (g_config.autosave)
      HandleCommand(kKeys_Save + 0, true);
    /* A volume set with the keys survives the session, like the launcher's. */
@@ -4486,7 +4639,7 @@ index 0fdbc4d..a1849aa 100644
    SnesRa_Shutdown();
    snes_rewind_shutdown();
    snes_runahead_shutdown();
-@@ -4559,7 +5041,7 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -4559,7 +5049,7 @@ static void HandleCommand(uint32 j, bool pressed) {
    }
  
    if (j == kKeys_Turbo) {
@@ -4495,7 +4648,7 @@ index 0fdbc4d..a1849aa 100644
      return;
    }
  
-@@ -4619,6 +5101,11 @@ static void HandleCommand(uint32 j, bool pressed) {
+@@ -4619,6 +5109,11 @@ static void HandleCommand(uint32 j, bool pressed) {
  }
  
  static void HandleInput(int keyCode, int keyMod, bool pressed) {
@@ -4507,7 +4660,7 @@ index 0fdbc4d..a1849aa 100644
    int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
    if (j != 0)
      HandleCommand(j, pressed);
-@@ -4647,9 +5134,12 @@ static uint32 GetActiveControllers(void) {
+@@ -4647,9 +5142,12 @@ static uint32 GetActiveControllers(void) {
    uint32 ctrl = g_config.has_keyboard_controls;
  #if SNESRECOMP_TOUCH_PAD
    ctrl |= TouchPad_Visible() ? 1 : 0;
@@ -4521,7 +4674,7 @@ index 0fdbc4d..a1849aa 100644
    return ctrl << 30;
  }
  
-@@ -4678,7 +5168,7 @@ static void OpenOneGamepad(int i) {
+@@ -4678,7 +5176,7 @@ static void OpenOneGamepad(int i) {
    int found_idx = -1;
    for (int k = 0; k < 3; k++) {
      uint8 j = scan_order[k];
@@ -4530,7 +4683,7 @@ index 0fdbc4d..a1849aa 100644
        found_idx = j;
        break;
      }
-@@ -4688,7 +5178,7 @@ static void OpenOneGamepad(int i) {
+@@ -4688,7 +5186,7 @@ static void OpenOneGamepad(int i) {
    if (found_idx >= 0) {
      GamepadInfo *gi = &g_gamepad[found_idx];
      memset(gi, 0, sizeof(GamepadInfo));
@@ -4539,7 +4692,7 @@ index 0fdbc4d..a1849aa 100644
      gi->joystick_id = joystick_id;
    }
  }
-@@ -4783,6 +5273,135 @@ static void ApplyVolume(void) {
+@@ -4783,6 +5281,135 @@ static void ApplyVolume(void) {
  #endif
    g_sdl_audio_mixer_volume = (v * SNESRECOMP_SDL_MIX_MAXVOLUME + 50) / 100;
  }
@@ -4675,7 +4828,7 @@ index 0fdbc4d..a1849aa 100644
  static void HandleVolumeAdjustment(int volume_adjustment) {
    g_config.volume = IntMin(IntMax(0, g_config.volume + volume_adjustment * 5), 100);
    ApplyVolume();
-@@ -4791,50 +5410,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
+@@ -4791,50 +5418,31 @@ static void HandleVolumeAdjustment(int volume_adjustment) {
    snes_osd_note_volume(g_config.volume);
  }
  
@@ -4745,7 +4898,7 @@ index 0fdbc4d..a1849aa 100644
    } else if ((axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {
      if (value < 12000 || value >= 16000)  // hysteresis
        HandleGamepadInput(gi, axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? kGamepadBtn_L2 : kGamepadBtn_R2, value >= 12000);
-@@ -4895,6 +5495,12 @@ static const char kDefaultConfigIniContent[] =
+@@ -4895,6 +5503,12 @@ static const char kDefaultConfigIniContent[] =
    "# Window scale (1=100%, 2=200%, 3=300%, etc.)\n"
    "WindowScale = 3\n"
    "\n"
@@ -6335,10 +6488,77 @@ index 9632bb1..973a771 100644
      }
  }
  
+diff --git a/src/iog_inventory.c b/src/iog_inventory.c
+index d7cdc70..7d4dca7 100644
+--- a/src/iog_inventory.c
++++ b/src/iog_inventory.c
+@@ -109,42 +109,6 @@ static void ActivateStacking(void)
+ 
+ static void ActivateEquipped(void) { g_equipped = true; }
+ 
+-/* Cheat (in-game settings): hold every red jewel not yet given to the Gem
+- * Man, i.e. 50 minus $0AB0 (a BCD count). One visible jewel, the rest in
+- * the stacking store ($0B56), so stacking is switched on too. Returns how
+- * many are held after, or -1 if there is no free slot. */
+-int IogInventoryAllRedJewels(void)
+-{
+-    if (!g_snes || !Rd(0x09AA))
+-        return -1;
+-    const unsigned bcd = Rd(0x0AB0) & 0xFF;
+-    const int given = (bcd >> 4) * 10 + (bcd & 15);
+-    const int want = given < 50 ? 50 - given : 0;
+-    uint8_t *slots = &Ram()[kSlots];
+-    int slot = -1;
+-    for (int i = 0; i < 16 && slot < 0; i++)
+-        if (slots[i] == 0x01) slot = i;
+-    for (int i = 0; i < 16 && slot < 0 && want; i++)
+-        if (!slots[i]) slot = i;
+-    if (want && slot < 0)
+-        return -1;
+-    for (int i = 0; i < 16; i++)   /* one visible jewel, the rest stacked */
+-        if (slots[i] == 0x01 && i != slot) slots[i] = 0;
+-    if (want) {
+-        slots[slot] = 0x01;
+-        Ram()[0x0B56] = (uint8_t)(want - 1);
+-    } else {
+-        if (slot >= 0) slots[slot] = 0;
+-        Ram()[0x0B56] = 0;
+-    }
+-    if (!g_stacking && !IogRandomizerActive()) {
+-        g_stacking = true;
+-        snes_mod_register_frame_callback(StackFrame);
+-        snes_mod_runtime_persist_feature_c("iog.enhancements", "stacking", 1, NULL, NULL);
+-    }
+-    return want;
+-}
+-
+ static void ResetInventoryMods(void) { g_stacking = g_equipped = false; }
+ 
+ /* ---- overlay ------------------------------------------------------------- */
+diff --git a/src/iog_inventory.h b/src/iog_inventory.h
+index 16a1e44..ea4609c 100644
+--- a/src/iog_inventory.h
++++ b/src/iog_inventory.h
+@@ -5,7 +5,6 @@
+  * rasterised (no-op unless those mods are on and the inventory is open). */
+ void IogInventoryOverlay(void);
+ 
+-int IogInventoryAllRedJewels(void);
+ int IogInventoryPageShown(void);
+ 
+ #endif
 diff --git a/src/iog_mods.c b/src/iog_mods.c
-index 322f7fe..d99f41b 100644
+index 322f7fe..d162236 100644
 --- a/src/iog_mods.c
 +++ b/src/iog_mods.c
+@@ -1,6 +1,6 @@
+ /*
+  * Illusion of Gaia gameplay mods: trusted plugins selected by the packages in
+- * mods/preloaded/packages (iog.enhancements, iog.cheats).
++ * mods/preloaded/packages (iog.enhancements).
+  *
+  * Each one runs at the end of a guest frame (snes_mod_register_frame_callback)
+  * and works on WRAM only, so the stock ROM and the recompiled code are
 @@ -27,6 +27,7 @@
  #include "common_cpu_infra.h"
  #include "mod_runtime.h"
@@ -6405,50 +6625,94 @@ index 322f7fe..d99f41b 100644
          return;
      if (!Rd(0x09AA) || (Rd(0x09EC) & 0x4000))
          return;   /* no player, or a menu/message is up */
-@@ -129,7 +143,18 @@ static void ActivateSwap(void)
+@@ -129,72 +143,28 @@ static void ActivateSwap(void)
      snes_mod_runtime_feature_option_value_c("iog.enhancements", "hotswap", "modifier", v, sizeof(v));
      g_swap_mod = !strcmp(v, "Y") ? kPadY : !strcmp(v, "Select") ? kPadSelect : kPadX;
      g_swap_prev = 0;
 -    snes_mod_register_frame_callback(SwapFrame);
-+}
+ }
+-
+-/* ---- cheats -------------------------------------------------------------- */
+-
+-/* Live switches (the in-game settings): the frame callbacks are always
+- * installed (ResetHd) and do nothing while off. */
+-static int g_cheat_hp, g_cheat_dp, g_cheat_stats;
+-
+-static void InfiniteHpFrame(void)
 +static const uint16_t kSwapMask[] = {0, kPadX, kPadY, kPadSelect};
 +static const char *const kSwapId[] = {"X", "X", "Y", "Select"};
 +int IogSwapGet(void)
-+{
+ {
+-    if (!g_cheat_hp) return;
+-    /* $0ACE current HP, $0ACA max (the regen at $00:8206 compares them).
+-     * Zero is left alone so a death already under way is not undone. */
+-    if (g_snes && Rd(0x09AA) && Rd(0x0ACE) && Rd(0x0ACE) < Rd(0x0ACA))
+-        Wr(0x0ACE, Rd(0x0ACA));
 +    for (int i = 1; i < 4; i++) if (g_swap_mod == kSwapMask[i]) return i;
 +    return 0;
-+}
+ }
+-
+-static uint16_t g_min_dp;
+-static void DpFrame(void)
+-{
+-    if (!g_cheat_dp) return;
+-    if (g_snes && Rd(0x0AD6) < g_min_dp)
+-        Wr(0x0AD6, g_min_dp);
+-}
+-
+-static uint16_t g_min_str, g_min_def, g_min_maxhp;
+-static void StatsFrame(void)
 +void IogSwapSet(int v)
-+{
+ {
+-    if (!g_cheat_stats) return;
+-    if (!g_snes || !Rd(0x09AA))
+-        return;   /* only in play: the title and file select use the same RAM */
+-    if (Rd(0x0ADE) < g_min_str)
+-        Wr(0x0ADE, g_min_str);
+-    if (Rd(0x0ADC) < g_min_def)
+-        Wr(0x0ADC, g_min_def);
+-    if (Rd(0x0ACA) < g_min_maxhp) {   /* max HP; current HP follows */
+-        Wr(0x0ACA, g_min_maxhp);
+-        Wr(0x0ACE, g_min_maxhp);
+-    }
 +    g_swap_mod = kSwapMask[v];
 +    snes_mod_runtime_persist_feature_c("iog.enhancements", "hotswap", v != 0, v ? "modifier" : NULL, kSwapId[v]);
  }
  
- /* ---- cheats -------------------------------------------------------------- */
-@@ -187,12 +212,22 @@ static void ActivateDp(void)
-     g_cheat_dp = 1;
- }
+-/* Cheats make a session unfair for RetroAchievements: not loaded then. */
+-static const char kRaCheats[] = "cheats are on";
++/* ---- testing mode and RetroAchievements ----------------------------------- */
  
-+/* The three values are chosen on the launcher's Mods page and are 0 there at first, and with three zeros the
-+ * cheat did nothing at all. Then it takes these. */
-+static void StatsDefaults(void)
-+{
-+    if (g_min_str || g_min_def || g_min_maxhp) return;
-+    g_min_str = g_min_def = 20;
-+    g_min_maxhp = 40;                 /* the most the game gives */
-+}
-+
- static void ActivateStats(void)
- {
-     SnesRa_SetBlocked(kRaCheats);
-     g_min_str = (uint16_t)OptionInt("iog.cheats", "stats", "strength", 0);
-     g_min_def = (uint16_t)OptionInt("iog.cheats", "stats", "defense", 0);
-     g_min_maxhp = (uint16_t)OptionInt("iog.cheats", "stats", "max_hp", 0);
-+    StatsDefaults();
-     g_cheat_stats = 1;
- }
+-static void ActivateInfiniteHp(void)
+-{
+-    SnesRa_SetBlocked(kRaCheats);
+-    g_cheat_hp = 1;
+-}
++/* God mode makes a session unfair for RetroAchievements: not loaded then. */
++static const char kRaCheats[] = "god mode is on";
  
-@@ -249,6 +284,8 @@ static void ActivateHd(void)
+-static void ActivateDp(void)
+-{
+-    SnesRa_SetBlocked(kRaCheats);
+-    g_min_dp = (uint16_t)OptionInt("iog.cheats", "dp", "amount", 99);
+-    g_cheat_dp = 1;
+-}
+-
+-static void ActivateStats(void)
+-{
+-    SnesRa_SetBlocked(kRaCheats);
+-    g_min_str = (uint16_t)OptionInt("iog.cheats", "stats", "strength", 0);
+-    g_min_def = (uint16_t)OptionInt("iog.cheats", "stats", "defense", 0);
+-    g_min_maxhp = (uint16_t)OptionInt("iog.cheats", "stats", "max_hp", 0);
+-    g_cheat_stats = 1;
+-}
++/* The port's cheats (infinite HP, DP, stats) are gone. Their names stay known and do nothing: unpacked over an older
++ * version, its mods folder and a cheat left on are still there, and a name nothing knows would keep the game from starting. */
++static void OldCheat(void) { }
+ 
+ /* ---- hold to advance dialogue --------------------------------------------- */
+ 
+@@ -249,18 +219,19 @@ static void ActivateHd(void)
      PresentFilter_Set(strcmp(v, "smooth") == 0 ? kPresentFilter_Smooth : kPresentFilter_Sharp);
  }
  
@@ -6457,26 +6721,37 @@ index 322f7fe..d99f41b 100644
  static void ResetHd(void)
  {
      /* The filter is always installed; it does nothing while the period is 0,
-@@ -257,10 +294,14 @@ static void ResetHd(void)
+      * so the in-game settings can turn it on mid-session. */
+     g_advance_period = 0;
      snes_mod_register_input_filter(HoldAdvanceFilter);
-     g_cheat_hp = g_cheat_dp = g_cheat_stats = 0;
-     g_min_dp = 99;
+-    g_cheat_hp = g_cheat_dp = g_cheat_stats = 0;
+-    g_min_dp = 99;
+-    snes_mod_register_frame_callback(InfiniteHpFrame);
+-    snes_mod_register_frame_callback(DpFrame);
+-    snes_mod_register_frame_callback(StatsFrame);
+-    SnesRa_SetBlocked(NULL);   /* each launch decides again (plugins follow) */
 +    g_run_mask = g_swap_mod = g_swap_prev = 0;
 +    snes_mod_register_frame_callback(RunFrame);
 +    snes_mod_register_frame_callback(SwapFrame);
-     snes_mod_register_frame_callback(InfiniteHpFrame);
-     snes_mod_register_frame_callback(DpFrame);
-     snes_mod_register_frame_callback(StatsFrame);
--    SnesRa_SetBlocked(NULL);   /* each launch decides again (plugins follow) */
 +    snes_mod_register_frame_callback(GodFrame);
 +    SnesRa_SetBlocked(g_god ? kRaCheats : NULL);   /* each launch decides again (plugins follow) */
      PresentFilter_Set(kPresentFilter_Config);
  }
  
-@@ -276,6 +317,40 @@ SNES_MOD_CONSTRUCTOR(register_iog_mods)
-     snes_mod_register_activation_plugin("iog.cheat.stats", ActivateStats);
+@@ -271,22 +242,41 @@ SNES_MOD_CONSTRUCTOR(register_iog_mods)
+     snes_mod_register_activation_plugin("iog.run", ActivateRun);
+     snes_mod_register_activation_plugin("iog.hold_advance", ActivateHoldAdvance);
+     snes_mod_register_activation_plugin("iog.hotswap", ActivateSwap);
+-    snes_mod_register_activation_plugin("iog.cheat.hp", ActivateInfiniteHp);
+-    snes_mod_register_activation_plugin("iog.cheat.dp", ActivateDp);
+-    snes_mod_register_activation_plugin("iog.cheat.stats", ActivateStats);
++    snes_mod_register_activation_plugin("iog.cheat.hp", OldCheat);
++    snes_mod_register_activation_plugin("iog.cheat.dp", OldCheat);
++    snes_mod_register_activation_plugin("iog.cheat.stats", OldCheat);
  }
  
+-/* In-game settings (iog_settings.c): 0 infinite HP, 1 DP, 2 stats. */
+-int IogCheatGet(int which)
 +/* ---- testing mode: GOD MODE (iog_settings.c) -------------------------------
 + * No damage and no death. A blow by a thing (00:C3B8) and by a monster (03:C47B) have the new HP in A and are
 + * given the full one. Two scripts put the HP straight to 0, a clock that runs out and an answer of the
@@ -6484,11 +6759,14 @@ index 322f7fe..d99f41b 100644
 + * option is first switched on, so without it nothing of the game's run is touched. */
 +static int g_god;
 +static void GodHook(CpuState *cpu, uint32_t pc)
-+{
+ {
+-    return which == 0 ? g_cheat_hp : which == 1 ? g_cheat_dp : g_cheat_stats;
 +    if (!g_god || !g_snes || !Rd(0x0ACA)) return;
 +    if ((pc & 0x3FFFFF) != 0x03BBC4) cpu->A = Rd(0x0ACA);
 +    else if (!Rd(0x0ACE)) Wr(0x0ACE, Rd(0x0ACA));
-+}
+ }
+-
+-void IogCheatSet(int which, int on)
 +static void GodFrame(void)
 +{
 +    static const uint32_t kAt[] = {0x00C3B8, 0x03C47B, 0x03BBC4};
@@ -6506,24 +6784,29 @@ index 322f7fe..d99f41b 100644
 +}
 +int IogGodGet(void) { return g_god; }
 +void IogGodSet(int on)
-+{
-+    g_god = on != 0;
-+    if (on) SnesRa_SetBlocked(kRaCheats);
-+}
-+
- /* In-game settings (iog_settings.c): 0 infinite HP, 1 DP, 2 stats. */
- int IogCheatGet(int which)
  {
-@@ -287,6 +362,7 @@ void IogCheatSet(int which, int on)
-     static const char *const kFeat[] = {"infinite_hp", "dp", "stats"};
-     if (which < 0 || which > 2) return;
-     if (which == 0) g_cheat_hp = on; else if (which == 1) g_cheat_dp = on; else g_cheat_stats = on;
-+    if (which == 2 && on) StatsDefaults();
+-    static const char *const kFeat[] = {"infinite_hp", "dp", "stats"};
+-    if (which < 0 || which > 2) return;
+-    if (which == 0) g_cheat_hp = on; else if (which == 1) g_cheat_dp = on; else g_cheat_stats = on;
++    g_god = on != 0;
      if (on) SnesRa_SetBlocked(kRaCheats);
-     snes_mod_runtime_persist_feature_c("iog.cheats", kFeat[which], on, NULL, NULL);
+-    snes_mod_runtime_persist_feature_c("iog.cheats", kFeat[which], on, NULL, NULL);
  }
+diff --git a/src/iog_ngplus.c b/src/iog_ngplus.c
+index 04ef454..fc12c4f 100644
+--- a/src/iog_ngplus.c
++++ b/src/iog_ngplus.c
+@@ -133,7 +133,7 @@ static void AfterNgpAnswer(int yes)
+ 
+ /* Harder New Game+: damage taken is multiplied (x2 the first time round,
+  * x3 after). Only real losses in play count, so healing, max-HP rewards
+- * and the infinite-HP cheat behave as usual. */
++ * and god mode behave as usual. */
+ static uint16_t g_last_hp;
+ static void Difficulty(void)
+ {
 diff --git a/src/iog_settings.c b/src/iog_settings.c
-index e7f2c48..d96c6b1 100644
+index e7f2c48..229742a 100644
 --- a/src/iog_settings.c
 +++ b/src/iog_settings.c
 @@ -7,6 +7,7 @@
@@ -6546,10 +6829,15 @@ index e7f2c48..d96c6b1 100644
  
  #include "iog_i18n.h"
  #include "iog_randomizer.h"
-@@ -101,28 +107,249 @@ void IogCheatSet(int which, int on);
- static int CheatGet(void *ud) { return IogCheatGet((int)(intptr_t)ud); }
- static void CheatSet(void *ud, int v) { IogCheatSet((int)(intptr_t)ud, v != 0); }
+@@ -95,34 +101,243 @@ static void MsuSet(void *ud, int v)
+     snes_mod_runtime_persist_feature_c("iog.enhancements", "msu1", g_msu, NULL, NULL);
+ }
  
+-/* ---- cheats (iog.cheats): live ---------------------------------------------- */
+-int IogCheatGet(int which);
+-void IogCheatSet(int which, int on);
+-static int CheatGet(void *ud) { return IogCheatGet((int)(intptr_t)ud); }
+-static void CheatSet(void *ud, int v) { IogCheatSet((int)(intptr_t)ud, v != 0); }
 +int IogGodGet(void);
 +void IogGodSet(int on);
 +static int GodGet(void *ud) { (void)ud; return IogGodGet(); }
@@ -6578,7 +6866,7 @@ index e7f2c48..d96c6b1 100644
 +static void Mode7Set(void *ud, int v) { (void)ud; g_config.enhanced_mode7 = v != 0; g_config_dirty = true; }
 +static int LayoutGet(void *ud) { (void)ud; return g_config.companion_layout; }
 +static void LayoutSet(void *ud, int v) { (void)ud; g_config.companion_layout = v; g_config_dirty = true; }
-+
+ 
  /* ---- the in-game menus in the game's language -------------------------------
   * English is the source; Spanish while the game runs in Spanish. */
  static const char *const kEs[][2] = {
@@ -6783,13 +7071,7 @@ index e7f2c48..d96c6b1 100644
 +    {"DUAL: BESIDE IT, FLIP: TURNED", "DOBLE: AL LADO, FLIP: GIRADA"},
 +    {"MSU-1 SOUNDTRACK", "MÚSICA MSU-1"},
 +    {"PLAYS A MUSIC PACK", "TOCA UN PAQUETE DE MÚSICA"},
-+    {"CHEATS", "TRUCOS"},
 +    {"TESTING MODE", "MODO DE PRUEBA"}, {"GOD MODE", "MODO DIOS"}, {"NO DAMAGE AND NO DEATH", "SIN DAÑO Y SIN MUERTE"},
-+    {"HP IS ALWAYS FULL", "LA VIDA NUNCA BAJA"}, {"NEVER LESS THAN 99 DP", "NUNCA MENOS DE 99 DP"},
-+    {"HIGH STRENGTH, DEFENCE AND HP", "MUCHA FUERZA, DEFENSA Y VIDA"}, {"PUTS THEM INTO YOUR BAG", "LAS PONE EN TU BOLSA"},
-+    {"INFINITE HP", "VIDA INFINITA"},
-+    {"STATS BOOST", "MÁS FUERZA"},
-+    {"ALL 50 RED JEWELS", "LAS 50 JOYAS ROJAS"},
 +    {"SHARPER OR SMOOTHER EDGES", "BORDES NÍTIDOS O SUAVES"},
 +    {"KEEP A HELD TO TURN PAGES", "MANTÉN A PARA PASAR PÁGINA"},
 +    {"ON", "SÍ"},
@@ -6811,16 +7093,23 @@ index e7f2c48..d96c6b1 100644
          return NULL;
      for (size_t i = 0; i < sizeof(kEs) / sizeof(kEs[0]); i++)
          if (!strcmp(kEs[i][0], en))
-@@ -131,7 +358,7 @@ static const char *Translate(const char *en)
+@@ -131,14 +346,7 @@ static const char *Translate(const char *en)
  }
  
  #include "iog_inventory.h"
 -void SnesRa_SetBlocked(const char *why);
+-static void ActJewels(void *ud)
+-{
+-    (void)ud;
+-    if (IogInventoryAllRedJewels() >= 0)
+-        SnesRa_SetBlocked("cheats are on");
+-}
+-
 +#include "snes_ra.h"
- static void ActJewels(void *ud)
+ int IogCompletionPercent(void);
+ static void CompletionText(void *ud, int v, char *out, size_t cap)
  {
-     (void)ud;
-@@ -148,6 +375,67 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
+@@ -148,6 +356,60 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
      else snprintf(out, cap, "%d%%", pct);
  }
  
@@ -6850,7 +7139,6 @@ index e7f2c48..d96c6b1 100644
 +    it->choices = names; it->count = n;
 +    return it;
 +}
-+static void ActJewels(void *ud);
 +static void CompletionText(void *ud, int v, char *out, size_t cap);
 +
 +void IogMenuInstall(void)
@@ -6874,12 +7162,6 @@ index e7f2c48..d96c6b1 100644
 +    AddChoice("SECOND SCREEN", "DUAL: BESIDE IT, FLIP: TURNED", LayoutGet, LayoutSet, kLayouts, 4);
 +    Add(kQm_Toggle, "MSU-1 SOUNDTRACK", "PLAYS A MUSIC PACK", MsuGet, MsuSet)->restart = 1;
 +    Add(kQm_Info, "GAME COMPLETED", "", NULL, NULL)->value_text = CompletionText;
-+    Add(kQm_Header, "CHEATS", "", NULL, NULL);
-+    static const char *const kCheat[] = {"INFINITE HP", "DP 99", "STATS BOOST"};
-+    static const char *const kCheatHelp[] = {"HP IS ALWAYS FULL", "NEVER LESS THAN 99 DP", "HIGH STRENGTH, DEFENCE AND HP"};
-+    for (int i = 0; i < 3; i++) Add(kQm_Toggle, kCheat[i], kCheatHelp[i], CheatGet, CheatSet)->ud = (void *)(intptr_t)i;
-+    QmItem *j = Add(kQm_Action, "ALL 50 RED JEWELS", "PUTS THEM INTO YOUR BAG", NULL, NULL);
-+    j->action = ActJewels; j->confirm = 1;
 +    Add(kQm_Header, "TESTING MODE", "", NULL, NULL);
 +    Add(kQm_Toggle, "GOD MODE", "NO DAMAGE AND NO DEATH", GodGet, GodSet);
 +    Qm_Install(&g_menu);
@@ -6888,8 +7170,34 @@ index e7f2c48..d96c6b1 100644
  void IogSettingsInstall(void)
  {
      snes_ui_set_translator(Translate);
+@@ -199,25 +461,4 @@ void IogSettingsInstall(void)
+         it.restart = 1;
+         snes_settings_menu_add(&it);
+     }
+-
+-    static const char *const kCheatLabels[] = {"INFINITE HP", "DP 99", "STATS BOOST"};
+-    memset(&it, 0, sizeof(it));
+-    it.kind = kSnesSetting_Header;
+-    it.label = "CHEATS (ACHIEVEMENTS OFF)";
+-    snes_settings_menu_add(&it);
+-    for (int i = 0; i < 3; i++) {
+-        memset(&it, 0, sizeof(it));
+-        it.kind = kSnesSetting_Toggle;
+-        it.label = kCheatLabels[i];
+-        it.get = CheatGet;
+-        it.set = CheatSet;
+-        it.ud = (void *)(intptr_t)i;
+-        snes_settings_menu_add(&it);
+-    }
+-    memset(&it, 0, sizeof(it));
+-    it.kind = kSnesSetting_Action;
+-    it.label = "ALL 50 RED JEWELS";
+-    it.action = ActJewels;
+-    it.confirm = 1;
+-    snes_settings_menu_add(&it);
+ }
 diff --git a/src/iog_widescreen.c b/src/iog_widescreen.c
-index cb9b149..d1858df 100644
+index cb9b149..d6db345 100644
 --- a/src/iog_widescreen.c
 +++ b/src/iog_widescreen.c
 @@ -16,6 +16,7 @@
@@ -6908,10 +7216,11 @@ index cb9b149..d1858df 100644
  
  /* WRAM (GaiaLabs RAM map). */
  enum {
-@@ -57,24 +59,56 @@ static int Clamp(int v, int lo, int hi)
+@@ -57,24 +59,60 @@ static int Clamp(int v, int lo, int hi)
      return v < lo ? lo : v > hi ? hi : v;
  }
  
++static int s_pad_l, s_pad_r;         /* columns at both ends with nothing of the room in them */
 +static int g_side_l, g_side_r;       /* columns shown beside the 256 px picture in the last frame */
 +
  void IogWidescreenBeginFrame(void)
@@ -6945,7 +7254,10 @@ index cb9b149..d1858df 100644
 +    /* The wide picture stops at the room's end, as the game's own does: what one side lacks is shown on the other, and a room
 +     * narrower than the picture stands still in its middle. Sprite places have nine bits: with more than 240 columns in all
 +     * both ends of the picture could not be told apart, so a wider one keeps the fixed centre. */
-+    const int span = 2 * budget, in_l = Clamp(cam - first, 0, 4096), in_r = Clamp(last - (cam + 256), 0, 4096);
++    /* The hall of the jeweller's mansion is a map of 256 columns with the camera standing beside it: what the tiles around hold is
++     * left from the map before. Nothing is known about the sides then, so there are none. */
++    const int beside = cam < -kShake || cam + 256 > bounds + kShake;
++    const int span = 2 * budget, in_l = beside ? 0 : Clamp(cam - first, 0, 4096), in_r = beside ? 0 : Clamp(last - (cam + 256), 0, 4096);
 +    int left = in_l < budget ? in_l : budget, right = in_r < budget ? in_r : budget, origin = budget;
 +    if (span <= 240 && (g_ppu->bgmode & 7) != 7) {
 +        if (in_l + in_r >= span) {
@@ -6970,7 +7282,7 @@ index cb9b149..d1858df 100644
       * anchor its outer groups to the widened edges. Only while the HUD is
       * really there, so title, file select, menus and the prologue keep their
       * BG3 layout. Keyed on the DP ornament (row 1: $0EF at columns 11 and 20,
-@@ -84,23 +118,37 @@ void IogWidescreenBeginFrame(void)
+@@ -84,23 +122,38 @@ void IogWidescreenBeginFrame(void)
      const uint16_t *row1 = map + 32;
      if ((row1[11] & 0x3ff) == 0x0EF && (row1[20] & 0x3ff) == 0x0EF &&
          (row1[15] & 0x3ff) == 0x01E) {
@@ -7000,6 +7312,7 @@ index cb9b149..d1858df 100644
       * it would keep an older frame's pixels, so blank it first. */
 -    if (g_ppu->renderBuffer && (left < budget || right < budget)) {
 +    const int pad_l = origin - left, pad_r = span - origin - right;
++    s_pad_l = pad_l; s_pad_r = pad_r;
 +    if (g_ppu->renderBuffer && (pad_l > 0 || pad_r > 0)) {
          for (int y = 0; y < 240; y++) {
              uint32_t *line = (uint32_t *)&g_ppu->renderBuffer[(size_t)y * g_ppu->renderPitch];
@@ -7014,18 +7327,51 @@ index cb9b149..d1858df 100644
          }
      }
      if (getenv("IOG_WS_LOG"))
-@@ -109,6 +157,121 @@ void IogWidescreenBeginFrame(void)
+@@ -109,6 +162,154 @@ void IogWidescreenBeginFrame(void)
                  g_ppu->extraLeftCur, g_ppu->extraRightCur);
  }
  
 +/* The last visible row of a room's end belongs to what comes below it on the map, a grey line along the bottom of the Inca
 + * ruins. A television did not show it. In the wide picture the row above it is shown twice instead. */
++static void DarkSurroundings(const Ppu *p);
 +void IogWidescreenLastRow(void)
 +{
 +    const Ppu *p = g_ppu;
 +    if (!p || !p->renderBuffer || p->extraLeftRight <= 0) return;
++    DarkSurroundings(p);
 +    memcpy(p->renderBuffer + (size_t)223 * p->renderPitch, p->renderBuffer + (size_t)222 * p->renderPitch,
 +           sizeof(uint32_t) * (size_t)(256 + 2 * p->extraLeftRight));
++}
++
++/* A room narrower than the picture leaves the ends black. Where what surrounds the room is not black but another dark colour
++ * (Ishtar's studio, the houses of Watermia, the Room of Hope), the room ended in an edge that is not in the game. There the ends
++ * take the colour of the room's outermost columns, row by row. Only dark and even ones: a sky, the sea or a pillar stays as it
++ * is. Not from the rows of the status line, which lies over the ends, and a figure that walks past the edge changes nothing. */
++static void DarkSurroundings(const Ppu *p)
++{
++    enum { kTop = 44, kRows = 223, kLook = 6, kDark = 64 };
++    const int width = 256 + 2 * p->extraLeftRight;
++    for (int side = 0; side < 2; side++) {
++        const int pad = side ? s_pad_r : s_pad_l;
++        uint32_t colour[kRows];
++        int good = 0, known = -1;
++        if (pad <= 0 || pad >= width / 2) continue;
++        for (int y = kTop; y < kRows; y++) {
++            const uint32_t *line = (const uint32_t *)&p->renderBuffer[(size_t)y * p->renderPitch] + (side ? width - pad - kLook : pad);
++            const uint32_t c = line[side ? kLook - 1 : 0] & 0xFFFFFF;
++            int even = (c & 255) <= kDark && (c >> 8 & 255) <= kDark && (c >> 16) <= kDark;
++            for (int i = 0; i < kLook && even; i++) even = (line[i] & 0xFFFFFF) == c;
++            good += even;
++            colour[y] = even ? c : known >= 0 ? colour[y - 1] : 0xFFFFFFFF;
++            if (even && known < 0) { known = y; for (int k = kTop; k < y; k++) colour[k] = c; }
++        }
++        if (known < 0 || good * 4 < (kRows - kTop) * 3) continue;
++        for (int y = 0; y < kRows; y++) {
++            uint32_t *line = (uint32_t *)&p->renderBuffer[(size_t)y * p->renderPitch] + (side ? width - pad : 0);
++            const uint32_t c = colour[y < kTop ? kTop : y];
++            if (c) for (int x = 0; x < pad; x++) if (!(line[x] & 0xFFFFFF)) line[x] |= c;
++        }
++    }
 +}
 +
 +/* ---- margin tiles ----------------------------------------------------------
@@ -7136,7 +7482,7 @@ index cb9b149..d1858df 100644
  /* ---- sprite culling --------------------------------------------------------
   *
   * Two routines of bank $03 drop what lies outside the native 256 columns.
-@@ -125,8 +288,9 @@ void IogWidescreenBeginFrame(void)
+@@ -125,8 +326,9 @@ void IogWidescreenBeginFrame(void)
   *    limit and bias grow by the margin so pieces in the margins get their
   *    9-bit X instead of being parked at $E080. Same for the player path.
   *  - Extra sprite list ($7F:3100, $C797): x - camera < $0110; widening the
@@ -7148,7 +7494,7 @@ index cb9b149..d1858df 100644
   *
   * Nothing is patched while the margin is 0 (4:3 is untouched). */
  enum { kWramCullCamera = 0x1E00 };   /* spare word, never used by the game */
-@@ -134,26 +298,28 @@ enum { kWramCullCamera = 0x1E00 };   /* spare word, never used by the game */
+@@ -134,26 +336,28 @@ enum { kWramCullCamera = 0x1E00 };   /* spare word, never used by the game */
  typedef struct CullSite {
      uint32_t offset;
      uint16_t stock;
@@ -7187,7 +7533,7 @@ index cb9b149..d1858df 100644
          return;
      if (!g_cull_margin) {
          for (int i = 0; i < kNumCullSites; i++) {
-@@ -169,23 +335,41 @@ static void PatchCull(int margin)
+@@ -169,23 +373,41 @@ static void PatchCull(int margin)
          const CullSite *c = &kCullSites[i];
          uint16_t v = !margin ? c->stock
                     : c->camera ? kWramCullCamera
@@ -7424,7 +7770,7 @@ index 0000000..a2bd2a0
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..de7ecb4
+index 0000000..f9f59a7
 --- /dev/null
 +++ b/src/quintet_menu.c
 @@ -0,0 +1,1434 @@
@@ -7687,7 +8033,7 @@ index 0000000..de7ecb4
 + * GOD MODE comes again when the menu closes if it was cut short. */
 +static void HintOver(void) {
 +  if (s_hint < 90) s_hint = 90;
-+  if (s_god_said && (Uint32)SDL_GetTicks() - s_god_said < 5000) s_hint = 479;
++  if (s_god_said && (int32_t)(SDL_GetTicks() - s_god_said) < 5000) s_hint = 479;
 +  s_god_said = 0;
 +  snes_osd_push(" ", 1);
 +}
@@ -8805,7 +9151,7 @@ index 0000000..de7ecb4
 +  const uint32_t now = SDL_GetTicks();
 +  double r, mid;
 +  if (!G || !HasTouch() || !ButtonPlace(w, h, &r, &mid) || hypot(x - mid, y - mid) > 1.2 * r) return 0;
-+  if (last && now - last < 250) return 1;                    /* a Steam Deck may send one touch twice */
++  if (last && (int32_t)(now - last) < 250) return 1;                    /* a Steam Deck may send one touch twice */
 +  last = now | 1;
 +  if (!Qm_ButtonState()) { Qm_ButtonPeek(); return 1; }
 +  if (!M.open) return 2;

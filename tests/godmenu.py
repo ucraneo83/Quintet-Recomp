@@ -1,7 +1,7 @@
 """The GOD MODE row: open GAME OPTIONS, go down to it, switch it on, look at the picture and at the stored setting; a second start must keep it.
 python3 godmenu.py OUT.png   (WSL, needs qt.py's saves and the programs in build-rc)"""
 import sys,re; import qt; from PIL import Image
-ROWS={'sb':2,'iog':12,'tn':1}          # presses of DOWN from the first row to GOD MODE; headings are skipped
+ROWS={'sb':2,'iog':8,'tn':1}          # presses of DOWN from the first row to GOD MODE; headings are skipped
 def go(g):
     f=qt.seed(g); out=[]
     for tag,script in (('god','DDDDDA.s'+'D'*ROWS[g]+'.sA.s'),('god2','DDDDDA.'+'D'*ROWS[g]+'.s')):

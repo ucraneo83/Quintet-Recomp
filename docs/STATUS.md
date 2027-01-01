@@ -395,3 +395,13 @@ All from the maintainer's play on a phone with rc32:
 - New test `play/film.py`: a whole recorded playthrough again in the wide picture, filming text boxes and bosses.
 - Illusion of Gaia's whole recorded playthrough in the wide picture (`play/film.py iog 2`): 48 of 57 stages exactly in step with the recording, 311 pictures of text boxes in 143 places looked at, no fault. Rooms one screen wide keep black sides, also where their own surroundings are not quite black (to be made nicer).
 - New test `play/jewels.py`: fetches Illusion of Gaia's 50 Red Jewels one by one (still running).
+
+## Release rc39 (Soul Blazer build 36, Illusion of Gaia build 32, Terranigma build 31)
+- Soul Blazer, the sunset of the ending: Lisa stood at the edge of the wide picture before her entrance, without eyes and mouth (the game draws them when she comes). That scene is shown in 4:3.
+- Illusion of Gaia, the hall of the jeweller's mansion: the wide picture showed a piece of the map before at the left, because the camera stands beside the map there. No sides where nothing is known about them.
+- Illusion of Gaia, small dark rooms: the ends take the colour of what surrounds the room, row by row, where it is dark and even.
+- Terranigma: at a room's end the eight columns the original covers showed a sliver of the next room in the inn of Louran; the colour beside them goes on over them (`HiddenColumns`).
+- Illusion of Gaia: the four cheats in GAME OPTIONS (INFINITE HP, DP 99, STATS BOOST, ALL 50 RED JEWELS) are taken out, with their mods package. Their plugin names stay known and do nothing, because an unknown name in an old mods folder would keep the game from starting (`tests/oldcheats.py`). God mode stays.
+- Windows: Direct3D 9 is no longer offered, and SDL's own renderer begins with Direct3D 11 (black window with some old drivers; the third way, OpenGL that does not start, found by ActRaiser 2).
+- Optional content of Illusion of Gaia, by script on our version (`play/jewels.py`, `play/mansion.py`): all six rewards of the jeweller, his mansion and Solid Arm; 43 of the 50 Red Jewels fetched at their own places, among them the fisherman's, who pulls it up once in about thirty visits to the cave. Missing: a chest in the castle's well, one in the pyramid, Seth on the burning ship, Ann's apples in Euro, Luke's house after Euro, and the two of Snake Panic.
+- Films of whole recordings in the wide picture: Illusion of Gaia 143 places with text boxes and all seven bosses; Soul Blazer the beginning of every stage; Terranigma the beginning of 67 of its 120 stages so far (88 + 59 pictures, one fault: Louran).

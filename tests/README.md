@@ -23,12 +23,15 @@ Good places to start:
 | `play/credits.py` | staff roll in the wide picture: names must not be cut up at the top (`prep`, then `check`) |
 | `play/iogplay.py`, `play/iog.py` | the same for Illusion of Gaia. 58 stages from New Game to THE END, played through in the emulator and in our program (the hero's HP is refilled, nothing else is changed) |
 | `stick6.py` | the stick code cut out of the source, driven by an inexact thumb: how easily a diagonal is reached, how often a straight walk goes wrong (`babel` or `tnrecomp`) |
+| `play/jewels.py` | Illusion of Gaia: fetches the 50 Red Jewels one by one from the nearest saved places, or along the recorded playthrough (`along`) |
+| `play/mansion.py` | Illusion of Gaia: the jeweller's rewards, his mansion and its boss |
 | `play/film.py` | a whole recorded playthrough once more in a wide shape: pictures of text boxes and strong enemies in every place, and whether the recording stays in step |
 | `play/stickrun.py` | Illusion of Gaia running, a simulated controller pushed at 22 angles: which directions does the game get? Build 13 fails at four of them |
 | `dz5.py` | the dead zone after the update: 40 % gives way to 30 % unless the player chose it |
 | `play/statejump.py` | a save state loaded after playing on for two minutes: no standstill, same sound memory as without loading |
 | `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
 | `play/god.py` | God mode: a walk among enemies with it off and on; off against an older build |
+| `oldcheats.py` | Illusion of Gaia: the four cheats are gone, and one left on by an older version is ignored, with and without its mods folder |
 | `godmenu.py` | the GOD MODE row in the menu, and that it is kept |
 | `suspend.py` | the program put to sleep for 20 seconds and woken, as on a Steam Deck: pace, picture, sound |
 | `rombytes.py` | looks for pieces of the ROMs in the packages |
