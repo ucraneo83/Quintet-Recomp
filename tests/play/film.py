@@ -29,6 +29,7 @@ def see(leg):
     if want:
         h=np.frombuffer(p.m,np.uint32,4,44); _,w,hh,pt=map(int,h); i=Image.fromarray(np.ascontiguousarray(p.a[OP:OP+pt*hh].reshape(hh,w,4)[:,:,2::-1]))
         for f in want: i.save(f); N+=1
+        see.top=max(getattr(see,'top',0),w)
         want.clear()
     for kind,on in ((('foe',bool(place() in ROOMS and s.foes())),) if ROOMS else (('box',s.boxed()),('boss',boss()))):
         if not on: see.was[kind]=0; continue
@@ -57,6 +58,7 @@ for j in range(i0,i1+1):
     for x in ('.sav','.json'): shutil.copy(SRC+L[j]+x,p.d+'/st/x'+x)
     p.load('x'); p.hist=[]; there=(place(),s.pos); ok=here==there; drift.append(not ok)
     print(L[j],p.f-f,'pictures of the game,',round(time.time()-t),'s,',N-was,'kept,','in step' if ok else f'elsewhere: {here} instead of {there}',flush=True)
+if a!=1 and N and see.top<=256: p.quit(); sys.exit('FAULT: the picture is never wider than 256, nothing was tested')
 p.quit(); F=sorted(glob.glob(out+('/*_foe_*.png' if ROOMS else '/*_bo*.png')),key=os.path.getmtime)
 for k in range(0,len(F),20):
     I=[Image.open(f) for f in F[k:k+20]]; w=max(i.width for i in I)+4; S=Image.new('RGB',(4*w,5*238),(90,0,90)); D=ImageDraw.Draw(S)

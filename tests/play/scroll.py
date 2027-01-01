@@ -18,11 +18,11 @@ def step(a,b,m):          # the step of the background between two pictures
     best=min((off(a,b,dx,dy,m+16,m+240,skip=5)+.0005*(abs(dx)+abs(dy)),dx,dy) for dx in range(-6,7) for dy in range(-6,7) if not(dx and dy)); return best[1:]
 S={}; bad=0; OLD={}
 for a,name in SH:
-    p=Play(g,f'scroll_{g}_{a}',files=shapefiles(g,a)); os.makedirs(p.d+'/st',exist_ok=True); p.run('',300); seen=moved=0
+    p=Play(g,f'scroll_{g}_{a}',files=shapefiles(g,a)); os.makedirs(p.d+'/st',exist_ok=True); p.run('',300); seen=moved=top=0
     for n in names:
         for d in ('left','right','up','down'):
             for x in ('.sav','.json'): shutil.copy(f'{H}/play/run/{SRC}/st/{n}{x}',p.d+'/st/x'+x)
-            p.load('x'); p.run('',30); I=[p.pic(d,1) for _ in range(N)]; V=[gray(i) for i in I]; w=V[0].shape[1]; m=(w-256)//2; T=[]; worst=(0,0,'')
+            p.load('x'); p.run('',30); I=[p.pic(d,1) for _ in range(N)]; V=[gray(i) for i in I]; w=V[0].shape[1]; top=max(top,w); m=(w-256)//2; T=[]; worst=(0,0,'')
             if a==1: OLD[n,d]=[v.astype(np.int32) for v in V]
             O_=[origin(v,o) for v,o in zip(V,OLD[n,d])]; C=[v[:,o:o+256] for v,o in zip(V,O_)]
             for k in range(1,N):
@@ -38,6 +38,7 @@ for a,name in SH:
                 bad+=1; k=worst[1]; J=I[max(0,k-1):k+2]; W=sum(i.shape[1]+4 for i in J); o=Image.new('RGB',(W,224),(255,0,255)); x=0
                 for i in J: o.paste(Image.fromarray(np.ascontiguousarray(i)),(x,0)); x+=i.shape[1]+4
                 o.save(f'{out}/{name}_{n}_{d}_{worst[2]}.png'); print(f'{name} {n} {d}: the {worst[2]} margin does not follow, {worst[0]:.0%} more dots than the middle, picture {k}',flush=True)
+    if a!=1 and top<=256: sys.exit(f'FAULT {name}: the picture is never wider than 256, nothing was tested')
     p.quit(); print(name,seen,'walks,',moved,'pictures that moved',flush=True)
 for (n,d,a),T in S.items():
     if a!=1 and T!=S[n,d,1]:

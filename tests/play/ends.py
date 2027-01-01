@@ -65,6 +65,7 @@ if what in('both','look'):
         p.quit(); pickle.dump((mark,bad-was,{k:v for k,v in I.items() if k[1]==a},{k:v for k,v in M.items() if k[1]==a}),open(kept+'.new','wb')); os.replace(kept+'.new',kept)
     ends=0
     for a,sh in SH[1:]:
+        if max(i.shape[1] for n in names for i in I[n,a])<=256: sys.exit(f'FAULT {sh}: the picture is never wider than 256, nothing was tested')
         rows=[]
         for n in names:
             c=[]
