@@ -568,6 +568,8 @@ int Update_Restart(void) {
   alarm(0);          /* a clock for the end of this program would go on in the next */
   signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL);
   for (int fd = 3; fd < 256; fd++) fcntl(fd, F_SETFD, FD_CLOEXEC);
+  /* this program's messages may go to its log file: the next one opens its own, and would take this for somebody who reads along */
+  for (int fd = 1; fd < 3; fd++) { struct stat st; const int none = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) ? open("/dev/null", O_WRONLY) : -1; if (none >= 0) { dup2(none, fd); close(none); } }
   execv(U.exe, a);
 #endif
   return 0;
