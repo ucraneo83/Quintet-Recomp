@@ -8,7 +8,7 @@ src=open(R+'/shared/start_screen.c',encoding='utf-8').read(); a='strncmp(path, "
 open(O+'/start_screen.c','w').write(src.replace(a,f'strncmp(path, "{O}/run/media/", {len(O)+11})').replace('"/proc/mounts"',f'"{O}/mounts"'))
 inc=[f'-I{R}/shared',f'-I{N}',f'-I{N}/desktop']+[f'-I{os.path.dirname(x)}' for x in glob.glob(H+'/tnrecomp/snesrecomp/runner/**/host_api.h',recursive=True)]; c=lambda x:subprocess.run(['sdl2-config',x],capture_output=True,text=True).stdout.split()
 open(O+'/stub.c','w').write('#include <stdint.h>\n#include "keep_place.h"\nvoid KeepPlace_Game(uint32_t c,const char*v){(void)c;(void)v;}\nint KeepPlace_There(void){return 0;}\nvoid KeepPlace_Take(int t){(void)t;}\nint Qm_TouchScreen(void){return 0;}\n')
-b=subprocess.run(['gcc','-O1','-g','-fsanitize=address,undefined','-w','-DROM_ZIP_CRC=0x974523FFu','-DSNESRECOMP_SDL3=0',*inc,*c('--cflags'),O+'/start_screen.c',R+'/shared/save_files.c',N+'/snes_overlay_draw.c',R+'/tests/start_unit.c',O+'/stub.c','-o',O+'/u',*c('--libs')],capture_output=True,text=True)
+b=subprocess.run(['gcc','-O1','-g','-fsanitize=address,undefined','-w','-DROM_ZIP_CRC=0x974523FFu','-DSNESRECOMP_SDL3=0',*inc,*c('--cflags'),O+'/start_screen.c',R+'/shared/save_files.c',N+'/snes_overlay_draw.c',R+'/shared/update.c',R+'/tests/start_unit.c',O+'/stub.c','-o',O+'/u',*c('--libs')],capture_output=True,text=True)
 if b.returncode: print(b.stderr[-1500:]); sys.exit(1)
 bad=0
 def go(name,script,want,start=None,home=home):

@@ -7,12 +7,13 @@
 #include "quintet_menu.h"          /* QmPalette */
 typedef struct StartGame {
   const char *title;                 /* TERRANIGMA */
-  const char *version;               /* 0.2.0-rc23, small in the corner */
+  const char *version;               /* 1.3.0, small in the corner */
   const char *rom_name;              /* Terranigma (Europe, English) */
   uint32_t rom_crc;                  /* CRC-32 of the ROM without a copier's 512 bytes; the same as ROM_ZIP_CRC */
   uint32_t label, stripe;            /* the cartridge's colours, 0xRRGGBB */
   const QmPalette *palette;
   const char *(*translate)(const char *english);
+  const char *repo, *package;        /* CHECK FOR UPDATE: "owner/name" on GitHub, public, and how its files begin ("SoulBlazer" for SoulBlazer-SteamDeck.tar.gz); NULL: no such line */
 } StartGame;
 enum { kStart_NoWindow = -1, kStart_Quit = 0, kStart_Play = 1 };
 /* first: the ROM known so far, or NULL. rom: the one chosen, checked by its checksum. */

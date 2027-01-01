@@ -19,6 +19,7 @@
 #include "start_screen.h"
 #include "keep_place.h"
 #include "ui_buttons.h"
+#include "update.h"
 
 #ifdef __ANDROID__
 void StartScreen_AndroidPick(void);                    /* quintet_android.c */
@@ -28,7 +29,7 @@ void StartScreen_AndroidGive(const char *file, const char *name);          /* th
 enum { kMaxW = 600, kMaxH = 640, kNames = 2000, kPath = 1024 };
 typedef struct { char name[256]; int dir; } Entry;          /* dir: 0 a file, 1 a folder, kUp and kDrives the two lines above them */
 enum { kUp = 2, kDrives = 3, kPlaces = 24 };
-enum { P_START, P_FILES, P_SAVES, P_CHOOSE, P_GAME, P_USE, P_SLOT, P_ASK, P_DONE };          /* the lines, a list of files; saves: what to do, which ones, the questions of an import, how it went */
+enum { P_START, P_FILES, P_SAVES, P_CHOOSE, P_GAME, P_USE, P_SLOT, P_ASK, P_DONE, P_UPDATE };          /* the lines, a list of files; saves: what to do, which ones, the questions of an import, how it went */
 static uint32_t C[kMaxW * kMaxH];
 static struct {
   const StartGame *g;
@@ -40,6 +41,7 @@ static struct {
   int touch, cx;                     /* made for fingers; the middle and width of the column being drawn */
   const char *note; int bad;         /* what just happened; bad: it went wrong */
   int quit, play, goon;              /* goon: there is a place to go on from (keep_place.h), the line CONTINUE */
+  int can, again;                    /* there is something to update from; the new program is to be started */
   int saves;                         /* the list of files is for saves, not for the ROM; 2: the phone is storing an export */
   int line;                          /* the line on the pages of the saves */
   SaveFile have[kSaveMax]; unsigned char want[kSaveMax]; int haves;
@@ -127,9 +129,10 @@ static const char *Fit(const char *s, int chars, int end) {
   return o;
 }
 static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
-enum { L_GOON, L_PLAY, L_ROM, L_SAVES, L_EXIT, L_SKIP, L_OK, L_N };
+enum { L_GOON, L_PLAY, L_ROM, L_SAVES, L_UPDATE, L_EXIT, L_SKIP, L_N };          /* what A and B do is set in the game: CONTROLS, MENU ACCEPTS */
+static int Gone(int l) { return (l == L_GOON && !S.goon) || (l == L_UPDATE && !S.can); }
 static void DrawStart(void) {
-  const int n = L_N - !S.goon;
+  const int n = L_N - !S.goon - !S.can;
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
   const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
@@ -150,15 +153,13 @@ static void DrawStart(void) {
   int y = side ? 16 + down + (step - 8) / 2 : top + 125 + (step - 8) / 2;
   const int left = S.cx;
   if (side) S.cx = S.w - 124;
-  S.row_y[L_GOON] = -99;
-  if (S.goon) Row(L_GOON, y, "CONTINUE", S.state == 1, -1);
-  y += S.goon ? step : 0;
-  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
-  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-  Row(L_SAVES, y + step * 2, "EXPORT / IMPORT SAVES", 1, -1);
-  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
-  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
+  static const char *const name[L_N] = { "CONTINUE", "PLAY", "CHOOSE ROM", "EXPORT / IMPORT SAVES", "CHECK FOR UPDATE", "EXIT GAME", "SKIP THIS SCREEN NEXT TIME" };
+  for (int i = 0; i < L_N; i++) {
+    S.row_y[i] = -99;
+    if (Gone(i)) continue;
+    Row(i, y, name[i], i > L_PLAY || S.state == 1, i == L_SKIP ? UiButtons_SkipStart() : -1);
+    y += step;
+  }
   S.cx = left;
 #ifdef __ANDROID__
   Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -403,6 +404,86 @@ static void SaveBack(void) {
   else SavesPage();
 }
 
+/* ── The update (update.h) ── */
+enum { D_ASK, D_TAKE, D_STOP, D_AGAIN, D_RESTART, D_BACK };
+static int UpdateLines(const UpdateInfo *u, int does[2]) {
+  switch (u->state) {
+  case kUp_Asking: case kUp_Loading: does[0] = D_STOP; return 1;
+  case kUp_There: does[0] = D_TAKE; does[1] = D_BACK; return 2;
+  case kUp_NoAnswer: does[0] = D_ASK; does[1] = D_BACK; return 2;
+  case kUp_Failed: does[0] = D_TAKE; does[1] = D_BACK; return 2;
+  case kUp_Installing: return 0;
+#ifndef __ANDROID__
+  case kUp_Done: does[0] = D_RESTART; return 1;
+#endif
+  default: does[0] = D_BACK; return 1;
+  }
+}
+static void DrawUpdate(void) {
+  const QmPalette *p = S.g->palette;
+  const int chars = S.w / 8 - 2, pitch = S.touch ? 30 : 14;
+  UpdateInfo u;
+  char b[120];
+  int does[2], y = 34, bar = 0;
+  Update_Look(&u);
+  const int n = UpdateLines(&u, does);
+  S.cx = S.w / 2;
+  Mid(8, Tr("UPDATE"), Col(p->title), 1);
+#define LINE(s, c) (Mid(y, Fit(s, chars, 0), Col(c), 1), y += 13)
+  switch (u.state) {
+  case kUp_Latest: snprintf(b, sizeof b, "v%s %s", S.g->version, Tr("IS THE LATEST")); LINE(b, p->on); break;
+  case kUp_There:
+    snprintf(b, sizeof b, "v%s %s", u.version, Tr("IS THERE")); LINE(b, p->on);
+    snprintf(b, sizeof b, "%s v%s", Tr("YOU HAVE"), S.g->version); LINE(b, p->dim); y += 5;
+    for (int i = 0; i < 4; i++) if (u.news[i][0]) LINE(u.news[i], p->text);
+    LINE(Tr("SAVES, SETTINGS AND ROM STAY"), p->dim); break;
+  case kUp_NoAnswer: LINE(Tr(u.why), p->alarm); LINE(Tr("THE GAME STARTS WITHOUT IT"), p->dim); break;
+  case kUp_Loading: snprintf(b, sizeof b, "%s v%s", Tr("FETCHING"), u.version); LINE(b, p->text); bar = 1; break;
+  case kUp_Installing: LINE(Tr("CHECKING AND REPLACING"), p->text); LINE(Tr("PLEASE WAIT"), p->dim); break;
+  case kUp_Done: snprintf(b, sizeof b, "%s v%s", Tr("UPDATED TO"), u.version);
+#ifdef __ANDROID__
+    LINE(Tr("THE PHONE ASKS YOU NOW"), p->on);
+#else
+    LINE(b, p->on);
+#endif
+    break;
+  case kUp_Failed: LINE(Tr(u.why), p->alarm); LINE(Tr("NOTHING WAS CHANGED"), p->text); break;
+  default: LINE(Tr("ASKING GITHUB"), p->text); break;
+  }
+#undef LINE
+  if (bar) {
+    const int w = SDL_min(240, S.w - 24), x = S.cx - w / 2;
+    Box(x, y + 2, w, 12, Col(p->mid));
+    if (u.size > 0) Fill(x + 2, y + 4, (int)((int64_t)(w - 4) * SDL_min(u.got, u.size) / u.size), 8, Col(p->value));
+    y += 20;
+    snprintf(b, sizeof b, "%ld.%ld / %ld.%ld MB", u.got / 1000000, u.got / 100000 % 10, u.size / 1000000, u.size / 100000 % 10); Mid(y, b, Col(p->dim), 1); y += 13;
+  }
+  y += 10;
+  S.row_h = pitch - 2; S.rows = 0; S.top = 0;
+  S.line = n ? SDL_clamp(S.line, 0, n - 1) : 0;
+  for (int i = 0; i < n; i++, y += pitch) {
+    if (does[i] == D_TAKE && u.state == kUp_There) snprintf(b, sizeof b, "%s (%ld.%ld MB)", Tr("UPDATE NOW"), u.size / 1000000, u.size / 100000 % 10);
+    else snprintf(b, sizeof b, "%s", does[i] == D_STOP ? "STOP" : does[i] == D_RESTART ? "RESTART" : does[i] == D_BACK ? (u.state == kUp_There ? "NOT NOW" : "BACK") : "TRY AGAIN");
+    const int was = S.sel;
+    S.sel = i == S.line ? i : -1; Row(i, y + (pitch - 8) / 2, b, 1, -1); S.sel = was;
+  }
+  Mid(S.h - 12, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
+}
+static void UpdateDo(int back) {
+  UpdateInfo u;
+  int does[2];
+  Update_Look(&u);
+  const int n = UpdateLines(&u, does);
+  if (!n) return;          /* the files are changing places: that is over in a moment */
+  switch (back ? (does[0] == D_STOP ? D_STOP : does[0] == D_RESTART ? D_RESTART : D_BACK) : does[SDL_clamp(S.line, 0, n - 1)]) {
+  case D_ASK: Update_Ask(); break;
+  case D_TAKE: Update_Take(); S.line = 0; break;
+  case D_STOP: Update_Stop(); if (u.state == kUp_Asking) S.page = P_START; break;
+  case D_RESTART: S.again = 1; break;
+  default: S.page = P_START; break;
+  }
+}
+
 /* ── Files ── */
 static int IsRom(const char *n) {
   const size_t l = strlen(n);
@@ -594,6 +675,7 @@ static void Up(void) {
 
 /* ── What the player does ── */
 static void Accept(void) {
+  if (S.page == P_UPDATE) { UpdateDo(0); return; }
   if (S.page > P_FILES) { SaveAccept(); return; }
   if (S.page) {
     char p[kPath + 300];
@@ -617,14 +699,15 @@ static void Accept(void) {
   case L_SAVES: S.note = NULL; S.dir[0] = 0; SavesPage(); break;
   case L_EXIT: S.quit = 1; break;
   case L_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
-  case L_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
+  case L_UPDATE: S.note = NULL; S.line = 0; S.page = P_UPDATE; Update_Ask(); break;
   }
 }
-static void Back(void) { if (S.page > P_FILES) SaveBack(); else if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
+static void Back(void) { if (S.page == P_UPDATE) UpdateDo(1); else if (S.page > P_FILES) SaveBack(); else if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 static void Move(int d) {
+  if (S.page == P_UPDATE) { S.line = S.rows > 1 ? (S.line + (d > 0 ? 1 : S.rows - 1)) % S.rows : 0; return; }
   if (S.page > P_FILES) { const int n = SaveLines(); S.line = d > 1 || d < -1 ? SDL_clamp(S.line + d, 0, n - 1) : (S.line + d + n) % n; }
   else if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (S.sel == L_GOON && !S.goon);
+  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (Gone(S.sel));
 }
 /* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 static int Mine(int src) {
@@ -637,7 +720,8 @@ static void Tap(int x, int y) {
   if (!S.page && Side() && x < S.w / 2) return;          /* beside the cartridge there are no lines */
   for (int i = 0; i < S.rows; i++) if (y >= S.row_y[i] - (S.row_h - 8) / 2 && y < S.row_y[i] - (S.row_h - 8) / 2 + S.row_h) {
     if (!Mine(3)) return;
-    if (S.page > P_FILES) { if (S.top + i < SaveLines()) { S.line = S.top + i; Accept(); } }
+    if (S.page == P_UPDATE) { S.line = i; Accept(); }
+    else if (S.page > P_FILES) { if (S.top + i < SaveLines()) { S.line = S.top + i; Accept(); } }
     else if (S.page) { const int at = S.top + i; if (at < S.n) { S.at = at; Accept(); } } else { S.sel = i; Accept(); }
     return;
   }
@@ -743,6 +827,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   memset(&S, 0, sizeof S);
   S.g = g;
   KeepPlace_Game(g->rom_crc, g->version); S.goon = KeepPlace_There();
+  S.can = Update_Can(g->repo, g->package, g->version);
   UiButtons_Load();
 #ifdef __ANDROID__
   S.touch = 1;
@@ -775,7 +860,8 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
     for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
     S.sel = L_ROM;
     if (first && first[0]) { if (StartScreen_RomIsRight(g, first)) Take(first); }
-    while (!S.quit && !S.play) {
+    if (S.can) Update_Tidy();
+    while (!S.quit && !S.play && !S.again) {
       int ow, oh, cw, ch;
       SDL_Event e;
       SDL_GetRendererOutputSize(r, &ow, &oh); SDL_GetWindowSize(w, &cw, &ch);
@@ -793,7 +879,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       if (S.hold && now - S.hold_t > 450 && now - S.step_t > 170) { S.step_t = now; Move(S.hold); }
       Fill(0, 0, S.w, S.h, Col(g->palette->bg));
       for (int y = 0; y < S.h; y += 2) Fill(0, y, S.w, 1, Col(g->palette->stripe));
-      if (S.page > P_FILES) DrawSaves(); else if (S.page) DrawFiles(); else DrawStart();
+      if (S.page == P_UPDATE) DrawUpdate(); else if (S.page > P_FILES) DrawSaves(); else if (S.page) DrawFiles(); else DrawStart();
       if (!t || tw != S.w || th != S.h) {
         if (t) SDL_DestroyTexture(t);
         t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, S.w, S.h); tw = S.w; th = S.h;
@@ -830,5 +916,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   if (r) SDL_DestroyRenderer(r);
   if (w) SDL_DestroyWindow(w);
   free(S.e); SaveFiles_Free(&S.bag);
+  Update_Leave();
+  if (S.again) { SDL_Quit(); Update_Restart(); }          /* goes on as the new program */
   return result;
 }

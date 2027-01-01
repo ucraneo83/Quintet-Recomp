@@ -64,6 +64,43 @@ int StartScreen_AndroidPicked(const char **path, const char **name) {
   *path = s_path; *name = s_name;
   return 1;
 }
+/* The update (update.c, Update.java). The class is looked for through the activity: this thread is not one of Java's own. */
+int Update_AndroidStopped(void);
+void Update_AndroidGot(long got);
+static jclass UpdateClass(JNIEnv *env, jobject game) {
+  jclass cls = (*env)->GetObjectClass(env, game), loader = (*env)->FindClass(env, "java/lang/ClassLoader");
+  jobject l = (*env)->CallObjectMethod(env, game, (*env)->GetMethodID(env, cls, "getClassLoader", "()Ljava/lang/ClassLoader;"));
+  jstring n = (*env)->NewStringUTF(env, "io.github.ucraneo83.quintet.Update");
+  jclass u = (jclass)(*env)->CallObjectMethod(env, l, (*env)->GetMethodID(env, loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;"), n);
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); u = NULL; }
+  return u;
+}
+int Update_AndroidFetch(const char *url, const char *to, long max, int ask) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  int r = 0;
+  if ((*env)->PushLocalFrame(env, 16)) return 0;
+  jclass u = UpdateClass(env, (jobject)SDL_AndroidGetActivity());
+  if (u) r = (*env)->CallStaticIntMethod(env, u, (*env)->GetStaticMethodID(env, u, "fetch", "(Ljava/lang/String;Ljava/lang/String;JZ)I"), (*env)->NewStringUTF(env, url), (*env)->NewStringUTF(env, to), (jlong)max, (jboolean)(ask != 0));
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); r = 0; }
+  (*env)->PopLocalFrame(env, NULL);
+  return r;
+}
+int Update_AndroidInstall(const char *apk) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  int r = 0;
+  if ((*env)->PushLocalFrame(env, 16)) return 0;
+  jobject game = (jobject)SDL_AndroidGetActivity();
+  jclass u = UpdateClass(env, game);
+  if (u) r = (*env)->CallStaticBooleanMethod(env, u, (*env)->GetStaticMethodID(env, u, "install", "(Landroid/content/Context;Ljava/lang/String;)Z"), game, (*env)->NewStringUTF(env, apk));
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); r = 0; }
+  (*env)->PopLocalFrame(env, NULL);
+  return r;
+}
+JNIEXPORT jboolean JNICALL Java_io_github_ucraneo83_quintet_Update_nativeGot(JNIEnv *env, jclass cls, jlong got) {
+  (void)env; (void)cls;
+  Update_AndroidGot((long)got);
+  return Update_AndroidStopped() != 0;
+}
 JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativePicked(JNIEnv *env, jclass cls, jstring path, jstring name) {
   const char *p = (*env)->GetStringUTFChars(env, path, NULL), *n = (*env)->GetStringUTFChars(env, name, NULL);
   (void)cls;

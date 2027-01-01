@@ -6,6 +6,9 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- CHECK FOR UPDATE, only when the player presses it: the download, and asking the phone's installer, which asks the player -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="@string/app_name" android:icon="@drawable/icon" android:allowBackup="true" android:fullBackupContent="@xml/backup" android:dataExtractionRules="@xml/extraction"
         android:hasFragileUserData="true" android:appCategory="game" android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
