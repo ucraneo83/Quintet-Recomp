@@ -17,6 +17,7 @@
 #include "sharp_scale.h"
 #include "snes_overlay_draw.h"
 #include "start_screen.h"
+#include "keep_place.h"
 #include "ui_buttons.h"
 
 #ifdef __ANDROID__
@@ -25,7 +26,8 @@ int StartScreen_AndroidPicked(const char **path, const char **name);
 void StartScreen_AndroidGive(const char *file, const char *name);          /* the player says where it goes; the answer comes as above: name is "+" and the name it got, "-" (called off) or what went wrong */
 #endif
 enum { kMaxW = 600, kMaxH = 640, kNames = 2000, kPath = 1024 };
-typedef struct { char name[256]; int dir; } Entry;
+typedef struct { char name[256]; int dir; } Entry;          /* dir: 0 a file, 1 a folder, kUp and kDrives the two lines above them */
+enum { kUp = 2, kDrives = 3, kPlaces = 24 };
 enum { P_START, P_FILES, P_SAVES, P_CHOOSE, P_GAME, P_USE, P_SLOT, P_ASK, P_DONE };          /* the lines, a list of files; saves: what to do, which ones, the questions of an import, how it went */
 static uint32_t C[kMaxW * kMaxH];
 static struct {
@@ -37,7 +39,7 @@ static struct {
   int by; uint32_t by_t, dir_t, hold_t, step_t; int way, hold;
   int touch, cx;                     /* made for fingers; the middle and width of the column being drawn */
   const char *note; int bad;         /* what just happened; bad: it went wrong */
-  int quit, play;
+  int quit, play, goon;              /* goon: there is a place to go on from (keep_place.h), the line CONTINUE */
   int saves;                         /* the list of files is for saves, not for the ROM; 2: the phone is storing an export */
   int line;                          /* the line on the pages of the saves */
   SaveFile have[kSaveMax]; unsigned char want[kSaveMax]; int haves;
@@ -125,17 +127,17 @@ static const char *Fit(const char *s, int chars, int end) {
   return o;
 }
 static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
-enum { L_PLAY, L_ROM, L_SAVES, L_EXIT, L_SKIP, L_OK, L_N };
+enum { L_GOON, L_PLAY, L_ROM, L_SAVES, L_EXIT, L_SKIP, L_OK, L_N };
 static void DrawStart(void) {
-  const int n = L_N;
+  const int n = L_N - !S.goon;
   const QmPalette *p = S.g->palette;
   /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
   const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
-  const int step = side ? 29 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
+  const int step = side ? (S.goon ? 27 : 29) : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : S.goon ? 10 : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n - 11 * S.goon) / 3 : S.goon ? -3 : 0;          /* 224 lines are just enough for one line more */
   const int end = side ? top + 140 : top + 125 + step * n, chars = side ? 29 : S.w / 8 - 2;
   S.cx = side ? S.w / 4 : S.w / 2;
   char b[200];
-  if (S.g->version) Text(S.w - Len(S.g->version) * 8 - 6, S.h > 260 ? 6 : 1, S.g->version, Col(p->mid), 1);
+  if (S.g->version) { char v[40]; snprintf(v, sizeof v, "%s%s", SDL_isdigit((unsigned char)S.g->version[0]) ? "v" : "", S.g->version); Text(S.w - Len(v) * 8 - 6, S.h > 260 ? 6 : 1, v, Col(p->mid), 1); }
   Mid(top + 12, S.g->title, Col(p->title), Len(S.g->title) * 16 <= (side ? 236 : S.w - 16) ? 2 : 1);
   Cartridge(S.cx - 42, top + 31, S.state == 1);
   if (S.state == 1) { Mid(top + 101, Fit(S.g->rom_name, chars, 0), Col(p->text), 1); Mid(top + 111, Tr(S.note ? S.note : "ROM FOUND"), Col(S.note && S.bad ? p->alarm : p->on), 1); }
@@ -145,8 +147,12 @@ static void DrawStart(void) {
     else Mid(top + 111, Tr(S.note ? S.note : "YOUR OWN ROM, ALSO IN A ZIP"), Col(!S.note ? p->dim : S.bad ? p->alarm : p->on), 1);
   }
   S.row_h = step > 12 ? step - 2 : step;
-  const int y = side ? 16 + down + (step - 8) / 2 : top + 125 + (step - 8) / 2, left = S.cx;
+  int y = side ? 16 + down + (step - 8) / 2 : top + 125 + (step - 8) / 2;
+  const int left = S.cx;
   if (side) S.cx = S.w - 124;
+  S.row_y[L_GOON] = -99;
+  if (S.goon) Row(L_GOON, y, "CONTINUE", S.state == 1, -1);
+  y += S.goon ? step : 0;
   Row(L_PLAY, y, "PLAY", S.state == 1, -1);
   Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
   Row(L_SAVES, y + step * 2, "EXPORT / IMPORT SAVES", 1, -1);
@@ -169,19 +175,20 @@ static void DrawFiles(void) {
   const QmPalette *p = S.g->palette;
   const int lines = Lines(), chars = S.w / 8 - 4, pitch = Pitch();
   Mid(8, Tr(S.saves ? "IMPORT SAVES" : "CHOOSE ROM"), Col(p->title), 1);
-  Mid(20, Fit(S.dir[0] ? S.dir : Tr("DRIVES"), S.w / 8 - 2, 1), Col(p->dim), 1);
+  Mid(20, Fit(S.dir[0] ? S.dir : Tr("DRIVES AND PLACES"), S.w / 8 - 2, 1), Col(p->dim), 1);
   if (S.at < S.top) S.top = S.at;
   if (S.at >= S.top + lines) S.top = S.at - lines + 1;
   S.rows = 0; S.row_h = pitch;
   for (int i = S.top; i < S.n && i < S.top + lines; i++) {
     const int y = 34 + (pitch - 8) / 2 + (i - S.top) * pitch, sel = i == S.at;
     if (sel) Fill(8, y - (pitch - 8) / 2, S.w - 16, pitch, Col(p->row));
-    Text(16, y, Fit(S.e[i].name, chars - 2, 0), Col(sel ? p->sel : S.e[i].dir ? p->value : p->text), 1);
-    if (S.e[i].dir) Text(S.w - 24, y, ">", Col(sel ? p->sel : p->value), 1);
+    Text(16, y, Fit(S.e[i].name, chars - 2, 0), Col(sel ? p->sel : S.e[i].dir >= kUp ? p->value : p->text), 1);
+    if (S.e[i].dir) Text(S.w - 24, y, ">", Col(sel ? p->sel : S.e[i].dir >= kUp ? p->value : p->mid), 1);
+    if (S.e[i].dir >= kUp && (i + 1 == S.n || S.e[i + 1].dir < kUp)) Fill(8, y - (pitch - 8) / 2 + pitch - 1, S.w - 16, 1, Col(p->mid));          /* the two ways elsewhere, then what is here */
     S.row_y[S.rows++] = y;
     if (S.rows == 40) break;
   }
-  if (!S.n) Mid(60, Tr("NOTHING HERE"), Col(p->dim), 1);
+  if (!S.n || S.e[S.n - 1].dir >= kUp) Mid(S.rows ? S.row_y[S.rows - 1] + pitch + 12 : 60, Tr("NOTHING HERE"), Col(p->dim), 1);
   for (int k = 0; k < 4; k++) {
     if (S.top > 0) Fill(S.w / 2 - k, 30 + k, 2 * k + 1, 1, Col(p->title));
     if (S.top + lines < S.n) Fill(S.w / 2 - k, S.h - 31 - k, 2 * k + 1, 1, Col(p->title));
@@ -407,10 +414,22 @@ static void Add(const char *n, int dir) {
   if (S.n >= kNames || strlen(n) >= sizeof S.e[0].name) return;
   snprintf(S.e[S.n].name, sizeof S.e[0].name, "%s", n); S.e[S.n++].dir = dir;
 }
+/* Above the folders: to the other drives, and one folder up. The mark begins below them. */
+static void Above(void) {
+  const int top = kSlash == '/' ? strlen(S.dir) <= 1 : strlen(S.dir) <= 3;
+  Add(Tr("OTHER DRIVES"), kDrives);
+  if (!top) Add(Tr("UP ONE FOLDER"), kUp);
+}
+static void Sorted(void) {
+  qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
+  while (S.at < S.n && S.e[S.at].dir >= kUp) S.at++;
+  if (S.at == S.n) S.at = 0;
+}
 #ifdef _WIN32
 static void List(void) {
   S.n = S.at = S.top = 0;
   if (!S.dir[0]) { char d[4] = "A:\\"; const DWORD m = GetLogicalDrives(); for (int i = 0; i < 26; i++) if (m >> i & 1) { d[0] = (char)('A' + i); Add(d, 1); } return; }
+  Above();
   wchar_t w[kPath]; char u[kPath + 4], n[780];
   WIN32_FIND_DATAW f;
   snprintf(u, sizeof u, "%s%s*", S.dir, S.dir[strlen(S.dir) - 1] == '\\' ? "" : "\\");
@@ -423,27 +442,78 @@ static void List(void) {
     if (dir || IsRom(n)) Add(n, dir);
   } while (FindNextFileW(h, &f));
   if (h != INVALID_HANDLE_VALUE) FindClose(h);
-  qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
+  Sorted();
 }
 static FILE *Open(const char *p) { wchar_t w[kPath]; return MultiByteToWideChar(CP_UTF8, 0, p, -1, w, kPath) ? _wfopen(w, L"rb") : NULL; }
 #else
+static char s_place[kPlaces][kPath];          /* where the lines of DRIVES AND PLACES lead */
+static void Place(const char *name, const char *path) {
+  DIR *d = S.n < kPlaces ? opendir(path) : NULL;
+  if (!d) return;
+  closedir(d);
+  for (int i = 0; i < S.n; i++) if (!strcmp(s_place[i], path)) return;
+  snprintf(s_place[S.n], kPath, "%s", path); Add(name, 1);
+}
+/* Memory cards, sticks and other disks, where a Linux puts them (the Steam Deck: /run/media). Only what a file could be kept on. */
+static void Mounted(const char *list) {
+  FILE *f = fopen(list, "r");
+  char l[2 * kPath], path[kPath], type[64];
+  while (f && fgets(l, sizeof l, f)) {
+    if (sscanf(l, "%*s %1023s %63s", path, type) != 2 || !strcmp(type, "tmpfs") || !strcmp(type, "overlay")) continue;
+    if (strncmp(path, "/run/media/", 11) && strncmp(path, "/media/", 7) && strncmp(path, "/mnt/", 5)) continue;
+    char *to = path;
+    for (const char *s = path; *s; to++) {          /* a space in the name is written \\040 */
+      if (s[0] == '\\' && s[1] >= '0' && s[1] <= '3' && s[2] && s[3]) { *to = (char)((s[1] - '0') << 6 | (s[2] - '0') << 3 | (s[3] - '0')); s += 4; }
+      else *to = *s++;
+    }
+    *to = 0;
+    Place(Base(path), path);
+  }
+  if (f) fclose(f);
+}
 static void List(void) {
   S.n = S.at = S.top = 0;
-  DIR *d = opendir(S.dir[0] ? S.dir : "/");
+  if (!S.dir[0]) {
+    const char *home = getenv("HOME");
+    if (home && home[0]) Place(Tr("HOME FOLDER"), home);
+    Mounted("/proc/mounts");
+    Place(Tr("WHOLE COMPUTER"), "/");
+    return;
+  }
+  Above();
+  DIR *d = opendir(S.dir);
   struct dirent *e;
   if (d) {
     while ((e = readdir(d)) != NULL) {
       char p[kPath + 300]; struct stat st;
       if (e->d_name[0] == '.') continue;
-      snprintf(p, sizeof p, "%s/%s", S.dir, e->d_name);
+      snprintf(p, sizeof p, "%s/%s", S.dir[1] ? S.dir : "", e->d_name);
       if (stat(p, &st) != 0) continue;
       if (S_ISDIR(st.st_mode) || (S_ISREG(st.st_mode) && IsRom(e->d_name))) Add(e->d_name, S_ISDIR(st.st_mode) != 0);
     }
     closedir(d);
   }
-  qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
+  Sorted();
 }
 static FILE *Open(const char *p) { return fopen(p, "rb"); }
+#endif
+
+/* Asked to end (Steam does it with SIGTERM) while the display takes no more pictures: gone after five seconds all the same. SDL only passes the
+ * request on when the program next looks for events, and one that waits for the display never does. The game has the same from its host. */
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <signal.h>
+#include <unistd.h>
+static void (*s_asked[2])(int);
+static void Asked(int sig) { alarm(5); if (s_asked[sig == SIGINT]) s_asked[sig == SIGINT](sig); }
+static void EndsWhenAsked(void) {
+  for (int i = 0; i < 2; i++) {
+    void (*was)(int) = signal(i ? SIGINT : SIGTERM, Asked);
+    if (was == SIG_DFL || was == SIG_IGN || was == SIG_ERR) { if (was != SIG_ERR) signal(i ? SIGINT : SIGTERM, was); }          /* nobody waits for it: as it was */
+    else if (was != Asked) s_asked[i] = was;
+  }
+}
+#else
+static void EndsWhenAsked(void) { }
 #endif
 
 int StartScreen_RomIsRight(const StartGame *g, const char *path) {
@@ -461,10 +531,15 @@ int StartScreen_RomIsRight(const StartGame *g, const char *path) {
   free(d);
   return right;
 }
-int StartScreen_Skipped(const StartGame *g, const char *rom) { UiButtons_Load(); return UiButtons_SkipStart() && StartScreen_RomIsRight(g, rom); }
+int StartScreen_Skipped(const StartGame *g, const char *rom) {
+  UiButtons_Load();
+  if (!UiButtons_SkipStart() || !StartScreen_RomIsRight(g, rom)) return 0;
+  KeepPlace_Game(g->rom_crc, g->version); KeepPlace_Take(1);          /* without the screen he goes on by himself; RESET GAME leads to the title */
+  return 1;
+}
 
 static void Take(const char *path) {
-  if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = L_PLAY; }
+  if (StartScreen_RomIsRight(S.g, path)) { snprintf(S.rom, sizeof S.rom, "%s", path); S.state = 1; S.sel = S.goon ? L_GOON : L_PLAY; }
   else { S.state = S.state == 1 ? 1 : 2; snprintf(S.wrong, sizeof S.wrong, "%s", Base(path)); S.sel = L_ROM; }
 }
 static void Files(void) {
@@ -506,8 +581,8 @@ static void Picked(void) {
 static void Up(void) {
   char was[256];
   const size_t n = strlen(S.dir);
-  if (kSlash == '\\' ? !S.dir[0] : n <= 1) { if (S.saves) SavesPage(); else S.page = P_START; return; }
-  if (kSlash == '\\' && n <= 3) { snprintf(was, sizeof was, "%s", S.dir); S.dir[0] = 0; }
+  if (!S.dir[0]) { if (S.saves) SavesPage(); else S.page = P_START; return; }
+  if (n <= (kSlash == '\\' ? 3 : 1)) { snprintf(was, sizeof was, "%s", S.dir); S.dir[0] = 0; }
   else {
     snprintf(was, sizeof was, "%s", Base(S.dir));
     char *b = (char *)Base(S.dir); b[b > S.dir + 1 && !(kSlash == '\\' && b == S.dir + 3) ? -1 : 0] = 0;
@@ -523,6 +598,11 @@ static void Accept(void) {
   if (S.page) {
     char p[kPath + 300];
     if (S.at >= S.n) return;
+    if (S.e[S.at].dir == kDrives) { S.dir[0] = 0; List(); return; }
+    if (S.e[S.at].dir == kUp) { Up(); return; }
+#ifndef _WIN32
+    if (!S.dir[0]) { snprintf(S.dir, sizeof S.dir, "%s", s_place[S.at]); List(); return; }
+#endif
     const size_t n = strlen(S.dir);
     snprintf(p, sizeof p, "%s%s%s", S.dir, n && S.dir[n - 1] != kSlash ? (char[2]){ kSlash, 0 } : "", S.e[S.at].name);
     if (strlen(p) >= kPath) return;
@@ -532,7 +612,7 @@ static void Accept(void) {
     return;
   }
   switch (S.sel) {
-  case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
+  case L_GOON: case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
   case L_ROM: S.note = NULL; if (S.saves) S.dir[0] = 0; S.saves = 0; Files(); break;
   case L_SAVES: S.note = NULL; S.dir[0] = 0; SavesPage(); break;
   case L_EXIT: S.quit = 1; break;
@@ -544,7 +624,7 @@ static void Back(void) { if (S.page > P_FILES) SaveBack(); else if (S.page) Up()
 static void Move(int d) {
   if (S.page > P_FILES) { const int n = SaveLines(); S.line = d > 1 || d < -1 ? SDL_clamp(S.line + d, 0, n - 1) : (S.line + d + n) % n; }
   else if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
-  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
+  else do S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N; while (S.sel == L_GOON && !S.goon);
 }
 /* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
 static int Mine(int src) {
@@ -588,7 +668,7 @@ static void Event(const SDL_Event *e, const SDL_Rect *at) {
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: Move(1); S.hold = 1; S.hold_t = S.step_t = SDL_GetTicks(); break;
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_DPAD_LEFT: if (S.page) Move(-Lines()); break;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: if (S.page) Move(Lines()); break;
-    case SDL_CONTROLLER_BUTTON_START: if (!S.page && S.state == 1) S.play = 1; break;
+    case SDL_CONTROLLER_BUTTON_START: if (!S.page && S.state == 1) { S.play = 1; if (S.goon && S.sel != L_PLAY) S.sel = L_GOON; } break;
     case SDL_CONTROLLER_BUTTON_A: if (UiButtons_LowerAccepts()) Accept(); else Back(); break;
     case SDL_CONTROLLER_BUTTON_B: if (UiButtons_LowerAccepts()) Back(); else Accept(); break;
     default: break;
@@ -662,6 +742,7 @@ static void ScriptStep(const SDL_Rect *at) {
 int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap) {
   memset(&S, 0, sizeof S);
   S.g = g;
+  KeepPlace_Game(g->rom_crc, g->version); S.goon = KeepPlace_There();
   UiButtons_Load();
 #ifdef __ANDROID__
   S.touch = 1;
@@ -669,6 +750,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   S.touch = getenv("START_TOUCH") != NULL;
 #endif
   if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) return kStart_NoWindow;
+  EndsWhenAsked();
   S.e = malloc(sizeof *S.e * kNames);
 #ifdef _WIN32
   if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");      /* others stay black on some PCs */
@@ -731,6 +813,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
     }
     result = S.play ? kStart_Play : kStart_Quit;
     if (S.play) {
+      KeepPlace_Take(S.sel == L_GOON);
       snprintf(rom, cap, "%s", S.rom);
 #ifdef _WIN32
       for (const char *c = S.rom; *c; c++) if (*c & 0x80) {          /* the host opens files with the old functions: the short name has plain letters only */

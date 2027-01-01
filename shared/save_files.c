@@ -412,7 +412,7 @@ int SaveFiles_Put(const SaveFile *f, int keep) {
   if (!Store(p, f->data, f->size)) return 0;
   struct utimbuf t = { .actime = f->when, .modtime = f->when };
   if (f->when > 0) utime(p, &t);
-  if (f->slot == kSaveBattery) { rename("saves/suspend.sav", "saves/suspend.sav.before"); return 1; }          /* the place kept when a phone closed the app holds the old battery memory and would bring it back */
+  if (f->slot == kSaveBattery) { rename("saves/suspend.sav", "saves/suspend.sav.before"); remove("saves/continue.txt"); return 1; }          /* the place kept when a phone closed the app holds the old battery memory and would bring it back */
   Path(f->slot, ".thumb", p, sizeof p);
   if (!f->pic) remove(p); else Store(p, f->pic, f->pic_size);
   return 1;

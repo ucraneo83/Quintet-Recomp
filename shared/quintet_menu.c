@@ -5,6 +5,7 @@
  * canvas with the shared 8x8 font and doubled to 512x448, so every pixel is a crisp 2x2 block.
  */
 #include "quintet_menu.h"
+#include "keep_place.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -87,6 +88,7 @@ static void FlashApply(void) { if (G && G->flash_set) G->flash_set(!g_flash ? 0 
 
 /* The MENU button of a touch screen (the maintainer, 2026-12-31: top left at all times on every touch device, and a way to hide
  * it). Android's is TouchPad.java; this one is put on the window by menu_button.h. */
+static int g_goon = 1, g_clear;             /* CONTINUE (keep_place.h); CLEARER SOUND */
 static _Atomic int g_button = 1;            /* this and the next are also asked by Android's own thread (TouchPad.java) */
 #ifdef _WIN32
 __declspec(dllimport) int __stdcall GetSystemMetrics(int);
@@ -134,7 +136,7 @@ void Qm_Save(void) {
   IniPath(path, sizeof path);
   FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
   if (!f) return;
-  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\nfasthold=%d\nfastspeed=%d\nmenubutton=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax, g_fasthold, g_fastspeed, g_button);
+  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\nfasthold=%d\nfastspeed=%d\nmenubutton=%d\ncontinue=%d\nclearsound=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax, g_fasthold, g_fastspeed, g_button, g_goon, g_clear);
   if (G->ini_write) G->ini_write(f);
   SafeClose(f, tmp, path);
 }
@@ -165,12 +167,15 @@ static void Load(void) {
     else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
     else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
     else if (!strcmp(k, "menubutton")) g_button = v != 0;
+    else if (!strcmp(k, "continue")) g_goon = v != 0;
+    else if (!strcmp(k, "clearsound")) g_clear = v == 1;
     else if (G->ini_key) G->ini_key(k, v);
   }
   if (f) fclose(f);
   if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
   if (g_fps) snes_osd_set_fps_visible(1);
   if (g_flash) FlashApply();
+  KeepPlace_Switch(g_goon);
   FastLoad();
   /* Builds up to rc36 had a CRT filter. It is gone (the maintainer, 2026-12-31); a choice of it kept in config.ini is dropped. */
   const char *sh = snesrecomp_get_shader();
@@ -199,7 +204,7 @@ static int SuspendWatch(void *ud, SDL_Event *e) {
   else if (e->type == SDL_APP_DIDENTERFOREGROUND && !over) remove(SUSPEND_FILE);
   return 1;
 }
-static void Suspend_Frame(void) {
+static int Suspend_Frame(void) {           /* 1: the phone had ended the app, and this start has gone on from there */
   static int n = -1;
   if (n < 0) {
 #ifdef __ANDROID__
@@ -212,11 +217,12 @@ static void Suspend_Frame(void) {
   }
   if (n > 0 && n < 4 && n++ == 3) {          /* the third picture: the machine runs */
     FILE *f = fopen(SUSPEND_FILE, "rb");
-    if (f) { fclose(f); if (RtlLoadSnapshot(SUSPEND_FILE)) snesrecomp_after_state_load(); remove(SUSPEND_FILE); }
+    if (f) { fclose(f); if (RtlLoadSnapshot(SUSPEND_FILE)) { snesrecomp_after_state_load(); KeepPlace_Take(0); } remove(SUSPEND_FILE); return 1; }
   }
+  return 0;
 }
 #else
-static void Suspend_Frame(void) {}
+static int Suspend_Frame(void) { return 0; }
 #endif
 
 /* Every start says how this menu is opened: nothing on the screen told it, and it was looked for in vain (on the
@@ -263,8 +269,12 @@ static void HintOver(void) {
 }
 
 static void States_Frame(void);
+void Qm_Leave(void) { if (G && G->playing) KeepPlace_Leave(G->playing()); }
 void Qm_Frame(void) {
-  Suspend_Frame();
+  Load();
+  if (!Suspend_Frame() && G && G->playing) KeepPlace_Frame(G->playing());
+  static int clear;                  /* (the settings are read before the machine is there) */
+  if (clear != g_clear) { clear = g_clear; snesrecomp_clear_sound(clear); }
   States_Frame();
   Hint();
   static const char *open_at = (const char *)1;   /* QM_OPEN=<picture>[,<picture>]: opens the menu there, for tests */
@@ -568,7 +578,7 @@ static bool Mine(int src) {
   return true;
 }
 
-enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
+enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CLEAR, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
 enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_GROUND, PIC_RENDERER, PIC_START, PIC_BACK, PIC_N };
 /* rows this program has no use for */
 static int PicHidden(int i) {
@@ -578,7 +588,8 @@ static int PicHidden(int i) {
   return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
 }
 enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BUTTON, CTL_BACK, CTL_N };
-enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_BACK, STA_N };
+enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_KEEP, STA_BACK, STA_N };
+static int StatesHidden(int i) { return i == STA_KEEP && !G->playing; }
 /* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
  * Numbers still run on at that pace. */
 enum { kHoldDelay = 450, kHoldRate = 170, kSlideRate = 90, kStickPause = 90 };
@@ -616,6 +627,7 @@ static int RowCount(void) {
 }
 static int Selectable(int row) {
   if (M.scr == SCR_PICTURE && PicHidden(row)) return 0;
+  if (M.scr == SCR_STATES && StatesHidden(row)) return 0;
   if (M.scr == SCR_CONTROLS && row == CTL_BUTTON) return HasTouch();
   const QmItem *it = ItemAt(row);
   return !it || (it->kind != kQm_Header && it->kind != kQm_Info);
@@ -705,6 +717,7 @@ static void Adjust(int d) {
   switch (M.scr) {
   case SCR_MAIN:
     if (r == MAIN_VOLUME) snesrecomp_set_volume(Clampi(g_config.volume + d * 5, 0, 100));
+    else if (r == MAIN_CLEAR) { g_clear = !g_clear; Qm_Save(); }
     break;
   case SCR_CONTROLS:
     if (r == CTL_DEAD) {
@@ -736,6 +749,7 @@ static void Adjust(int d) {
     break;
   case SCR_STATES:
     if (r == STA_SLOT) { g_slot = (g_slot + d + kSlots) % kSlots; M.note = NULL; }
+    else if (r == STA_KEEP) { g_goon = !g_goon; KeepPlace_Switch(g_goon); M.note = NULL; Qm_Save(); }
     break;
   case SCR_WIDE:
     if (r == 0) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
@@ -767,6 +781,7 @@ static void Activate(void) {
     case MAIN_PICTURE: Enter(SCR_PICTURE); break;
     case MAIN_WIDE: Enter(SCR_WIDE); break;
     case MAIN_ACCESS: Enter(SCR_ACCESS); break;
+    case MAIN_CLEAR: Adjust(1); break;
     case MAIN_CONTROLS: Enter(SCR_CONTROLS); break;
     case MAIN_GAME: Enter(SCR_GAME); break;
     case MAIN_STATES: StatesOpen(); break;
@@ -780,7 +795,7 @@ static void Activate(void) {
   case SCR_WIDE: Adjust(1); break;
   case SCR_STATES:
     SlotRead();
-    if (r == STA_SLOT) Adjust(1);
+    if (r == STA_SLOT || r == STA_KEEP) Adjust(1);
     else if (r == STA_SAVE) {
       if (g_st.there && !Confirmed()) break;         /* it replaces the one that is there */
       M.armed = 0;
@@ -1107,15 +1122,16 @@ static void DrawItem(const QmItem *it, int row, int y) {
 }
 
 static void DrawMain(void) {
-  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "ACCESSIBILITY", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
-  static const char *const help[MAIN_N] = { "WINDOW, SMOOTHING, FPS", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS",
+  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "ACCESSIBILITY", "VOLUME", "CLEARER SOUND", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
+  static const char *const help[MAIN_N] = { "WINDOW, SMOOTHING, FPS", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS", "LESS MUFFLED THAN THE ORIGINAL",
     "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
   const int s = M.sel[SCR_MAIN];
   TextC(14, "SETTINGS", C_GOLD);
   for (int i = 0; i < MAIN_N; i++) {
-    const int y = 31 + 14 * i;
+    const int y = 30 + 13 * i;
     RowAt(i, y, name[i], C_LIGHT);
     if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
+    else if (i == MAIN_CLEAR) Toggle(y, g_clear, s == i);
     else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME || i == MAIN_STATES) More(y, s == i);
   }
   Footer(help[s]);
@@ -1156,7 +1172,7 @@ static void DrawPicture(void) {
     }
     y += step;
   }
-  Footer(help[s]);
+  if (s == PIC_GROUND && snesrecomp_hd_ground(0) == 2) Footer("NOT SHOWN: OLD GRAPHICS DRIVER"); else Footer(help[s]);
 }
 
 static void DrawWide(void) {
@@ -1188,14 +1204,18 @@ static void DrawAccess(void) {
 }
 
 static void DrawStates(void) {
-  static const char *const help[STA_N] = { "TWELVE PLACES TO KEEP ONE", "KEEPS THIS VERY MOMENT", "BACK TO THE MOMENT KEPT", "" };
-  static const char *const name[STA_N] = { "SLOT", "SAVE", "LOAD", "BACK" };
+  static const char *const help[STA_N] = { "TWELVE PLACES TO KEEP ONE", "KEEPS THIS VERY MOMENT", "BACK TO THE MOMENT KEPT", "QUIT AND GO ON FROM THERE", "" };
+  static const char *const name[STA_N] = { "SLOT", "SAVE", "LOAD", "CONTINUE", "BACK" };
   enum { PX = 114, PY = 32 };
   const int s = M.sel[SCR_STATES];
   char b[16];
   SlotRead();
   TextC(14, "SAVE STATES", C_GOLD);
-  for (int i = 0; i < STA_N; i++) RowAt(i, 38 + 20 * i, name[i], i == STA_LOAD && !g_st.there ? C_MID : C_LIGHT);
+  for (int i = 0, y = 38; i < STA_N; i++) if (!StatesHidden(i)) { RowAt(i, y, name[i], i == STA_LOAD && !g_st.there ? C_MID : C_LIGHT); if (i == STA_KEEP) {          /* a box as on the start screen: ON or OFF does not fit beside the picture */
+      const uint32_t c = ValueColour(g_goon ? C_GREEN : C_MID, s == i);
+      Fill(95, y - 1, 9, 9, c); Fill(96, y, 7, 7, s == i ? C_BG2 : C_BG);
+      if (g_goon) Fill(97, y + 1, 5, 5, c);
+    } y += 20; }
   snprintf(b, sizeof b, s == STA_SLOT ? "<%d>" : " %d ", g_slot + 1);
   Text(72, 38, b, ValueColour(C_BLUE, s == STA_SLOT));
   Fill(PX - 2, PY - 2, kThumbW + 4, kThumbH + 4, C_MID);

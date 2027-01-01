@@ -16,7 +16,7 @@
 #ifndef GL_SHOW_CALL
 #define GL_SHOW_CALL __stdcall
 #endif
-static struct { int state /* 0 not looked yet, 1 OpenGL, 2 Direct3D 11 */, w, h; SDL_Renderer *r; SDL_Texture *t; void *px; unsigned shown; int black, again; } s_gls;
+static struct { int state /* 0 not looked yet, 1 OpenGL, 2 Direct3D 11 */, w, h; SDL_Renderer *r; SDL_Texture *t; void *px; unsigned shown; int black, good, again; } s_gls;
 
 static HWND GlShow_Window(SDL_Window *w) { SDL_SysWMinfo i; SDL_VERSION(&i.version); return SDL_GetWindowWMInfo(w, &i) ? i.info.win.window : NULL; }
 
@@ -33,10 +33,17 @@ static int GlShow_Arrives(HWND h, int r, int g, int b) {
   SelectObject(dc, old); DeleteObject(m); DeleteDC(dc); ReleaseDC(NULL, screen);
   return ok ? hit >= 5 : -1;
 }
-/* Is the window black where the picture (read back, its last line first) is not? At least four such places. */
+/* Is the window black where the picture (read back, its last line first) is not? 1 yes, 0 no, -1 cannot tell: fewer than four bright places. The bright
+ * places are counted first, because asking Windows for the window takes 30 ms and more. */
 static int GlShow_Black(HWND h) {
   RECT c; HDC screen, dc; HBITMAP m; HGDIOBJ old; int k, lit = 0, dark = 0, ok;
-  if (!h || !GetClientRect(h, &c) || c.right < 32 || c.bottom < 32) return 0;
+  if (!h || !GetClientRect(h, &c) || c.right < 32 || c.bottom < 32) return -1;
+  for (k = 0; k < 12 * 12; k++) {
+    const unsigned p = ((unsigned *)s_gls.px)[(size_t)(s_gls.h - 1 - s_gls.h * (k / 12 * 2 + 1) / 24) * s_gls.w + s_gls.w * (k % 12 * 2 + 1) / 24];
+    lit += ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255) >= 120;
+  }
+  if (lit < 4) return -1;
+  lit = 0;
   screen = GetDC(NULL); dc = CreateCompatibleDC(screen); m = CreateCompatibleBitmap(screen, c.right, c.bottom); old = SelectObject(dc, m);
   ok = PrintWindow(h, dc, 1 | 2);
   for (k = 0; ok && k < 12 * 12; k++) {
@@ -45,7 +52,7 @@ static int GlShow_Black(HWND h) {
     q = GetPixel(dc, c.right * fx / 24, c.bottom * fy / 24); lit++; dark += GetRValue(q) + GetGValue(q) + GetBValue(q) < 12;
   }
   SelectObject(dc, old); DeleteObject(m); DeleteDC(dc); ReleaseDC(NULL, screen);
-  return lit >= 4 && dark == lit;
+  return ok && lit >= 4 ? dark == lit : -1;
 }
 static void GlShow_Renderer(SDL_Window *window) {
   int i, n = SDL_GetNumRenderDrivers(); SDL_RendererInfo d;
@@ -73,7 +80,7 @@ static void GlShow_Swap(SDL_Window *window) {
       if (cut) GLS(GlShowUint, "glDisable")(0x0C11);
       if (fb && bind) bind(0x8CA9, 0);
       GLS(GlShowColor, "glClearColor")(24 / 255.f, 12 / 255.f, 36 / 255.f, 1);
-      for (k = 0; k < 12 && seen < 1 && (k < 5 || SDL_GetTicks() - from < 1000); k++) {           /* a window that has just opened may take a few pictures; one look can take a third of a second (the limit is from ActRaiser 2) */
+      for (k = 0; k < 12 && seen < 1 && (k < 5 || SDL_GetTicks() - from < 1000); k++) {           /* a window that has just opened may take a few pictures; one look can take a third of a second */
         GLS(GlShowUint, "glClear")(0x4000); SDL_GL_SwapWindow(window); SDL_Delay(k < 3 ? 17 : 40);
         if (k >= 2) seen = GlShow_Arrives(GlShow_Window(window), 24, 12, 36);
       }
@@ -111,11 +118,12 @@ static void GlShow_Swap(SDL_Window *window) {
     SDL_UpdateTexture(s_gls.t, NULL, s_gls.px, w * 4);
     SDL_RenderClear(s_gls.r); SDL_RenderCopyEx(s_gls.r, s_gls.t, NULL, NULL, 0, NULL, SDL_FLIP_VERTICAL);
     { const char *e = getenv("GL_SHOW_TEST"); if (!(e && e[0] == '1' && !s_gls.again)) SDL_RenderPresent(s_gls.r); }
-    /* twice in a row, a tenth of a second apart: one look may fall between two pictures */
-    if (++s_gls.shown < 1200 && s_gls.again < 3 && s_gls.shown % (s_gls.black ? 6 : 30) == 0 && !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED))) {
-      s_gls.black = GlShow_Black(GlShow_Window(window)) ? s_gls.black + 1 : 0;
+    /* Black twice in a row, a tenth of a second apart: one look may fall between two pictures. Good twice: no more looks, each one costs a picture or two. */
+    if (++s_gls.shown < 1200 && s_gls.good < 2 && s_gls.again < 3 && s_gls.shown % (s_gls.black ? 6 : 30) == 0 && !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED))) {
+      const int k = GlShow_Black(GlShow_Window(window));
+      if (k >= 0) { s_gls.black = k ? s_gls.black + 1 : 0; s_gls.good = k ? 0 : s_gls.good + 1; }
       if (s_gls.black >= 2) {
-        SDL_DestroyTexture(s_gls.t); SDL_DestroyRenderer(s_gls.r); s_gls.t = NULL; s_gls.r = NULL; s_gls.black = 0; s_gls.again++;
+        SDL_DestroyTexture(s_gls.t); SDL_DestroyRenderer(s_gls.r); s_gls.t = NULL; s_gls.r = NULL; s_gls.black = s_gls.good = 0; s_gls.again++;
         GlShow_Renderer(window);
         if (!s_gls.r) s_gls.state = 1;
         if (getenv("GL_SHOW_LOG")) { fprintf(stderr, "[gl_show] the window stayed black: Direct3D 11 anew (%d)%s\n", s_gls.again, s_gls.r ? "" : ", failed"); fflush(stderr); }
@@ -125,6 +133,7 @@ static void GlShow_Swap(SDL_Window *window) {
   }
   SDL_GL_SwapWindow(window);
 }
+static int GlShow_Detour(void) { return s_gls.state == 2; }      /* OpenGL does not reach the window; going round costs speed */
 static void GlShow_Close(void) {
   if (s_gls.t) SDL_DestroyTexture(s_gls.t);
   if (s_gls.r) SDL_DestroyRenderer(s_gls.r);
@@ -133,5 +142,6 @@ static void GlShow_Close(void) {
 #else
 #define GlShow_Swap(window) SDL_GL_SwapWindow(window)
 #define GlShow_Close() ((void)0)
+#define GlShow_Detour() 0
 #endif
 #endif

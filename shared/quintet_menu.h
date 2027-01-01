@@ -63,10 +63,12 @@ typedef struct QmGame {
   int start_screen;                  /* the program has our start screen (start_screen.h): a row to show or skip it */
   int (*save_slot)(int slot);        /* SAVE STATES: writes a slot with its picture, 1 if it worked */
   const QmPalette *palette;          /* NULL: the menu's own colours */
+  int (*playing)(void);              /* is the hero in play, not the title or a file menu? For CONTINUE (keep_place.h); NULL: no such line */
 } QmGame;
 
 void Qm_Install(const QmGame *game);
 void Qm_Frame(void);                 /* once per simulated frame */
+void Qm_Leave(void);                 /* SnesDesktopHostGame.leaving: the program ends, the machine still stands */
 void Qm_Save(void);                  /* after the game changed one of its own settings */
 
 /* The right end of the MENU button in dots of the screen, 0 where there is none (no touch screen, hidden, a phone with a controller or held upright). */
