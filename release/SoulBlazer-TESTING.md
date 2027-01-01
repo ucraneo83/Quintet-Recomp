@@ -1,4 +1,4 @@
-# Soul Blazer 1.2.0-rc34: what to test
+# Soul Blazer 1.2.0-rc35: what to test
 
 ## Please try
 

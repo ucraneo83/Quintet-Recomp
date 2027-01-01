@@ -29,12 +29,12 @@ index 49b4e3d..e3cd436 100644
      SNES_GAME_TITLE="Illusion Of Gaia Usa"
  )
 diff --git a/VERSION b/VERSION
-index 7dea76e..006215c 100644
+index 7dea76e..f8a8c70 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.0.1
-+1.1.0-rc30
++1.1.0-rc31
 diff --git a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp b/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
 index 7eea448..998c7c1 100644
 --- a/recomp-ui/src/common/backends/imgui/launcher_imgui.cpp
@@ -3398,7 +3398,7 @@ index 0000000..4cdd06e
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..634e0d4 100644
+index 0fdbc4d..a1849aa 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -4108,8 +4108,8 @@ index 0fdbc4d..634e0d4 100644
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
 +#ifdef __ANDROID__
-+  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP) */
-+    g_sdl_present_rect.y = (viewport.y * 2 + viewport.height) / 20;
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: MENU at the top, the picture under it, the other buttons below (PadLayout.java, strip) */
++    g_sdl_present_rect.y = MenuStrip(viewport.x * 2 + viewport.width, viewport.y * 2 + viewport.height);
 +#endif
 +  g_picture_rect = g_sdl_present_rect;
    g_sdl_renderer_rect.w = width;
@@ -4814,10 +4814,10 @@ index 440da4b..d03b096 100644
  /* The whole program. Returns the process exit code. */
 diff --git a/snesrecomp/runner/src/desktop/menu_button.h b/snesrecomp/runner/src/desktop/menu_button.h
 new file mode 100644
-index 0000000..a170166
+index 0000000..59af161
 --- /dev/null
 +++ b/snesrecomp/runner/src/desktop/menu_button.h
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,70 @@
 +/* The MENU button of a touch screen, at the top left of the window, over the finished picture (Steam Deck, touch PCs; the
 + * Android app draws its own, TouchPad.java, and this one looks the same). The menu says what to draw
 + * (SnesDesktopHostGame.menu_button, quintet_menu.c Qm_Button); here it is put on the window, for SDL's renderer and for
@@ -4825,6 +4825,12 @@ index 0000000..a170166
 +#ifndef MENU_BUTTON_H
 +#define MENU_BUTTON_H
 +#include <stdint.h>
++
++/* A phone held upright: the black strip above the picture, where MENU stands (PadLayout.java, strip). */
++static inline int MenuStrip(int w, int h) {
++  const float by_height = .05f * (float)h, by_width = .14f * (float)w;
++  return (int)(by_height > by_width ? by_height : by_width);
++}
 +
 +/* Its dots (0xAARRGGBB, size by size) and its place in a window of w by h dots, or NULL: not there. In host_main.c. */
 +const uint32_t *snesrecomp_menu_button(int w, int h, int *x, int *y, int *size);
@@ -5032,7 +5038,7 @@ index 40b1dd3..3d3f0f4 100644
      fprintf(stderr, "Warning: unable to write config file %s\n", filename);
    }
 diff --git a/snesrecomp/runner/src/desktop/opengl.c b/snesrecomp/runner/src/desktop/opengl.c
-index 6f403aa..187cb3c 100644
+index 6f403aa..7464899 100644
 --- a/snesrecomp/runner/src/desktop/opengl.c
 +++ b/snesrecomp/runner/src/desktop/opengl.c
 @@ -27,6 +27,10 @@
@@ -5152,8 +5158,8 @@ index 6f403aa..187cb3c 100644
        (g_config.ignore_aspect_ratio && !g_present_square_pixels) || g_present_square_pixels == 2,
        false, &viewport);
 +#ifdef __ANDROID__
-+  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP); y counts from below here */
-+    viewport.y = drawable_height - drawable_height / 20 - viewport.height;
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: MENU at the top, the picture under it, the other buttons below (PadLayout.java, strip); y counts from below here */
++    viewport.y = drawable_height - MenuStrip(drawable_width, drawable_height) - viewport.height;
 +#endif
 +  g_picture_rect = (SDL_Rect){viewport.x, drawable_height - viewport.y - viewport.height, viewport.width, viewport.height};
  
@@ -7418,10 +7424,10 @@ index 0000000..a2bd2a0
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..491bd1a
+index 0000000..de7ecb4
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1433 @@
+@@ -0,0 +1,1434 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -7535,6 +7541,7 @@ index 0000000..491bd1a
 +  return known;
 +#endif
 +}
++int Qm_TouchScreen(void) { return HasTouch(); }
 +/* 2 shown, 1 hidden but shown for the moment, 0 hidden */
 +int Qm_ButtonState(void) {
 +  return g_button ? 2 : g_peek && (int32_t)(g_peek - SDL_GetTicks()) > 0;
@@ -8857,10 +8864,10 @@ index 0000000..491bd1a
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..167132e
+index 0000000..2c66e19
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,95 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -8952,6 +8959,7 @@ index 0000000..167132e
 +/* The MENU button of a touch screen, top left (menu_button.h draws it; Android has its own). */
 +const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size);
 +int  Qm_ButtonPress(int x, int y, int w, int h);   /* 0 not on it, 1 dealt with, 2 open the menu */
++int  Qm_TouchScreen(void);       /* this device has one */
 +int  Qm_ButtonState(void);       /* 2 shown, 1 hidden but shown for a moment, 0 hidden */
 +void Qm_ButtonPeek(void);
 +int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
@@ -9435,7 +9443,7 @@ index 0000000..bf5438c
 +#endif
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..71b53e1
+index 0000000..c7be58d
 --- /dev/null
 +++ b/src/start_screen.c
 @@ -0,0 +1,750 @@
@@ -9598,7 +9606,7 @@ index 0000000..71b53e1
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
 +#else
-+  Mid(end + 3, Tr("MENU IN THE GAME: ESC"), Col(p->dim), 1);
++  Mid(end + 3, Tr(Qm_TouchScreen() ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: ESC"), Col(p->dim), 1);
 +  Mid(end + 12, Tr("OR HOLD SELECT + START"), Col(p->dim), 1);
 +#endif
 +  Mid(end + 22, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);

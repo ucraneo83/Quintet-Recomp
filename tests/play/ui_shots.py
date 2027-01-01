@@ -26,7 +26,7 @@ subprocess.run(f'gcc -O2 -shared -fPIC -w {W}/s.c -o {W}/s.so $(sdl2-config --cf
 P=[('settings',''),('picture','A'),('widescreen','BDA'),('accessibility','BDA'),('controls','BDDA'),('controller','DA'),('gameoptions','BBDA'),('savestates','BDA')]
 for g in sys.argv[2:]:
     n,x,rom=G[g]; d=f'{W}/{g}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+'/f'); subprocess.run(['tar','xzf',f'{R}/{n}-SteamDeck.tar.gz','-C',d],check=True); b=f'{d}/{n}-SteamDeck'; os.makedirs(d+'/home'); shutil.copy(f'{H}/roms/{rom}.sfc',d+'/home/My own ROM.sfc'); v='.'*14
-    e=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',HOME=d+'/home',START_SCRIPT=v+'A'+v+'A'+v+'A',LD_PRELOAD=W+'/s.so',UI_SHOTS=d+'/f',QM_HINT='1',QM_OPEN='300',QM_SCRIPT=w+w.join(k for _,k in P[1:]).replace('BBDA'+w,'BBDA'+w+('UU'+w if g=='iog' else ''))+w+'...',QM_SHARP='1')
+    e=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',HOME=d+'/home',START_SCRIPT=v+'A'+v+'A'+v+'A',LD_PRELOAD=W+'/s.so',UI_SHOTS=d+'/f',QM_HINT='1',QM_TOUCH='1',QM_OPEN='300',QM_SCRIPT=w+w.join(k for _,k in P[1:]).replace('BBDA'+w,'BBDA'+w+('UU'+w if g=='iog' else ''))+w+'...',QM_SHARP='1')
     p=subprocess.Popen([b+'/'+x],cwd=b,env=e,stdout=open(d+'/log.txt','w'),stderr=subprocess.STDOUT)
     try: p.wait(int(os.environ.get('T','40')))
     except subprocess.TimeoutExpired: p.terminate(); p.wait()

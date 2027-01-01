@@ -8,7 +8,7 @@ import sys,os,signal,shutil,glob
 from play import *
 os.environ['QM_SUSPEND']='1'; BG=0x103; bad=0; old='old' in sys.argv; ST={'sb':'full_port/st/leg_lab1','iog':'g_full_port/st/leg_dao','tn':'t_full_port/st/leg_train26'}
 def real(g):
-    for f in sorted(glob.glob(H+'/play/run/'+dict(sb='ends_sb_2',iog='*iog*',tn='t_sram_tn')[g]+'/app/saves/save.srm*')):
+    for f in [f'{H}/samples/{g}.srm']:
         d=open(f,'rb').read()
         if len(d)==8192 and sum(b not in(0,255) for b in d)>30 and d[:4]!=b'\0\1\2\3': return d
 for g in [a for a in sys.argv[1:] if a!='old']:

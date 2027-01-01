@@ -437,7 +437,7 @@ index 9c93152..dff8c59 100644
 +void snesrecomp_want_opengl(void);
 +int  snesrecomp_pad_guid(char *out, size_t cap);
 diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
-index 4dd413c..863ea35 100644
+index 4dd413c..d7d3c71 100644
 --- a/runner/src/desktop/host_main.c
 +++ b/runner/src/desktop/host_main.c
 @@ -101,6 +101,13 @@
@@ -1053,8 +1053,8 @@ index 4dd413c..863ea35 100644
    g_sdl_present_rect.w = viewport.width;
    g_sdl_present_rect.h = viewport.height;
 +#ifdef __ANDROID__
-+  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP) */
-+    g_sdl_present_rect.y = (viewport.y * 2 + viewport.height) / 20;
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: MENU at the top, the picture under it, the other buttons below (PadLayout.java, strip) */
++    g_sdl_present_rect.y = MenuStrip(viewport.x * 2 + viewport.width, viewport.y * 2 + viewport.height);
 +#endif
 +  g_picture_rect = g_sdl_present_rect;
    g_sdl_renderer_rect.w = width;
@@ -1642,10 +1642,10 @@ index f2af365..7aeac64 100644
  int snesrecomp_desktop_new_renderer(void);
 diff --git a/runner/src/desktop/menu_button.h b/runner/src/desktop/menu_button.h
 new file mode 100644
-index 0000000..a170166
+index 0000000..59af161
 --- /dev/null
 +++ b/runner/src/desktop/menu_button.h
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,70 @@
 +/* The MENU button of a touch screen, at the top left of the window, over the finished picture (Steam Deck, touch PCs; the
 + * Android app draws its own, TouchPad.java, and this one looks the same). The menu says what to draw
 + * (SnesDesktopHostGame.menu_button, quintet_menu.c Qm_Button); here it is put on the window, for SDL's renderer and for
@@ -1653,6 +1653,12 @@ index 0000000..a170166
 +#ifndef MENU_BUTTON_H
 +#define MENU_BUTTON_H
 +#include <stdint.h>
++
++/* A phone held upright: the black strip above the picture, where MENU stands (PadLayout.java, strip). */
++static inline int MenuStrip(int w, int h) {
++  const float by_height = .05f * (float)h, by_width = .14f * (float)w;
++  return (int)(by_height > by_width ? by_height : by_width);
++}
 +
 +/* Its dots (0xAARRGGBB, size by size) and its place in a window of w by h dots, or NULL: not there. In host_main.c. */
 +const uint32_t *snesrecomp_menu_button(int w, int h, int *x, int *y, int *size);
@@ -1772,7 +1778,7 @@ index b0b9cd4..4659f07 100644
      fprintf(stderr, "Warning: unable to write config file %s\n", filename);
    }
 diff --git a/runner/src/desktop/opengl.c b/runner/src/desktop/opengl.c
-index 57c304a..431a407 100644
+index 57c304a..38d91ab 100644
 --- a/runner/src/desktop/opengl.c
 +++ b/runner/src/desktop/opengl.c
 @@ -27,6 +27,10 @@
@@ -1852,8 +1858,8 @@ index 57c304a..431a407 100644
      g_compute_viewport(g_draw_width / g_horizontal_scale, g_draw_height,
                         drawable_width, drawable_height, &viewport);
 +#ifdef __ANDROID__
-+  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: the picture at the top, the buttons below (PadLayout.java, TOP); y counts from below here */
-+    viewport.y = drawable_height - drawable_height / 20 - viewport.height;
++  if (viewport.height < viewport.y * 2 && viewport.y > 0)          /* the phone upright: MENU at the top, the picture under it, the other buttons below (PadLayout.java, strip); y counts from below here */
++    viewport.y = drawable_height - MenuStrip(drawable_width, drawable_height) - viewport.height;
 +#endif
 +  g_picture_rect = (SDL_Rect){viewport.x, drawable_height - viewport.y - viewport.height, viewport.width, viewport.height};
  

@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 31, 1.1.0-rc31, 2027-01-01: Windows 971C34EA, Linux/Steam Deck 800F309D
+    New: On a device with a touch screen the start screen names the MENU button too.
   Build 30, 1.1.0-rc30, 2026-12-31: Windows F03157D8, Linux/Steam Deck C8DEE7D1
     New: The CRT FILTER is gone. On a device with a touch screen (Steam Deck, touch PC) a MENU button stands at the top left: it opens and closes the settings menu by finger; CONTROLS, MENU BUTTON hides it, and a tap on its place shows it again for a few seconds. Stick: the direction you hold reaches 7 degrees further (5 before), so a trembling thumb changes it less often.
   Build 29, 1.1.0-rc29, 2026-12-31: Windows C2CB3352, Linux/Steam Deck 9E0E5ED3

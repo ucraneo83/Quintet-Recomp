@@ -5,7 +5,7 @@ look: the same buttons in every shape. Checked: the game's memory is that of 4:3
 it is loaded after all the others (what the program remembers from another map must not show). The pictures, ends_<shape>_*.png, have to be LOOKED AT: a row is one
 place: on the way to the left, at the left end, on the way to the right, at the right end; the thin lines are the edges of the original picture. Look at every
 layer (clouds, water, distant scenery, light, status line, text boxes), at figures and at what appears late or stops at the line."""
-import sys,glob,shutil
+import sys,glob,shutil,pickle
 from play import *
 from PIL import Image,ImageDraw
 g=sys.argv[1]; nth=int(sys.argv[2]) if len(sys.argv)>2 else 3; what=sys.argv[3] if len(sys.argv)>3 else 'both'
@@ -49,14 +49,20 @@ if what in('both','look'):
                 if t==tot//2 and len(o)<1: o.append(p.pic('',1)) if cap else p.run('',1)
         if len(o)<1: o.append(p.pic('',1)) if cap else p.run('',1)
         o.append(p.pic('',30)) if cap else p.run('',30); return o
+    mark=open(f'{H}/play/{g}'+os.environ.get('VARIANT','')+'/VERSION').read().strip(),os.environ.get('OPT',''),names          # a shape once filmed is kept: a run that was cut short goes on from there
     for a,sh in SH:
+        kept=f'{out}/look_{a}.pkl'
+        if os.path.exists(kept):
+            K=pickle.load(open(kept,'rb'))
+            if K[0]==mark: bad+=K[1]; I.update(K[2]); M.update(K[3]); print(sh,'kept from before',flush=True); continue
+        was=bad
         p=Play(g,f'ends_{g}_{a}',files=shapefiles(g,a,(os.environ.get('OPT','')+',').replace(',','\n').lstrip()),god=True); p.run('',300); print(sh,flush=True)
         for n in names: take(p,n); I[n,a]=replay(p,W[n][0],1)+replay(p,W[n][1],1); M[n,a]=bytes(p.ram)
         if a==SH[-1][0]:
             for n in names[::-1]:          # once more in the other order, only the left end
                 take(p,n); v=replay(p,W[n][0],1)
                 if any(x.shape!=y.shape or (x!=y).any() for x,y in zip(v,I[n,a])): bad+=1; print('  looks different after another place:',n,int((v[1]!=I[n,a][1]).any(2).sum()),'dots',flush=True)
-        p.quit()
+        p.quit(); pickle.dump((mark,bad-was,{k:v for k,v in I.items() if k[1]==a},{k:v for k,v in M.items() if k[1]==a}),open(kept+'.new','wb')); os.replace(kept+'.new',kept)
     ends=0
     for a,sh in SH[1:]:
         rows=[]

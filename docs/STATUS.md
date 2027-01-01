@@ -387,3 +387,11 @@ All from the maintainer's play on a phone with rc32:
 - Gaia: Spanish words for fast forward and the new line.
 - Test: `tests/menu_button.py` (clicks on the window of the finished program, both presenters). Not covered: a finger on a real Steam Deck or touch PC.
 - Gaia, the sides of the wide picture at every saved place of the playthrough (`play/ends.py iog 1`; before: 14 places): 41 can scroll, the others are one screen wide. Left end, right end and the way there, looked at in 16:9: no fault. In nine places a picture of an end is black, because the hero reached a door there. 16:10 was compared by the program, not looked at one by one. Viper's room shows the next room on the right, as the original does a few steps later.
+
+## Release rc38 (Soul Blazer build 35, Illusion of Gaia build 31, Terranigma build 30)
+- Android, held upright (the maintainer, 2026-12-31): MENU stands at the top left there too, in a strip of its own above the picture, and fast forward takes its old place in the row L, SELECT, >>, START, R. The layout is ActRaiser 2's (`PadLayout.java`, 1869 screen sizes tested); the host leaves the same strip free (`MenuStrip`).
+- On a device with a touch screen the start screen names the MENU button.
+- The sides of the wide picture at every saved place, looked at one by one at both ends and on the way: Soul Blazer 13 places that scroll (21:9), Terranigma 43 (16:9), after Illusion of Gaia's 41. No fault. Dots that differ from 4:3 inside the original picture: Soul Blazer's distant layer is moved on purpose so that it reaches both sides; Terranigma covers eight columns at each side in 4:3, the wide picture fills them.
+- New test `play/film.py`: a whole recorded playthrough again in the wide picture, filming text boxes and bosses.
+- Illusion of Gaia's whole recorded playthrough in the wide picture (`play/film.py iog 2`): 48 of 57 stages exactly in step with the recording, 311 pictures of text boxes in 143 places looked at, no fault. Rooms one screen wide keep black sides, also where their own surroundings are not quite black (to be made nicer).
+- New test `play/jewels.py`: fetches Illusion of Gaia's 50 Red Jewels one by one (still running).

@@ -64,12 +64,12 @@ index 380b811..4e7c13a 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..21c23f8 100644
+index 6e8bf73..2bbcfa5 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc29
++0.2.0-rc30
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -506,10 +506,10 @@ index 0000000..a2bd2a0
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..491bd1a
+index 0000000..de7ecb4
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1433 @@
+@@ -0,0 +1,1434 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -623,6 +623,7 @@ index 0000000..491bd1a
 +  return known;
 +#endif
 +}
++int Qm_TouchScreen(void) { return HasTouch(); }
 +/* 2 shown, 1 hidden but shown for the moment, 0 hidden */
 +int Qm_ButtonState(void) {
 +  return g_button ? 2 : g_peek && (int32_t)(g_peek - SDL_GetTicks()) > 0;
@@ -1945,10 +1946,10 @@ index 0000000..491bd1a
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..167132e
+index 0000000..2c66e19
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,95 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -2040,6 +2041,7 @@ index 0000000..167132e
 +/* The MENU button of a touch screen, top left (menu_button.h draws it; Android has its own). */
 +const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size);
 +int  Qm_ButtonPress(int x, int y, int w, int h);   /* 0 not on it, 1 dealt with, 2 open the menu */
++int  Qm_TouchScreen(void);       /* this device has one */
 +int  Qm_ButtonState(void);       /* 2 shown, 1 hidden but shown for a moment, 0 hidden */
 +void Qm_ButtonPeek(void);
 +int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
@@ -2523,7 +2525,7 @@ index 0000000..bf5438c
 +#endif
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..71b53e1
+index 0000000..c7be58d
 --- /dev/null
 +++ b/src/start_screen.c
 @@ -0,0 +1,750 @@
@@ -2686,7 +2688,7 @@ index 0000000..71b53e1
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
 +#else
-+  Mid(end + 3, Tr("MENU IN THE GAME: ESC"), Col(p->dim), 1);
++  Mid(end + 3, Tr(Qm_TouchScreen() ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: ESC"), Col(p->dim), 1);
 +  Mid(end + 12, Tr("OR HOLD SELECT + START"), Col(p->dim), 1);
 +#endif
 +  Mid(end + 22, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);

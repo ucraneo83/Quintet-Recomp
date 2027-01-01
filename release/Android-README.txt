@@ -4,11 +4,14 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 34   CRC32 0200B444
-  IllusionOfGaia-Android.apk   build 30   CRC32 1F593863
-  Terranigma-Android.apk       build 29   CRC32 ADFAE79D
+Builds of 2027-01-01
+  SoulBlazer-Android.apk       build 35   CRC32 8D3667A4
+  IllusionOfGaia-Android.apk   build 31   CRC32 C34DC836
+  Terranigma-Android.apk       build 30   CRC32 5D35EAE4
 New:
+  - Held upright, MENU is at the top left too, in a strip of its own above the picture. It covers nothing and stays in the
+    same place with the menu open or closed, with or without a controller. Below the picture, level: L, SELECT, >>, START, R.
+New in the builds before (34, 30, 29):
   - CONTROLS, MENU BUTTON: HIDDEN takes the MENU button off the screen. A tap on its place, or in the top left corner,
     shows it again for a few seconds; the phone's Back and, on a controller, Select + Start open the menu as well.
   - Illusion of Gaia and Terranigma: the stick of a controller keeps its direction more steadily.

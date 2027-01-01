@@ -111,6 +111,7 @@ static int HasTouch(void) {
   return known;
 #endif
 }
+int Qm_TouchScreen(void) { return HasTouch(); }
 /* 2 shown, 1 hidden but shown for the moment, 0 hidden */
 int Qm_ButtonState(void) {
   return g_button ? 2 : g_peek && (int32_t)(g_peek - SDL_GetTicks()) > 0;

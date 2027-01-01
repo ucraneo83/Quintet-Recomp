@@ -89,6 +89,7 @@ const uint32_t *Qm_Panel(int *w, int *h);
 /* The MENU button of a touch screen, top left (menu_button.h draws it; Android has its own). */
 const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size);
 int  Qm_ButtonPress(int x, int y, int w, int h);   /* 0 not on it, 1 dealt with, 2 open the menu */
+int  Qm_TouchScreen(void);       /* this device has one */
 int  Qm_ButtonState(void);       /* 2 shown, 1 hidden but shown for a moment, 0 hidden */
 void Qm_ButtonPeek(void);
 int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */

@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw
 H=os.path.expanduser('~/quintet'); R=H+'/play/run/'; out=os.path.realpath(sys.argv[1]); os.makedirs(out,exist_ok=True); bad=0
 G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port',('wood1','sea1','lab1')),iog=('babel/build-rc/babel-recomp','iog_us','g_full_port',('viper','dao','mu2')),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port',('ratree1','liotto','train26')))
 def srm(g):
-    for f in sorted(glob.glob(R+dict(sb='ends_sb_2',iog='*iog*',tn='t_sram_tn')[g]+'/app/saves/save.srm*')):
+    for f in [f'{H}/samples/{g}.srm']:
         d=open(f,'rb').read()
         if len(d)==8192 and sum(b not in(0,255) for b in d)>30 and d[:4]!=b'\0\1\2\3': return d
 def ok(what,good,got=''):

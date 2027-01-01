@@ -157,7 +157,7 @@ static void DrawStart(void) {
 #ifdef __ANDROID__
   Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
 #else
-  Mid(end + 3, Tr("MENU IN THE GAME: ESC"), Col(p->dim), 1);
+  Mid(end + 3, Tr(Qm_TouchScreen() ? "IN THE GAME: THE MENU BUTTON" : "MENU IN THE GAME: ESC"), Col(p->dim), 1);
   Mid(end + 12, Tr("OR HOLD SELECT + START"), Col(p->dim), 1);
 #endif
   Mid(end + 22, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);

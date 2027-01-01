@@ -10,7 +10,7 @@ Soul Blazer build 23, Illusion of Gaia build 19, Terranigma build 18, for Window
 
 **Soul Blazer:** in dark caves in widescreen, the right edge is no longer lit where the light does not reach.
 
-**Install (Windows, Linux):** unpack, start, choose your ROM, press PLAY. When updating, unpack into a new folder and copy your `saves` folder across. The Windows programs were run on a Windows PC by script only; nobody has played these builds there.
+**Install (Windows, Linux):** unpack, start, choose your ROM, press PLAY. When updating, unpack into a new folder and copy your `saves` folder across. The Windows programs were run on a Windows PC by script only.
 
 Credits for the original ports and all tools are in CREDITS.md and in every package. Free to use and share, not to be sold (PolyForm Noncommercial 1.0.0; the CRT filter is GPL-3.0).
 

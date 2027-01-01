@@ -30,7 +30,7 @@ def first(pat,test=lambda d:True):
         if test(d): return d
     sys.exit('no sample '+pat)
 real=lambda d:len(d)==8192 and sum(b not in(0,255) for b in d)>30 and d[:4]!=b'\0\1\2\3'
-SRM=dict(sb=first('ends_sb_2/app/saves/save.srm',real),iog=first('*iog*/app/saves/save.srm*',real),tn=first('t_sram_tn/app/saves/save.srm',real))
+SRM={g:open(f'{os.path.expanduser("~/quintet")}/samples/{g}.srm','rb').read() for g in ('sb','iog','tn')}          # real battery memories, kept where no test wipes them
 ST=dict(sb=[first('full_port/st/leg_%s.sav'%n) for n in('wood1','sea1','lab1')],iog=[first('g_full_port/st/leg_viper.sav')],tn=[first('t_full_port/st/leg_ratree1.sav')])
 def put(at,name,d,t=1766000000):
     os.makedirs(f'{W}/{at}/saves',exist_ok=True); open(f'{W}/{at}/saves/{name}','wb').write(d); os.utime(f'{W}/{at}/saves/{name}',(t,t))

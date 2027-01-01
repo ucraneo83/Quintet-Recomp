@@ -6,6 +6,12 @@
 #define MENU_BUTTON_H
 #include <stdint.h>
 
+/* A phone held upright: the black strip above the picture, where MENU stands (PadLayout.java, strip). */
+static inline int MenuStrip(int w, int h) {
+  const float by_height = .05f * (float)h, by_width = .14f * (float)w;
+  return (int)(by_height > by_width ? by_height : by_width);
+}
+
 /* Its dots (0xAARRGGBB, size by size) and its place in a window of w by h dots, or NULL: not there. In host_main.c. */
 const uint32_t *snesrecomp_menu_button(int w, int h, int *x, int *y, int *size);
 
