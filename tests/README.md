@@ -24,6 +24,7 @@ Good places to start:
 | `play/iogplay.py`, `play/iog.py` | the same for Illusion of Gaia. 58 stages from New Game to THE END, played through in the emulator and in our program (the hero's HP is refilled, nothing else is changed) |
 | `stick6.py` | the stick code cut out of the source, driven by an inexact thumb: how easily a diagonal is reached, how often a straight walk goes wrong (`babel` or `tnrecomp`) |
 | `play/jewels.py` | Illusion of Gaia: fetches the 50 Red Jewels one by one from the nearest saved places, or along the recorded playthrough (`along`) |
+| `play/jewels_last.py` | Illusion of Gaia: the last seven Red Jewels, among them Snake Panic and Ann's three apples |
 | `play/mansion.py` | Illusion of Gaia: the jeweller's rewards, his mansion and its boss |
 | `play/film.py` | a whole recorded playthrough once more in a wide shape: pictures of text boxes and strong enemies in every place, and whether the recording stays in step |
 | `play/stickrun.py` | Illusion of Gaia running, a simulated controller pushed at 22 angles: which directions does the game get? Build 13 fails at four of them |
