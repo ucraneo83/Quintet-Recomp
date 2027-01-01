@@ -6,11 +6,11 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc31 | USA |
-| Illusion of Gaia | 1.1.0-rc27 | USA |
-| Terranigma | 0.2.0-rc26, 60 pictures a second (50 as an option) | Europe, English |
+| Soul Blazer | 1.2.0-rc36 | USA |
+| Illusion of Gaia | 1.1.0-rc32 | USA |
+| Terranigma | 0.2.0-rc31, 60 pictures a second (50 as an option) | Europe, English |
 
-These are release candidates. Every map was visited by script and compared with an emulator. All three were also played by script from New Game to the end, with the hero's health refilled or GOD MODE on. No person has reported a full playthrough. People play them on the Steam Deck. On Windows a player tried an early build; the current ones were run on a Windows PC by script only. The Android apps have not been run on a real Android device yet.
+These are release candidates. Every map was visited by script and compared with an emulator, and all three games were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
 
 ## AI disclosure
 
@@ -23,7 +23,7 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 3. Steam Deck: do that in Desktop Mode, then add the program to Steam as a non-Steam game.
 4. Android (7 or newer, 64-bit ARM): install the .apk and choose your ROM at the first start. Controllers work at once and every button can be changed in the menu; without one there is a pad on the screen. See `release/Android-README.txt`.
 
-Controller, in all three games: **Select + L3** opens the settings, **Select + R** the save states, **Select + R3** rewinds.
+Controller, in all three games: **Select + L3**, or Select + Start held for a second, opens the settings, **Select + R** the save states, **Select + R3** rewinds, **R2** is fast forward. With a touch screen, MENU is at the top left.
 
 Each game's `README.txt` in [`release/`](release) lists its builds and changes; `TESTING.md` says what is worth trying.
 
@@ -34,6 +34,8 @@ Each game's `README.txt` in [`release/`](release) lists its builds and changes; 
 - Freezes, crashes and hanging music fixed
 - A stick that behaves like a D-pad
 - One settings menu for all three games, over the paused game, in the colours of each game's title screen
+- Saves and save states in one zip file, out and in again, between Windows, the Steam Deck and Android
+- Fast forward (2, 3, 4 times or as fast as it goes)
 - A testing mode with God mode (off by default, on the menu's GAME OPTIONS page): no damage and no death, for quicker test runs
 - Reduced flashing (off by default, on the menu's ACCESSIBILITY page): calms repeated flashing of the whole picture; no guarantee of safety
 - Music packs (MSU-1) in all three games
