@@ -87,11 +87,11 @@ static void FlashApply(void) { if (G && G->flash_set) G->flash_set(!g_flash ? 0 
 
 /* The MENU button of a touch screen (the maintainer, 2026-12-31: top left at all times on every touch device, and a way to hide
  * it). Android's is TouchPad.java; this one is put on the window by menu_button.h. */
-static int g_button = 1;
+static _Atomic int g_button = 1;            /* this and the next are also asked by Android's own thread (TouchPad.java) */
 #ifdef _WIN32
 __declspec(dllimport) int __stdcall GetSystemMetrics(int);
 #endif
-static uint32_t g_peek;                     /* hidden: a tap on its place shows it until then */
+static _Atomic uint32_t g_peek;                     /* hidden: a tap on its place shows it until then */
 static int HasTouch(void) {
 #ifdef __ANDROID__
   return 1;
@@ -828,7 +828,7 @@ static void BindFast(SDL_Scancode sc, int btn) {
   } else {
     const char *tok = TokForButton(btn);
     if (!tok) return;
-    for (int r = 0; r < NB; r++) if (!strcasecmp(PadLabel(g_tok[r]), PadLabel(tok))) { if (!g_fasttok[0]) return; snprintf(g_tok[r], sizeof g_tok[r], "%s", g_fasttok); }
+    for (int r = 0; r < NB; r++) if (!strcasecmp(PadLabel(g_tok[r]), PadLabel(tok))) { if (!g_fasttok[0]) { M.capture = -1; return; } snprintf(g_tok[r], sizeof g_tok[r], "%s", g_fasttok); }
     snprintf(g_fasttok, sizeof g_fasttok, "%s", tok); PadSave();
   }
   M.capture = -1;
@@ -1123,7 +1123,7 @@ static void DrawMain(void) {
 
 static void DrawPicture(void) {
   static const char *const kVsync[3] = { "OFF", "ON", "ADAPTIVE" };
-  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "FINE 3D GROUND", "RENDERER", "START SCREEN", "BACK" };
+  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "HD MODE 7", "RENDERER", "START SCREEN", "BACK" };
   static const char *const help[PIC_N] = { "WINDOW OR FULL SCREEN", "ONLY COUNTS IN A WINDOW", "SOFT PIXELS INSTEAD OF SHARP",
     "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND",
     "SHARPER MAPS AND FLYING SCENES", "COUNTS FROM THE NEXT START ON", "WITH THE ROM, PLAY AND EXIT", "" };

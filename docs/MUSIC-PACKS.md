@@ -1,11 +1,10 @@
 # Music packs
 
-All three games can play other music in place of their own. No pack is included: the files are fan-made and you supply them. Without such files every game plays its own music as before. Sound effects always stay the game's.
+Soul Blazer and Terranigma can play other music in place of their own. (Illusion of Gaia could until release rc38.) No pack is included: the files are fan-made and you supply them. Without such files both play its own music as before. Sound effects always stay the game's.
 
 | Game | Where the files go | Switch | Tested |
 |---|---|---|---|
 | Soul Blazer | folder `msu1` beside the game (or beside the ROM), files `sb_msu1-<N>.pcm` | none | title, a boss and the song after it, save and quit; Windows and Linux (`tests/msut2.py`) |
-| Illusion of Gaia | folder `msu1` beside the game, any `<name>-<N>.pcm` | launcher, Mods page: "MSU-1 soundtrack" (off at first) | title, intro, seven scenes, loading a state (`tests/gmsu.py`) |
 | Terranigma (from build 8) | folder `msu1` beside the game, any name that ends in `-<N>.pcm` | none | title, intro, maps, missing tracks, sound effects, loading states (`tests/tmsu.py`, `tests/tbox2.py`) |
 
 ## Terranigma

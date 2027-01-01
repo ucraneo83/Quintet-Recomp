@@ -1,4 +1,4 @@
-# full screen in the three games; Illusion of Gaia's options in the running game
+# full screen in the three games; Illusion of Gaia's finer 3D ground on and off
 from qt import *
 def wr(d,t='a'): return np.fromfile(f'{d}/dump/{t}.wram.bin',np.uint8)
 W=lambda m,a:int(m[a])|int(m[a+1])<<8
@@ -12,24 +12,6 @@ def job(j):
     if n=='full':
         rc,d,o=run(g,'full',L,files=f,env=E('AR.s')); p=pics(d); a=p[-1]; sv(a,'full_'+g); c1=conf(d,'Fullscreen'); P=panels(d); P[0].save(A+f'an/q4_fullp_{g}.png')
         rc2,d,o=run(g,'full',L,env=E('A.sR.'),keep=1); q=pics(d); return g,n,'window then',p[0].shape[:2],'full screen',a.shape[:2],'picture',box(a),c1,'| after a restart',q[0].shape[:2],'back to a window',q[-1].shape[:2],conf(d,'Fullscreen')
-    if n=='scaling':
-        r=[]
-        for k,s in (('sharp','..'),('smooth','DDDDADDDDR'),('original','DDDDADDDDRR')): d=run(g,'sc_'+k,L,files=f,env=E(s))[1]; a=pics(d)[-1]; sv(a,'sc_'+k); r.append(a)
-        return g,n,'mean difference smooth/sharp, original/sharp',[round(float(np.abs(r[i]-r[0]).mean()),2) for i in (1,2)]
-    if n=='second':
-        r=[]
-        for k in range(4): d=run(g,f'second{k}',L,files=f,env=E('DDDDADDDDDD'+'R'*k)); a=pics(d[1])[-1]; sv(a,f'second{k}'); r.append((d[0],a.shape[:2],box(a),conf(d[1],'CompanionLayout')))
-        return g,n,r
-    if n=='hold':
-        r=[]
-        for s in ('..','DDDDADDRRR'): rc,d,o=run(g,'hold%d'%len(s),'wait 30\nloadstate 2\nwait 60\npress a 400\ndump a\nquit\n',files={'saves/save1.sav':TEXT},env=E(s)); m=wr(d); r.append('text still open' if W(m,0x9ec)&0x2000 else 'text finished')
-        return g,n,'A held for 400 pictures: off:',r[0],'| fast:',r[1]
-    if n=='swap':
-        r=[]
-        for s in ('..','DDDDADR'): m=wr(run(g,'swap%d'%len(s),'wait 30\nloadstate 2\nwait 30\npoke ab4 060700\nwait 1\npoke ac4 ffff\nwait 60\npress x+r 4\nwait 20\ndump a\npress x+r 4\nwait 20\ndump b\nquit\n',files=f,env=E(s))[1]); d=f'{H}/runs/qt_iog_swap{len(s)}'; r.append([(W(wr(d,t),0xac4),W(wr(d,t),0xac6)) for t in 'ab'])
-        return g,n,'equipped slot and item after X+R once and twice: off',r[0],'on',r[1]
-    if n=='language': rc,d,o=run(g,'lang',L,files=f,env=E('DDDDADDDRs')); panels(d)[0].save(A+'an/q4_lang.png'); return g,n,rc,'see picture'
-    if n=='msu': rc,d,o=run(g,'msu',L,files=f,env=E('DDDDADDDDDDDRs')); panels(d)[0].save(A+'an/q4_msu.png'); st=open(glob.glob(d+'/app/mods/**/state.toml',recursive=True)[0]).read(); return g,n,re.findall(r'id = "msu1"\nenabled = (\w+)',st)
     if n=='mode7':
         s='turbo on\nwait 5200\nquit\n'; r=[]
         for v in (0,1): d=run(g,f'mode7{v}',s,env={'VGRAB':'60'},cfg=CFG%('OpenGL','opengl')+f'[Graphics]\nEnhancedMode7 = {v}\n',timeout=300)[1]; r.append(d)

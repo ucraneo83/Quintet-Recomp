@@ -5,8 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
-  Build 31, 0.2.0-rc31, 2027-01-01: Windows FF1754F9, Linux/Steam Deck 02F44C44
-    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. Wide picture: at the end of a room the outermost columns, which the original covers, no longer show a sliver of the next room (the inn of Louran).
+  Build 31, 0.2.0-rc31, 2027-01-01: Windows 30654B34, Linux/Steam Deck 6DC8AB22
+    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. Wide picture: at the end of a room the outermost columns, which the original covers, no longer show a sliver of the next room (the inn of Louran). Steam Deck in Gaming Mode: the game starts full screen, before it was a window that the Deck stretched. FINE 3D GROUND is called HD MODE 7 now.
   Build 30, 0.2.0-rc30, 2027-01-01: Windows 42A948ED, Linux/Steam Deck 7D9299DC
     New: On a device with a touch screen the start screen names the MENU button too.
   Build 29, 0.2.0-rc29, 2026-12-31: Windows 03B1DCD8, Linux/Steam Deck E2519976

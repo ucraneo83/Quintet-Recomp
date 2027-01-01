@@ -34,7 +34,7 @@ Good places to start:
 | `play/statejump.py` | a save state loaded after playing on for two minutes: no standstill, same sound memory as without loading |
 | `play/dogwalk.py` | the walk with the dog of GreenWood, with one button |
 | `play/god.py` | God mode: a walk among enemies with it off and on; off against an older build |
-| `oldcheats.py` | Illusion of Gaia: the four cheats are gone, and one left on by an older version is ignored, with and without its mods folder |
+| `oldgaia.py` | Illusion of Gaia without the features only it had: over an older version's folder with every one of them on, memory the same to the byte; a save state of the older program goes on |
 | `godmenu.py` | the GOD MODE row in the menu, and that it is kept |
 | `suspend.py` | the program put to sleep for 20 seconds and woken, as on a Steam Deck: pace, picture, sound |
 | `rombytes.py` | looks for pieces of the ROMs in the packages |

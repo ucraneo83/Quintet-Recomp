@@ -2139,7 +2139,7 @@ index 0000000..ea1308a
 +}
 diff --git a/src/common/gl_show.h b/src/common/gl_show.h
 new file mode 100755
-index 0000000..df8fedf
+index 0000000..1d6aca8
 --- /dev/null
 +++ b/src/common/gl_show.h
 @@ -0,0 +1,137 @@
@@ -2239,7 +2239,7 @@ index 0000000..df8fedf
 +    int w, h, pbo = 0, fb = 0; GlShowBind buf = GLS(GlShowBind, "glBindBuffer"), bind = GLS(GlShowBind, "glBindFramebuffer"); GlShowGet get = GLS(GlShowGet, "glGetIntegerv");
 +    SDL_GL_GetDrawableSize(window, &w, &h);
 +    if (w < 1 || h < 1) return;
-+    if (!s_gls.t || w != s_gls.w || h != s_gls.h) {
++    if (!s_gls.t || !s_gls.px || w != s_gls.w || h != s_gls.h) {
 +      if (s_gls.t) SDL_DestroyTexture(s_gls.t);
 +      free(s_gls.px); s_gls.px = malloc((size_t)w * h * 4); s_gls.w = w; s_gls.h = h;
 +      s_gls.t = SDL_CreateTexture(s_gls.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
@@ -2595,7 +2595,7 @@ index 20ecada..6090172 100644
  /* An existing file that predates one of the spec's key groups is rewritten so
 diff --git a/src/common/rom_zip.h b/src/common/rom_zip.h
 new file mode 100755
-index 0000000..eeb8387
+index 0000000..44316e9
 --- /dev/null
 +++ b/src/common/rom_zip.h
 @@ -0,0 +1,235 @@
@@ -2787,7 +2787,7 @@ index 0000000..eeb8387
 +/* The ROM inside, in a new malloc'ed buffer with a zero byte after it; else NULL. */
 +static inline uint8_t *rom_zip_extract(const uint8_t *z, size_t n, size_t *out_n) {
 +  size_t e, hit = 0;
-+  int found = 0;
++  int found = 0, tries = 0;
 +  if (n < 22 || rom_zip_le(z, 4) != 0x04034B50u) return NULL;
 +  for (e = n - 22;; --e) {
 +    if (rom_zip_le(z + e, 4) == 0x06054B50u) break;
@@ -2807,7 +2807,7 @@ index 0000000..eeb8387
 +        if (!look) {
 +          ++found;
 +          if (found == 1 || (ROM_ZIP_CRC && rom_zip_le(z + at + 16, 4) == ROM_ZIP_CRC)) hit = at;
-+        } else if (rom_zip_le(z + at + 24, 4) % 1024u == 512u) {
++        } else if (rom_zip_le(z + at + 24, 4) % 1024u == 512u && ++tries <= 64) {      /* a made-up list may promise thousands */
 +          size_t got = 0;
 +          uint8_t *rom = rom_zip_file(z, n, at, &got);
 +          if (rom && rom_zip_crc(rom + 512, got - 512) == ROM_ZIP_CRC) { *out_n = got; return rom; }

@@ -414,18 +414,18 @@ static void List(void) {
   wchar_t w[kPath]; char u[kPath + 4], n[780];
   WIN32_FIND_DATAW f;
   snprintf(u, sizeof u, "%s%s*", S.dir, S.dir[strlen(S.dir) - 1] == '\\' ? "" : "\\");
-  MultiByteToWideChar(CP_UTF8, 0, u, -1, w, kPath);
+  if (!MultiByteToWideChar(CP_UTF8, 0, u, -1, w, kPath)) return;
   HANDLE h = FindFirstFileW(w, &f);
   if (h != INVALID_HANDLE_VALUE) do {
     if (f.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) || f.cFileName[0] == '.') continue;
-    WideCharToMultiByte(CP_UTF8, 0, f.cFileName, -1, n, sizeof n, NULL, NULL);
+    if (!WideCharToMultiByte(CP_UTF8, 0, f.cFileName, -1, n, sizeof n, NULL, NULL)) continue;      /* a name longer than any we keep */
     const int dir = (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
     if (dir || IsRom(n)) Add(n, dir);
   } while (FindNextFileW(h, &f));
   if (h != INVALID_HANDLE_VALUE) FindClose(h);
   qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
 }
-static FILE *Open(const char *p) { wchar_t w[kPath]; MultiByteToWideChar(CP_UTF8, 0, p, -1, w, kPath); return _wfopen(w, L"rb"); }
+static FILE *Open(const char *p) { wchar_t w[kPath]; return MultiByteToWideChar(CP_UTF8, 0, p, -1, w, kPath) ? _wfopen(w, L"rb") : NULL; }
 #else
 static void List(void) {
   S.n = S.at = S.top = 0;
@@ -681,7 +681,8 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
 #ifdef __ANDROID__
   const Uint32 whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
 #else
-  const Uint32 whole = 0;
+  const char *desk = getenv("XDG_CURRENT_DESKTOP");   /* a Steam Deck in Gaming Mode stretches a window to its screen */
+  const Uint32 whole = desk && !strcmp(desk, "gamescope") ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0;
 #endif
   SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole) : NULL;
   SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;

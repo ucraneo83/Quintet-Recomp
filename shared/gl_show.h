@@ -94,7 +94,7 @@ static void GlShow_Swap(SDL_Window *window) {
     int w, h, pbo = 0, fb = 0; GlShowBind buf = GLS(GlShowBind, "glBindBuffer"), bind = GLS(GlShowBind, "glBindFramebuffer"); GlShowGet get = GLS(GlShowGet, "glGetIntegerv");
     SDL_GL_GetDrawableSize(window, &w, &h);
     if (w < 1 || h < 1) return;
-    if (!s_gls.t || w != s_gls.w || h != s_gls.h) {
+    if (!s_gls.t || !s_gls.px || w != s_gls.w || h != s_gls.h) {
       if (s_gls.t) SDL_DestroyTexture(s_gls.t);
       free(s_gls.px); s_gls.px = malloc((size_t)w * h * 4); s_gls.w = w; s_gls.h = h;
       s_gls.t = SDL_CreateTexture(s_gls.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);

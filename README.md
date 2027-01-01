@@ -38,7 +38,7 @@ Each game's `README.txt` in [`release/`](release) lists its builds and changes; 
 - Fast forward (2, 3, 4 times or as fast as it goes)
 - A testing mode with God mode (off by default, on the menu's GAME OPTIONS page): no damage and no death, for quicker test runs
 - Reduced flashing (off by default, on the menu's ACCESSIBILITY page): calms repeated flashing of the whole picture; no guarantee of safety
-- Music packs (MSU-1) in all three games
+- Music packs (MSU-1) in Soul Blazer and Terranigma
 
 The full list is in [`docs/STATUS.md`](docs/STATUS.md).
 

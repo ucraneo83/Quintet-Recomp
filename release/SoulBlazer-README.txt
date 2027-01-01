@@ -5,8 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
-  Build 36, 1.2.0-rc36, 2027-01-01: Windows 5FAA4980, Linux/Steam Deck 7546D7DF
-    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. In the ending Lisa no longer stands at the edge of the wide picture, without a face, before she comes in: the sunset is shown in 4:3.
+  Build 36, 1.2.0-rc36, 2027-01-01: Windows 94B36C8B, Linux/Steam Deck 682CD45B
+    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. In the ending Lisa no longer stands at the edge of the wide picture, without a face, before she comes in: the sunset is shown in 4:3. Steam Deck in Gaming Mode: the game starts full screen, before it was a window that the Deck stretched. FINE 3D GROUND is called HD MODE 7 now.
   Build 35, 1.2.0-rc35, 2027-01-01: Windows B272D0E2, Linux/Steam Deck 450BE51E
     New: On a device with a touch screen the start screen names the MENU button too.
   Build 34, 1.2.0-rc34, 2026-12-31: Windows 77250F74, Linux/Steam Deck B9525C03

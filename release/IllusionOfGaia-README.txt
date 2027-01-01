@@ -5,8 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
-  Build 32, 1.1.0-rc32, 2027-01-01: Windows E97D59A0, Linux/Steam Deck 07557FBA
-    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. Small dark rooms (Ishtar's studio, the houses of Watermia, the Room of Hope): the sides take the colour of what surrounds the room instead of plain black. In the hall of the jeweller's mansion the wide picture no longer shows a piece of another room at the left. The four cheats in GAME OPTIONS (infinite HP, DP 99, stats boost, all 50 Red Jewels) are gone; one left on by an older version is ignored. GOD MODE stays.
+  Build 32, 1.1.0-rc32, 2027-01-01: Windows 599BA457, Linux/Steam Deck B043BEA0
+    New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. Small dark rooms (Ishtar's studio, the houses of Watermia, the Room of Hope): the sides take the colour of what surrounds the room instead of plain black. In the hall of the jeweller's mansion the wide picture no longer shows a piece of another room at the left. What only this one of the three games had is gone: run button, item swap, hold to turn pages, language, HD scaling, second screen, music pack, percentage completed, New Game+, item stacking, randomizer, Apocalypse Gaia and the four cheats. Settings of theirs left by an older version are ignored; saves and save states go on. HD MODE 7 stands under PICTURE now. GOD MODE stays. Steam Deck in Gaming Mode: the game starts full screen, before it was a window that the Deck stretched.
   Build 31, 1.1.0-rc31, 2027-01-01: Windows 971C34EA, Linux/Steam Deck 800F309D
     New: On a device with a touch screen the start screen names the MENU button too.
   Build 30, 1.1.0-rc30, 2026-12-31: Windows F03157D8, Linux/Steam Deck C8DEE7D1

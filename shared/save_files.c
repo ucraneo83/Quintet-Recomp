@@ -336,6 +336,7 @@ const char *SaveFiles_Open(uint32_t crc, const char *path, const char *name, Sav
   }
   for (e = n - 22; rom_zip_le(z + e, 4) != 0x06054B50u; --e) if (!e || n - e > 22u + 65535u) { free(z); return "THE ZIP IS DAMAGED"; }
   const uint32_t entries = rom_zip_le(z + e + 10, 2);
+  uint64_t spent = 0;    /* what the files say they unpack to: a made-up list may promise thousands of big ones */
   int sure = 0;          /* a battery memory of this game is in it and none of another: its states are of this game too */
   for (int look = 0; look < 2; look++) {          /* the pictures in a second round, when their states are known */
     size_t at = rom_zip_le(z + e + 16, 4);
@@ -348,6 +349,8 @@ const char *SaveFiles_Open(uint32_t crc, const char *path, const char *name, Sav
       const char *b = Base(full);
       const int pic = Ends(b, ".thumb") || Ends(b, ".png");
       if (b[0] && b[0] != '.' && strncmp(full, "__MACOSX", 8) && (look ? pic : !pic && (Ends(b, ".srm") || Ends(b, ".sav") || Ends(b, ".state")))) {
+        spent += rom_zip_le(z + at + 24, 4);
+        if (spent > 1u << 29) { SaveFiles_Free(bag); free(z); return "THE ZIP HOLDS TOO MUCH"; }
         SaveFile *f = look ? Whose(bag, b) : NULL;
         uint8_t *d = look && (!f || f->pic) ? NULL : rom_zip_file(z, n, at, &got), *p;
         const uint32_t t = rom_zip_le(z + at + 12, 2), day = rom_zip_le(z + at + 14, 2);
