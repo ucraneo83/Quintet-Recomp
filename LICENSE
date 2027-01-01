@@ -1,3 +1,10 @@
+Scope: this licence covers only what this project adds. The work of others keeps its own licence and notices:
+the three ports and snesrecomp (also PolyForm Noncommercial 1.0.0, from their own authors), recomp-ui and Dear ImGui (MIT),
+SDL 2 (zlib), the fonts (SIL OFL 1.1, CC BY-SA 4.0), puff.c (zlib). See CREDITS.md, patches/licenses and licenses.
+Our tests and notes are under the MIT licence (LICENSE-MIT).
+
+----------------------------------------------------------------------------------------------------------------------
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
