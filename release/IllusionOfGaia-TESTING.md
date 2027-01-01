@@ -1,4 +1,4 @@
-# Illusion of Gaia 1.1.0-rc27: what to test
+# Illusion of Gaia 1.1.0-rc28: what to test
 
 ## Please try
 

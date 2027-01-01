@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index a3dc8ca..a22f964 100644
+index a3dc8ca..698f869 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -36,14 +36,24 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
+@@ -36,14 +36,25 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
      "Mod package loader + trusted plugins (required for every title)" FORCE)
  include(${SNESRECOMP_ROOT}/runner/runner.cmake)
  
@@ -13,6 +13,7 @@ index a3dc8ca..a22f964 100644
      src/sb_menu.c
 +    src/quintet_menu.c
 +    src/start_screen.c
++    src/save_files.c
      src/host_contract.c
      src/game_rtl.c
      src/gen_stubs.c
@@ -28,7 +29,7 @@ index a3dc8ca..a22f964 100644
  
  # Application icon: embedded in the exe on Windows, and staged beside it for
  # the launcher window (GameInfo.window_icon_path).
-@@ -106,6 +116,7 @@ target_include_directories(SoulBlazerSNESRecomp PRIVATE
+@@ -106,6 +117,7 @@ target_include_directories(SoulBlazerSNESRecomp PRIVATE
  )
  target_link_libraries(SoulBlazerSNESRecomp PRIVATE ${SNESRECOMP_RUNNER_LIBRARIES})
  target_compile_definitions(SoulBlazerSNESRecomp PRIVATE
@@ -36,7 +37,7 @@ index a3dc8ca..a22f964 100644
      SNES_GAME_VERSION="${SNESRECOMP_BUILD_VERSION}"
      SNES_GAME_TITLE="Soul Blazer"
  )
-@@ -134,19 +145,21 @@ if(NOT EXISTS "${RECOMP_UI_ROOT}/recomp_ui.cmake")
+@@ -134,19 +146,21 @@ if(NOT EXISTS "${RECOMP_UI_ROOT}/recomp_ui.cmake")
          "Run: git submodule update --init --recursive recomp-ui")
  endif()
  include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
@@ -66,12 +67,12 @@ index a3dc8ca..a22f964 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index e25d8d9..38dbe04 100644
+index e25d8d9..dcfdbe1 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -1.1.5
-+1.2.0-rc31
++1.2.0-rc32
 diff --git a/recomp-ui/cmake/recomp_ui_assets.cmake b/recomp-ui/cmake/recomp_ui_assets.cmake
 index 58540af..b6a4ca7 100644
 --- a/recomp-ui/cmake/recomp_ui_assets.cmake
@@ -5436,7 +5437,7 @@ index ca887fc..8b5b8c6 100644
  }
  const RtlGameInfo kGameInfo = {
 diff --git a/src/main.c b/src/main.c
-index 73073ae..2df5f9b 100644
+index 73073ae..82a89cc 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -47,12 +47,15 @@
@@ -5998,7 +5999,7 @@ index 73073ae..2df5f9b 100644
 +}
  static void SoulBlazerPrepareFrame(int dw, int dh, int *w, int *h)
  {
-+    g_drawW = dw; g_drawH = dh;
++    g_drawW = dw; g_drawH = dh; Qm_Upright(dw, dh);
      *h = 224; *w = 256;
      if (SbMenu_AspectMode() == kSbAspect_4x3 || dw <= 0 || dh <= 0) return;
      double a = SbMenu_FixedAspect();
@@ -6073,10 +6074,10 @@ index 73073ae..2df5f9b 100644
  }
 diff --git a/src/quintet_android.c b/src/quintet_android.c
 new file mode 100755
-index 0000000..66058b9
+index 0000000..6d470d3
 --- /dev/null
 +++ b/src/quintet_android.c
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,61 @@
 +/* The game's side of the Android app (android/): what the on-screen pad presses, and whether the settings menu is open.
 + * The pad itself is TouchPad.java. */
 +#ifdef __ANDROID__
@@ -6111,6 +6112,16 @@ index 0000000..66058b9
 +  (*env)->CallVoidMethod(env, game, (*env)->GetMethodID(env, cls, "pick", "()V"));
 +  (*env)->DeleteLocalRef(env, cls); (*env)->DeleteLocalRef(env, game);
 +}
++/* Game.give(): the player chooses a place, the phone copies the file there; nativePicked() brings "" and how it went. */
++void StartScreen_AndroidGive(const char *file, const char *name) {
++  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
++  jobject game = (jobject)SDL_AndroidGetActivity();
++  jclass cls = (*env)->GetObjectClass(env, game);
++  jstring f = (*env)->NewStringUTF(env, file), n = (*env)->NewStringUTF(env, name);
++  atomic_store(&s_picked, 0);
++  (*env)->CallVoidMethod(env, game, (*env)->GetMethodID(env, cls, "give", "(Ljava/lang/String;Ljava/lang/String;)V"), f, n);
++  (*env)->DeleteLocalRef(env, f); (*env)->DeleteLocalRef(env, n); (*env)->DeleteLocalRef(env, cls); (*env)->DeleteLocalRef(env, game);
++}
 +int StartScreen_AndroidPicked(const char **path, const char **name) {
 +  if (!atomic_exchange(&s_picked, 0)) return 0;
 +  *path = s_path; *name = s_name;
@@ -6130,10 +6141,10 @@ index 0000000..66058b9
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..dcb656e
+index 0000000..21c228a
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1267 @@
+@@ -0,0 +1,1282 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -6352,14 +6363,15 @@ index 0000000..dcb656e
 +    if (G->items[i].kind == kQm_Toggle && !strcmp(G->items[i].label, "GOD MODE")) return G->items[i].get(G->items[i].ud) != 0;
 +  return false;
 +}
++static int s_hint;                   /* pictures since the start, up to 481, for the two messages below */
++static Uint32 s_god_said;            /* when the second one was shown */
 +static void Hint(void) {
-+  static int frame;
-+  if (frame > 480 || (++frame != 90 && frame != 480)) return;
++  if (s_hint > 480 || (++s_hint != 90 && s_hint != 480)) return;
 +  const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
 +  if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
-+  if (frame == 480) {
++  if (s_hint == 480) {
 +    const char *on = "GOD MODE is on (Game options)", *said = G && G->translate ? G->translate(on) : NULL;
-+    if (TestingOn()) snes_osd_push(said ? said : on, 6000);
++    if (TestingOn()) { snes_osd_push(said ? said : on, 6000); s_god_said = SDL_GetTicks() | 1; }
 +    return;
 +  }
 +  bool pad = false;
@@ -6375,6 +6387,14 @@ index 0000000..dcb656e
 +#endif
 +  const char *own = G && G->translate ? G->translate(s) : NULL;
 +  snes_osd_push(own ? own : s, 6000);
++}
++/* The menu is found: how to open it need not be said any more, and the message lay over the menu's upper edge. The one about
++ * GOD MODE comes again when the menu closes if it was cut short. */
++static void HintOver(void) {
++  if (s_hint < 90) s_hint = 90;
++  if (s_god_said && (Uint32)SDL_GetTicks() - s_god_said < 5000) s_hint = 479;
++  s_god_said = 0;
++  snes_osd_push(" ", 1);
 +}
 +
 +static void States_Frame(void);
@@ -6402,6 +6422,11 @@ index 0000000..dcb656e
 +  if (!G || !WideGet()) return kQmShape_4x3;
 +  return g_shape == kQmShape_4x3 ? kQmShape_Auto : g_shape;   /* the launcher made it wide again */
 +}
++/* No wide picture on a phone held upright (the maintainer, 2026-12-31): it was a narrow strip. The limit is PadLayout.java's; the
++ * choice is kept for sideways. After ActRaiser 2's. */
++static int s_upright;
++int Qm_Upright(int w, int h) { return s_upright = w > 0 && h > 0 && w * 100 < h * 115; }
++int Qm_ShapeNow(void) { return s_upright ? kQmShape_4x3 : Qm_Shape(); }
 +/* As PadLayout.java places it. QM_TOUCH=1: for tests without a phone. */
 +int Qm_MenuButtonRight(int w, int h) {
 +#ifdef __ANDROID__
@@ -6651,6 +6676,7 @@ index 0000000..dcb656e
 +  Load();
 +  memset(&M, 0, sizeof M);
 +  M.open = 1;
++  HintOver();
 +  M.open_t = SDL_GetTicks();
 +  M.capture = -1;
 +  UiButtons_Load();
@@ -7204,7 +7230,7 @@ index 0000000..dcb656e
 +    else if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT);
 +    else DrawItem(ItemAt(i), i, y);
 +  }
-+  Footer(s == 0 ? (sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
++  Footer(s == 0 ? (s_upright ? "HELD UPRIGHT: ALWAYS 4:3" : sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
 +}
 +
 +static void DrawAccess(void) {
@@ -7403,10 +7429,10 @@ index 0000000..dcb656e
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..a7f8024
+index 0000000..5f9612e
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,85 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -7481,6 +7507,8 @@ index 0000000..a7f8024
 +/* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
 +int    Qm_MenuButtonRight(int w, int h);
 +int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
++int    Qm_Upright(int w, int h);      /* tell it the screen; 1: held upright, where the picture is always 4:3 */
++int    Qm_ShapeNow(void);            /* the shape on the screen: Qm_Shape, or 4x3 while held upright */
 +double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
 +
 +/* SnesDesktopHostGame.menu_* */
@@ -7490,8 +7518,483 @@ index 0000000..a7f8024
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
 +int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
+diff --git a/src/save_files.c b/src/save_files.c
+new file mode 100755
+index 0000000..399d1ad
+--- /dev/null
++++ b/src/save_files.c
+@@ -0,0 +1,414 @@
++/* save_files.c - see save_files.h. */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <sys/types.h>
++#ifdef _WIN32
++#include <windows.h>
++#include <direct.h>
++#include <sys/utime.h>
++#define utime _utime
++#define utimbuf _utimbuf
++#else
++#include <utime.h>
++#endif
++#include "rom_zip.h"
++#include "safe_file.h"
++#include "save_files.h"
++
++/* The three games keep their saved games in blocks. Behind the data of a block stand two words, the sum and the exclusive or of
++ * its words, both counted from a start value. The blocks differ in size, so a file tells which game it is from. */
++/* battery 0: the game keeps none. block 0: no check words known, the name has to tell (kAsk_Use). v0, v1: the versions of
++ * the states this build loads; least, most: their size. */
++typedef struct { uint32_t rom_crc; const char *title, *file; int battery, block, pair; uint16_t from; uint32_t v0, v1; size_t least, most; } Game;
++static const Game kGames[] = {
++  { 0x31B965DBu, "SOUL BLAZER",      "SoulBlazer",     8192, 0x400, 0x3FA, 0x3652, 11, 11,  300000,  800000 },
++  { 0x1C3848C0u, "ILLUSION OF GAIA", "IllusionOfGaia", 8192, 0x200, 0x1FC, 0x3652,  6,  9,  300000,  800000 },
++  { 0x974523FFu, "TERRANIGMA",       "Terranigma",     8192, 0x600, 0x5FA, 0x5236, 11, 12, 1000000, 2000000 },
++};
++/* other games of ours, known only by their names; the longer one first */
++static const char *const kOthers[][2] = { { "actraiser2", "ACTRAISER 2" }, { "actraiser", "ACTRAISER" } };
++enum { kGameN = 3, kStateMost = 4 << 20, kPicMost = 1 << 20, kIn = 64 << 20 };
++static const Game *Find(uint32_t crc) { for (int i = 0; i < kGameN; i++) if (kGames[i].rom_crc == crc) return &kGames[i]; return NULL; }
++
++static void P16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
++static void P32(uint8_t *p, uint32_t v) { P16(p, v); P16(p + 2, v >> 16); }
++static uint32_t W(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
++static int BatteryOf(const Game *g, const uint8_t *d, size_t n) {
++  if (!g->block || n != (size_t)g->battery) return 0;
++  for (int b = 0; b + g->block <= g->battery; b += 0x100) {
++    uint32_t sum = g->from, x = g->from, any = 0;
++    for (int i = 0; i < g->pair; i += 2) { const uint32_t w = W(d + b + i); sum += w; x ^= w; any |= w; }
++    if (any && (sum & 0xFFFF) == W(d + b + g->pair) && x == W(d + b + g->pair + 2)) return 1;
++  }
++  return 0;
++}
++/* 1: a save state of this game that this build can load */
++static int StateOf(const Game *g, const uint8_t *d, size_t n) {
++  if (n < 0x40) return 0;
++  const uint8_t *h = !memcmp(d, "RSGUARD", 7) ? d + 0x30 : d;
++  const uint32_t v = (uint32_t)W(h + 4) | W(h + 6) << 16;
++  return !memcmp(h, "SLTR", 4) && v >= g->v0 && v <= g->v1 && n >= g->least && n < g->most;
++}
++static int IsState(const uint8_t *d, size_t n) { return n >= 0x40 && (!memcmp(d, "SLTR", 4) || (!memcmp(d, "RSGUARD", 7) && !memcmp(d + 0x30, "SLTR", 4))); }
++
++/* ── Files ── */
++static FILE *Open(const char *p, const char *mode) {
++#ifdef _WIN32
++  wchar_t w[1100], m[8];
++  if (!MultiByteToWideChar(CP_UTF8, 0, p, -1, w, 1100)) return NULL;
++  MultiByteToWideChar(CP_UTF8, 0, mode, -1, m, 8);
++  return _wfopen(w, m);
++#else
++  return fopen(p, mode);
++#endif
++}
++static uint8_t *Read(const char *p, size_t most, size_t *n) {
++  FILE *f = Open(p, "rb");
++  uint8_t *d = NULL;
++  *n = 0;
++  if (!f) return NULL;
++  if (!fseek(f, 0, SEEK_END)) {
++    const long l = ftell(f);
++    if (l > 0 && (size_t)l <= most && (d = malloc((size_t)l)) != NULL) { rewind(f); if ((*n = fread(d, 1, (size_t)l, f)) != (size_t)l) { free(d); d = NULL; *n = 0; } }
++  }
++  fclose(f);
++  return d;
++}
++static void Name(int slot, char *out, size_t cap) { if (slot == kSaveBattery) snprintf(out, cap, "save.srm"); else snprintf(out, cap, "save%d.sav", slot); }
++static void Path(int slot, const char *tail, char *out, size_t cap) { char n[32]; Name(slot, n, sizeof n); snprintf(out, cap, "saves/%s%s", n, tail); }
++int SaveFiles_There(int slot, time_t *when) {
++  char p[64]; struct stat st;
++  Path(slot, "", p, sizeof p);
++  if (stat(p, &st) != 0 || st.st_size <= 0) return 0;
++  if (when) *when = st.st_mtime;
++  return 1;
++}
++int SaveFiles_HasBattery(uint32_t crc) { const Game *g = Find(crc); return g && g->battery > 0; }
++int SaveFiles_List(uint32_t crc, SaveFile *out) {
++  int n = 0;
++  for (int s = SaveFiles_HasBattery(crc) ? kSaveBattery : 0; s < kSaveSlots; s++) { SaveFile f = { .slot = s }; if (SaveFiles_There(s, &f.when)) out[n++] = f; }
++  return n;
++}
++void SaveFiles_ZipName(uint32_t crc, char *out, size_t cap) {
++  const Game *g = Find(crc);
++  const time_t now = time(NULL); const struct tm *t = localtime(&now);
++  char d[32] = "";
++  if (t) strftime(d, sizeof d, "_%Y-%m-%d_%H%M", t);
++  snprintf(out, cap, "%s_saves%s.zip", g ? g->file : "Game", d);
++}
++static int IsDir(const char *p) {
++#ifdef _WIN32
++  wchar_t w[1100];
++  if (!MultiByteToWideChar(CP_UTF8, 0, p, -1, w, 1100)) return 0;
++  const DWORD a = GetFileAttributesW(w);
++  return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
++#else
++  struct stat st;
++  return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
++#endif
++}
++void SaveFiles_Folder(char *out, size_t cap) {
++#ifdef _WIN32
++  wchar_t w[1024]; char h[1024] = "";
++  if (GetEnvironmentVariableW(L"USERPROFILE", w, 1024)) WideCharToMultiByte(CP_UTF8, 0, w, -1, h, sizeof h, NULL, NULL);
++  snprintf(out, cap, "%s\\Downloads", h);
++#else
++  /* the folder has another name in other languages: the desktop keeps it in a small file */
++  const char *home = getenv("HOME");
++  char p[1100], l[600]; FILE *f;
++  snprintf(out, cap, "%s/Downloads", home ? home : "");
++  snprintf(p, sizeof p, "%s/.config/user-dirs.dirs", home ? home : "");
++  if (home && (f = fopen(p, "r")) != NULL) {
++    while (fgets(l, sizeof l, f)) if (!strncmp(l, "XDG_DOWNLOAD_DIR=\"$HOME/", 24)) { char *e = strchr(l + 24, '"'); if (e && e > l + 24) { *e = 0; snprintf(out, cap, "%s/%s", home, l + 24); } }
++    fclose(f);
++  }
++#endif
++  if (!IsDir(out)) snprintf(out, cap, ".");
++}
++
++int SaveFiles_Exists(const char *p) { FILE *f = Open(p, "rb"); if (f) fclose(f); return f != NULL; }
++
++/* ── The little picture: 128 x 112 dots; inside the program a head of 12 bytes and the dots, outside a PNG (not compressed) ── */
++enum { kPicW = 128, kPicH = 112, kPicIn = 12 + kPicW * kPicH * 4, kRaw = (kPicW * 3 + 1) * kPicH };
++static uint32_t BE(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
++static uint8_t *Big(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v; return p + 4; }
++static uint8_t *Chunk(uint8_t *p, const char *kind, const uint8_t *d, uint32_t n) {
++  p = Big(p, n); memcpy(p, kind, 4); if (n) memcpy(p + 4, d, n);
++  return Big(p + 4 + n, rom_zip_crc(p, n + 4));
++}
++static uint8_t *ToPng(const uint8_t *in, size_t n, size_t *out_n) {
++  static const uint8_t sign[8] = { 0x89, 'P', 'N', 'G', 13, 10, 26, 10 }, head[13] = { 0, 0, 0, kPicW, 0, 0, 0, kPicH, 8, 2, 0, 0, 0 };
++  if (n != kPicIn || rom_zip_le(in, 4) != 0x42485453u || rom_zip_le(in + 4, 4) != kPicW || rom_zip_le(in + 8, 4) != kPicH) return NULL;
++  uint8_t *z = malloc(kRaw + 11), *o = malloc(kRaw + 200), *p = z;
++  if (!z || !o) { free(z); free(o); return NULL; }
++  *p++ = 0x78; *p++ = 1; *p++ = 1; *p++ = kRaw & 255; *p++ = kRaw >> 8; *p++ = ~kRaw & 255; *p++ = (~kRaw >> 8) & 255;
++  uint32_t a = 1, b = 0;
++  for (int y = 0; y < kPicH; y++) {
++    *p++ = 0;
++    for (int x = 0; x < kPicW; x++) { const uint8_t *q = in + 12 + (y * kPicW + x) * 4; *p++ = q[2]; *p++ = q[1]; *p++ = q[0]; }
++  }
++  for (const uint8_t *q = z + 7; q < p; q++) { a = (a + *q) % 65521; b = (b + a) % 65521; }
++  p = Big(p, b << 16 | a);
++  uint8_t *e = o; memcpy(e, sign, 8); e += 8;
++  e = Chunk(e, "IHDR", head, 13); e = Chunk(e, "IDAT", z, (uint32_t)(p - z)); e = Chunk(e, "IEND", NULL, 0);
++  free(z); *out_n = (size_t)(e - o);
++  return o;
++}
++/* Only pictures as written above; for any other the state goes without one. */
++static uint8_t *FromPng(const uint8_t *d, size_t n, size_t *out_n) {
++  if (n < 33 + 12 || memcmp(d, "\x89PNG", 4) || BE(d + 16) != kPicW || BE(d + 20) != kPicH || d[24] != 8 || d[25] != 2 || d[28]) return NULL;
++  uint8_t *z = malloc(n), *raw = malloc(kRaw), *o = malloc(kPicIn);
++  size_t l = 0; int ok = 0;
++  for (size_t at = 8; z && at + 12 <= n;) {
++    const uint32_t m = BE(d + at);
++    if (m > n - at - 12) break;
++    if (!memcmp(d + at + 4, "IDAT", 4)) { memcpy(z + l, d + at + 8, m); l += m; }
++    at += 12 + (size_t)m;
++  }
++  if (z && raw && o && l > 6 && rom_zip_inflate(z + 2, l - 2, raw, kRaw)) {
++    ok = 1;
++    P32(o, 0x42485453u); P32(o + 4, kPicW); P32(o + 8, kPicH);
++    for (int y = 0; y < kPicH && ok; y++) {
++      const uint8_t *q = raw + y * (kPicW * 3 + 1);
++      if (*q++) ok = 0;
++      for (int x = 0; x < kPicW; x++, q += 3) { uint8_t *w = o + 12 + (y * kPicW + x) * 4; w[0] = q[2]; w[1] = q[1]; w[2] = q[0]; w[3] = 255; }
++    }
++  }
++  free(z); free(raw);
++  if (!ok) { free(o); return NULL; }
++  *out_n = kPicIn;
++  return o;
++}
++
++/* ── A zip without compression ── */
++typedef struct { FILE *f; uint32_t at; uint8_t *list; size_t used, room; int n, bad; } Zip;
++static void Add(Zip *z, const char *name, const uint8_t *d, size_t n, time_t when) {
++  const struct tm *t = localtime(&when);
++  const uint32_t l = (uint32_t)strlen(name), crc = rom_zip_crc(d, n);
++  const uint32_t tim = t ? (uint32_t)(t->tm_hour << 11 | t->tm_min << 5 | t->tm_sec / 2) : 0, day = t && t->tm_year >= 80 ? (uint32_t)((t->tm_year - 80) << 9 | (t->tm_mon + 1) << 5 | t->tm_mday) : 33;
++  uint8_t h[30] = { 'P', 'K', 3, 4, 20 }, c[46] = { 'P', 'K', 1, 2, 20, 0, 20 };
++  if (z->bad) return;
++  P16(h + 10, tim); P16(h + 12, day); P32(h + 14, crc); P32(h + 18, (uint32_t)n); P32(h + 22, (uint32_t)n); P16(h + 26, l);
++  memcpy(c + 12, h + 10, 18); P32(c + 42, z->at);          /* time to the lengths, as in the first head */
++  if (z->used + 46 + l > z->room) { uint8_t *m = realloc(z->list, z->room = (z->used + 46 + l) * 2); if (!m) { z->bad = 1; return; } z->list = m; }
++  memcpy(z->list + z->used, c, 46); memcpy(z->list + z->used + 46, name, l); z->used += 46 + l; z->n++;
++  if (fwrite(h, 1, 30, z->f) != 30 || fwrite(name, 1, l, z->f) != l || fwrite(d, 1, n, z->f) != n) z->bad = 1;
++  z->at += 30 + l + (uint32_t)n;
++}
++const char *SaveFiles_Export(uint32_t crc, const char *version, const SaveFile *list, const unsigned char *want, int n, const char *path) {
++  const Game *g = Find(crc);
++  Zip z = { 0 };
++  int took = 0;
++  if (!g) return "THE FILE COULD NOT BE WRITTEN";
++  z.f = Open(path, "wb");
++  if (!z.f) return "THE FILE COULD NOT BE WRITTEN";
++  for (int i = 0; i < n && !z.bad; i++) {
++    char p[64], name[80]; size_t m, k; uint8_t *d, *png;
++    if (want && !want[i]) continue;
++    Path(list[i].slot, "", p, sizeof p);
++    if (list[i].slot == kSaveBattery) snprintf(name, sizeof name, "%s.srm", g->file); else snprintf(name, sizeof name, "%s_slot%d.state", g->file, list[i].slot + 1);
++    if ((d = Read(p, kStateMost, &m)) == NULL) { z.bad = 1; break; }
++    Add(&z, name, d, m, list[i].when); free(d); took++;
++    if (list[i].slot == kSaveBattery) continue;
++    Path(list[i].slot, ".thumb", p, sizeof p); snprintf(name, sizeof name, "%s_slot%d.png", g->file, list[i].slot + 1);
++    if ((d = Read(p, kPicMost, &m)) != NULL) { if ((png = ToPng(d, m, &k)) != NULL) { Add(&z, name, png, k, list[i].when); free(png); } free(d); }
++  }
++  char about[700];
++  snprintf(about, sizeof about, "%s %s\r\n%s%s%s%s_slot1.state and so on: save states, only for this program; the .png is the picture of the state.\r\nBack into the game: start screen, EXPORT / IMPORT SAVES, IMPORT.\r\n",
++           g->title, version ? version : "", g->battery ? g->file : "", g->battery ? ".srm: what was saved in the game, also for other emulators.\r\n" : "", "", g->file);
++  Add(&z, "about.txt", (const uint8_t *)about, strlen(about), time(NULL));
++  uint8_t e[22] = { 'P', 'K', 5, 6 };
++  P16(e + 8, (uint32_t)z.n); P16(e + 10, (uint32_t)z.n); P32(e + 12, (uint32_t)z.used); P32(e + 16, z.at);
++  if (!z.bad && (fwrite(z.list, 1, z.used, z.f) != z.used || fwrite(e, 1, 22, z.f) != 22)) z.bad = 1;
++  if (ferror(z.f) || fflush(z.f)) z.bad = 1;
++  if (fclose(z.f)) z.bad = 1;
++  free(z.list);
++  if (z.bad || !took) {
++#ifdef _WIN32
++    wchar_t w[1100]; if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1100)) _wremove(w);
++#else
++    remove(path);
++#endif
++    return took || z.bad ? "THE FILE COULD NOT BE WRITTEN" : "NOTHING IS CHOSEN";
++  }
++  return NULL;
++}
++
++/* ── What the player gives us ── */
++static const char *Base(const char *p) { const char *b = p; for (; *p; p++) if (*p == '/' || *p == '\\') b = p + 1; return b; }
++static int Ends(const char *s, const char *e) {
++  const size_t n = strlen(s), m = strlen(e);
++  if (n < m) return 0;
++  for (size_t i = 0; i < m; i++) { char c = s[n - m + i]; if (c >= 'A' && c <= 'Z') c = (char)(c + 32); if (c != e[i]) return 0; }
++  return 1;
++}
++static char Low(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
++/* Starts name with word? Capitals, spaces and the like do not count. How far it reaches, else 0. */
++static size_t Begins(const char *name, const char *word) {
++  const char *p = name;
++  for (; *word; word++) {
++    while (*p == ' ' || *p == '_' || *p == '-' || *p == '.' || *p == '\'') p++;
++    if (Low(*p) != Low(*word)) return 0;
++    p++;
++  }
++  return (size_t)(p - name);
++}
++/* the title of another game of ours in the name, else NULL */
++static const char *Another(const Game *g, const char *name) {
++  if (Begins(name, g->file)) return NULL;
++  for (int i = 0; i < kGameN; i++) if (&kGames[i] != g && Begins(name, kGames[i].file)) return kGames[i].title;
++  for (size_t i = 0; i < sizeof kOthers / sizeof kOthers[0]; i++) if (Begins(name, kOthers[i][0])) return kOthers[i][1];
++  return NULL;
++}
++static int Number(const char *p, int from) {          /* a slot's number and then the end of the name: "3.state", "3 (1).state" */
++  int s = 0, n = 0;
++  for (; *p >= '0' && *p <= '9' && n < 4; p++, n++) s = s * 10 + *p - '0';
++  s -= from;
++  return n && s >= 0 && s < kSaveSlots && (*p == '.' || *p == ' ' || *p == '(') ? s : -1;
++}
++/* SoulBlazer_slot3.state, save2.sav: 2; else -1 */
++static int SlotOf(const Game *g, const char *name) {
++  const size_t n = Begins(name, g->file);
++  if (n && Begins(name + n, "slot")) return Number(name + n + Begins(name + n, "slot"), 1);
++  return Low(name[0]) == 's' && Low(name[1]) == 'a' && Low(name[2]) == 'v' && Low(name[3]) == 'e' ? Number(name + 4, 0) : -1;
++}
++static int IsName(const char *a, const char *b, const char *tail) {          /* a is b and tail, without regard to capitals */
++  for (int k = 0; k < 2; k++, b = tail) for (; *b; a++, b++) if (Low(*a) != Low(*b)) return 0;
++  return !*a;
++}
++static void Refuse(SaveBag *b, const char *name, const char *why) {
++  if (!b->refused++) { snprintf(b->refused_name, sizeof b->refused_name, "%s", name); snprintf(b->why, sizeof b->why, "%s", why); }
++}
++/* Takes over d or frees it. */
++static void Take(const Game *g, SaveBag *b, const char *name, uint8_t *d, size_t n, time_t when) {
++  const char *why = NULL, *other = Another(g, name);
++  char text[80];
++  int slot = kSaveBattery, ask = 0;
++  if (IsState(d, n)) {
++    if (!StateOf(g, d, n)) why = "A STATE OF ANOTHER GAME OR VERSION";
++    slot = SlotOf(g, name);
++    if (slot < 0) { slot = kSaveUnknown; ask |= kAsk_Slot; }
++    if (!Begins(name, g->file)) ask |= kAsk_Game;
++  } else if (!g->battery) why = "THIS GAME HAS PASSWORDS, NO SAVES";
++  else if (n != (size_t)g->battery) why = "THIS IS NOT A SAVE";
++  else {
++    if (g->block && !BatteryOf(g, d, n)) {
++      why = "NO GAME IS SAVED IN THIS FILE";
++      for (int i = 0; i < kGameN; i++) if (&kGames[i] != g && BatteryOf(&kGames[i], d, n)) { snprintf(text, sizeof text, "THIS IS A SAVE OF %s", kGames[i].title); why = text; }
++    }
++    if (!IsName(name, g->file, ".srm") && !IsName(name, "save", ".srm")) ask |= kAsk_Use;
++  }
++  if (!why && other) { snprintf(text, sizeof text, "THE NAME SAYS %s", other); why = text; }
++  for (int i = 0; i < b->n && !why; i++) if (b->f[i].slot == slot && slot != kSaveUnknown && b->f[i].size == n && !memcmp(b->f[i].data, d, n)) { free(d); return; }          /* the same twice */
++  if (!why && b->n >= kSaveBag) why = "TOO MANY FILES";
++  if (why) { Refuse(b, name, why); free(d); return; }
++  SaveFile *f = &b->f[b->n++];
++  memset(f, 0, sizeof *f);
++  f->slot = slot; f->data = d; f->size = n; f->when = when; f->ask = ask; snprintf(f->name, sizeof f->name, "%.79s", name);
++}
++static int Order(const void *a, const void *b) { const SaveFile *x = a, *y = b; return x->slot != y->slot ? x->slot - y->slot : strcmp(x->name, y->name); }
++/* a.state and a.png belong together, save0.sav and save0.sav.thumb too */
++static SaveFile *Whose(SaveBag *b, const char *pic) {
++  for (int i = 0; i < b->n; i++) {
++    char s[80]; snprintf(s, sizeof s, "%s", b->f[i].name);
++    char *dot = strrchr(s, '.');
++    if (IsName(pic, b->f[i].name, ".thumb")) return &b->f[i];
++    if (dot) { *dot = 0; if (IsName(pic, s, ".png")) return &b->f[i]; }
++  }
++  return NULL;
++}
++const char *SaveFiles_Open(uint32_t crc, const char *path, const char *name, SaveBag *bag) {
++  static char why[80];
++  const Game *g = Find(crc);
++  size_t n, e;
++  memset(bag, 0, sizeof *bag);
++  uint8_t *z = g ? Read(path, kIn, &n) : NULL;
++  if (!z) return "THE FILE COULD NOT BE READ";
++  if (n < 22 || rom_zip_le(z, 4) != 0x04034B50u) {
++    Take(g, bag, Base(name && name[0] ? name : path), z, n, time(NULL));
++    snprintf(why, sizeof why, "%s", bag->why);
++    return bag->n ? NULL : why;
++  }
++  for (e = n - 22; rom_zip_le(z + e, 4) != 0x06054B50u; --e) if (!e || n - e > 22u + 65535u) { free(z); return "THE ZIP IS DAMAGED"; }
++  const uint32_t entries = rom_zip_le(z + e + 10, 2);
++  int sure = 0;          /* a battery memory of this game is in it and none of another: its states are of this game too */
++  for (int look = 0; look < 2; look++) {          /* the pictures in a second round, when their states are known */
++    size_t at = rom_zip_le(z + e + 16, 4);
++    for (uint32_t i = 0; i < entries; i++) {
++      char full[300]; size_t got = 0, m = 0;
++      if (at > n || n - at < 46 || rom_zip_le(z + at, 4) != 0x02014B50u) { SaveFiles_Free(bag); free(z); return "THE ZIP IS DAMAGED"; }
++      const size_t l = rom_zip_le(z + at + 28, 2), next = 46 + l + rom_zip_le(z + at + 30, 2) + rom_zip_le(z + at + 32, 2);
++      if (next > n - at) { SaveFiles_Free(bag); free(z); return "THE ZIP IS DAMAGED"; }
++      snprintf(full, sizeof full, "%.*s", (int)(l < 299 ? l : 299), (const char *)z + at + 46);
++      const char *b = Base(full);
++      const int pic = Ends(b, ".thumb") || Ends(b, ".png");
++      if (b[0] && b[0] != '.' && strncmp(full, "__MACOSX", 8) && (look ? pic : !pic && (Ends(b, ".srm") || Ends(b, ".sav") || Ends(b, ".state")))) {
++        SaveFile *f = look ? Whose(bag, b) : NULL;
++        uint8_t *d = look && (!f || f->pic) ? NULL : rom_zip_file(z, n, at, &got), *p;
++        const uint32_t t = rom_zip_le(z + at + 12, 2), day = rom_zip_le(z + at + 14, 2);
++        struct tm tm = { .tm_sec = (int)(t & 31) * 2, .tm_min = (int)(t >> 5 & 63), .tm_hour = (int)(t >> 11), .tm_mday = (int)(day & 31), .tm_mon = (int)(day >> 5 & 15) - 1, .tm_year = (int)(day >> 9) + 80, .tm_isdst = -1 };
++        if (!look) {
++          if (!d) Refuse(bag, b, "THE FILE IN THE ZIP IS DAMAGED");
++          else {
++            if (g->block && BatteryOf(g, d, got)) sure |= 1;
++            for (int k = 0; k < kGameN; k++) if (&kGames[k] != g && BatteryOf(&kGames[k], d, got)) sure |= 2;
++            Take(g, bag, b, d, got, mktime(&tm));
++          }
++        } else if (d) {
++          if (Ends(b, ".png")) { p = FromPng(d, got, &m); free(d); d = p; got = m; }
++          if (d && got <= kPicMost) { f->pic = d; f->pic_size = got; } else free(d);
++        }
++      }
++      at += next;
++    }
++  }
++  free(z);
++  if (sure == 1) for (int i = 0; i < bag->n; i++) bag->f[i].ask &= ~kAsk_Game;
++  qsort(bag->f, (size_t)bag->n, sizeof bag->f[0], Order);
++  if (bag->n) return NULL;
++  snprintf(why, sizeof why, "%s", bag->refused ? bag->why : "NO SAVES IN THIS FILE");
++  return why;
++}
++int SaveFiles_FreeSlot(const SaveBag *b) {
++  for (int s = 0; s < kSaveSlots; s++) { int used = SaveFiles_There(s, NULL); for (int i = 0; i < b->n; i++) used |= b->f[i].slot == s; if (!used) return s; }
++  return -1;
++}
++int SaveFiles_Same(const SaveFile *f) {
++  char p[64]; size_t n;
++  Path(f->slot, "", p, sizeof p);
++  uint8_t *d = Read(p, kStateMost, &n);
++  const int same = d && n == f->size && !memcmp(d, f->data, n);
++  free(d);
++  return same;
++}
++static int Store(const char *path, const uint8_t *d, size_t n) {
++  char tmp[80];
++  FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb");
++  if (!f) return 0;
++  if (fwrite(d, 1, n, f) != n) { fclose(f); remove(tmp); return 0; }
++  return SafeClose(f, tmp, path);
++}
++int SaveFiles_Put(const SaveFile *f, int keep) {
++  char p[64], old[80]; size_t n; uint8_t *d;
++#ifdef _WIN32
++  _mkdir("saves");
++#else
++  mkdir("saves", 0755);
++#endif
++  for (int pic = 0; pic < 2 && keep; pic++) {          /* the old one first beside it; without that nothing is replaced */
++    if (pic && f->slot == kSaveBattery) break;
++    Path(f->slot, pic ? ".thumb" : "", p, sizeof p); snprintf(old, sizeof old, "saves/%s.before", p + 6);
++    if ((d = Read(p, kStateMost, &n)) != NULL) { const int ok = Store(old, d, n); free(d); if (!ok && !pic) return 0; }
++  }
++  Path(f->slot, "", p, sizeof p);
++  if (!Store(p, f->data, f->size)) return 0;
++  struct utimbuf t = { .actime = f->when, .modtime = f->when };
++  if (f->when > 0) utime(p, &t);
++  if (f->slot == kSaveBattery) { rename("saves/suspend.sav", "saves/suspend.sav.before"); return 1; }          /* the place kept when a phone closed the app holds the old battery memory and would bring it back */
++  Path(f->slot, ".thumb", p, sizeof p);
++  if (!f->pic) remove(p); else Store(p, f->pic, f->pic_size);
++  return 1;
++}
++void SaveFiles_Free(SaveBag *b) { for (int i = 0; i < b->n; i++) { free(b->f[i].data); free(b->f[i].pic); } memset(b, 0, sizeof *b); }
+diff --git a/src/save_files.h b/src/save_files.h
+new file mode 100755
+index 0000000..bf5438c
+--- /dev/null
++++ b/src/save_files.h
+@@ -0,0 +1,49 @@
++/* save_files.h - the player's saves as files: all or some of them into one zip, and back from a zip or a single file.
++ * The battery memory (saves/save.srm) is the console's own 8 KB, the same on every device; save states (saves/save0.sav ...)
++ * keep their little picture. What is replaced stays beside it as <name>.before. Only while the game is not running.
++ *
++ * Names outside the program: <Game>.srm, <Game>_slot<N>.state (N from 1, as the menu shows it), its picture
++ * <Game>_slot<N>.png, all of them in <Game>_saves_<YYYY-MM-DD_HHMM>.zip. The program's own names (save.srm, save0.sav) count
++ * as well. Import looks at the content first: a battery memory proves its game by its check words. What the content or the
++ * name leaves open is asked (SaveFile.ask), nothing is guessed, and what is refused is named with the reason.
++ * Another game: add a line to kGames in save_files.c. (PolyForm Noncommercial 1.0.0) */
++#ifndef SAVE_FILES_H
++#define SAVE_FILES_H
++#include <stddef.h>
++#include <stdint.h>
++#include <time.h>
++
++enum { kSaveSlots = 12, kSaveMax = kSaveSlots + 1, kSaveBag = 40, kSaveBattery = -1, kSaveUnknown = 99 };
++enum { kAsk_Use = 1,                 /* a battery memory of this game under a name of its own: is it meant? */
++       kAsk_Slot = 2,                /* a state whose name gives no slot (slot is kSaveUnknown) */
++       kAsk_Game = 4 };              /* a state that may be of another game: neither content nor name tells */
++typedef struct SaveFile {
++  int slot;                          /* kSaveBattery: save.srm; 0 to 11: a save state */
++  time_t when;
++  uint8_t *data, *pic;               /* only in a SaveBag */
++  size_t size, pic_size;
++  int ask;
++  char name[80];                     /* as it was called */
++} SaveFile;
++typedef struct SaveBag {
++  SaveFile f[kSaveBag]; int n;       /* two may be meant for one place */
++  int refused; char refused_name[80], why[80];          /* how many, the first of them and its reason */
++} SaveBag;
++
++int SaveFiles_HasBattery(uint32_t rom_crc);          /* 0: the game keeps none (passwords) */
++/* the saves there are now, the battery memory first */
++int SaveFiles_List(uint32_t rom_crc, SaveFile *out);
++void SaveFiles_ZipName(uint32_t rom_crc, char *out, size_t cap);
++/* where a PC keeps downloads, else the program's folder "."; ends without a slash */
++void SaveFiles_Folder(char *out, size_t cap);
++int SaveFiles_Exists(const char *path);
++/* those of list with want[i] set, into a new zip. NULL: done, else what went wrong. */
++const char *SaveFiles_Export(uint32_t rom_crc, const char *version, const SaveFile *list, const unsigned char *want, int n, const char *path);
++/* A zip, a battery memory or a save state; name: its own name, when path is a copy. NULL: bag holds what can be taken, else why not. */
++const char *SaveFiles_Open(uint32_t rom_crc, const char *path, const char *name, SaveBag *bag);
++int SaveFiles_There(int slot, time_t *when);          /* is there one already? */
++int SaveFiles_Same(const SaveFile *f);                /* and is it the very same? */
++int SaveFiles_FreeSlot(const SaveBag *bag);           /* a slot neither used now nor meant by the bag; -1: none */
++int SaveFiles_Put(const SaveFile *f, int keep);       /* 1: stored; keep: the one there goes to .before */
++void SaveFiles_Free(SaveBag *bag);
++#endif
 diff --git a/src/sb_menu.c b/src/sb_menu.c
-index 8dd5c02..e130801 100644
+index 8dd5c02..046fcbc 100644
 --- a/src/sb_menu.c
 +++ b/src/sb_menu.c
 @@ -1,886 +1,105 @@
@@ -7750,8 +8253,8 @@ index 8dd5c02..e130801 100644
 +int SbMenu_SwapAB(void) { return g_swapab; }
 +int SbMenu_GodMode(void) { return g_god; }
 +int SbMenu_TextSpeed(void) { return g_textspeed; }
-+double SbMenu_DotShape(void) { return g_console || Qm_Shape() == kQmShape_4x3 ? 7.0 / 6.0 : 1.0; }          /* a dot's width by its height */
-+int SbMenu_AspectMode(void) { return Qm_Shape(); }
++double SbMenu_DotShape(void) { return g_console || Qm_ShapeNow() == kQmShape_4x3 ? 7.0 / 6.0 : 1.0; }          /* a dot's width by its height */
++int SbMenu_AspectMode(void) { return Qm_ShapeNow(); }
 +double SbMenu_FixedAspect(void) { return Qm_ShapeAspect(); }
  int SbMenu_WindowBaseWidth(void) {
 -  double a = SbMenu_FixedAspect();
@@ -8512,10 +9015,10 @@ index 21f03d0..17e0432 100644
  }
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..925d4aa
+index 0000000..7a4a980
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,505 @@
+@@ -0,0 +1,750 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -8531,6 +9034,7 @@ index 0000000..925d4aa
 +#include <strings.h>
 +#endif
 +#include "rom_zip.h"
++#include "save_files.h"
 +#include "sharp_scale.h"
 +#include "snes_overlay_draw.h"
 +#include "start_screen.h"
@@ -8539,13 +9043,15 @@ index 0000000..925d4aa
 +#ifdef __ANDROID__
 +void StartScreen_AndroidPick(void);                    /* quintet_android.c */
 +int StartScreen_AndroidPicked(const char **path, const char **name);
++void StartScreen_AndroidGive(const char *file, const char *name);          /* the player says where it goes; the answer comes as above: name is empty, "-" (called off) or what went wrong */
 +#endif
 +enum { kMaxW = 600, kMaxH = 640, kNames = 2000, kPath = 1024 };
 +typedef struct { char name[256]; int dir; } Entry;
++enum { P_START, P_FILES, P_SAVES, P_CHOOSE, P_GAME, P_USE, P_SLOT, P_ASK, P_DONE };          /* the lines, a list of files; saves: what to do, which ones, the questions of an import, how it went */
 +static uint32_t C[kMaxW * kMaxH];
 +static struct {
 +  const StartGame *g;
-+  int w, h, page, sel, state;        /* page: 0 start, 1 files; state: 0 no ROM, 1 the right one, 2 another file */
++  int w, h, page, sel, state;        /* page: P_...; state: 0 no ROM, 1 the right one, 2 another file */
 +  char rom[kPath], wrong[256], dir[kPath];
 +  Entry *e; int n, at, top;
 +  int row_y[40], row_h, rows;        /* what a finger or the mouse can hit */
@@ -8553,6 +9059,12 @@ index 0000000..925d4aa
 +  int touch, cx;                     /* made for fingers; the middle and width of the column being drawn */
 +  const char *note; int bad;         /* what just happened; bad: it went wrong */
 +  int quit, play;
++  int saves;                         /* the list of files is for saves, not for the ROM; 2: the phone is storing an export */
++  int line;                          /* the line on the pages of the saves */
++  SaveFile have[kSaveMax]; unsigned char want[kSaveMax]; int haves;
++  SaveBag bag; int item, taken, same, skipped, failed, all;
++  unsigned char put[kSaveMax]; char put_name[kSaveMax][80]; int replaced;          /* the places this import has filled, and from which file; old ones that had to go */
++  char zip[kPath], told[5][160];     /* the last page says this */
 +} S;
 +
 +/* ── Drawing ── */
@@ -8612,11 +9124,17 @@ index 0000000..925d4aa
 +  const int sel = S.sel == i;
 +  snprintf(b, sizeof b, "%s", Tr(s));
 +  const int n = Len(b) * 8 + (box >= 0 ? 14 : 0), x = S.cx - n / 2;
-+  if (sel) Fill(S.cx - 116, y - (S.row_h - 8) / 2, 232, S.row_h, Col(p->row));
++  const int bar = SDL_max(232, SDL_min(n + 14, S.w - 6));
++  if (sel) Fill(S.cx - bar / 2, y - (S.row_h - 8) / 2, bar, S.row_h, Col(p->row));
 +  if (box >= 0) { Box(x, y - 1, 10, 10, Col(sel ? p->sel : p->text)); if (box) Fill(x + 2, y + 1, 6, 6, Col(p->value)); }
 +  Text(x + (box >= 0 ? 14 : 0), y, b, Col(!on ? p->mid : sel ? p->sel : p->text), 1);
 +  S.row_y[i] = y; S.rows = i + 1;
 +}
++#ifdef _WIN32
++static const char kSlash = '\\';
++#else
++static const char kSlash = '/';
++#endif
 +static const char *Base(const char *p) { const char *b = p; for (; *p; p++) if (*p == '/' || *p == '\\') b = p + 1; return b; }
 +/* a name shortened to fit, its beginning or its end kept */
 +static const char *Fit(const char *s, int chars, int end) {
@@ -8628,13 +9146,13 @@ index 0000000..925d4aa
 +  return o;
 +}
 +static int Side(void) { return S.touch && S.w > S.h && S.w >= 472; }          /* for fingers, sideways: the lines beside the cartridge */
-+enum { L_PLAY, L_ROM, L_EXIT, L_SKIP, L_OK, L_N };
++enum { L_PLAY, L_ROM, L_SAVES, L_EXIT, L_SKIP, L_OK, L_N };
 +static void DrawStart(void) {
 +  const int n = L_N;
 +  const QmPalette *p = S.g->palette;
 +  /* For fingers the lines are about 48 dp high: upright under each other if there is room, sideways beside the cartridge. */
 +  const int side = Side(), tall = !side && S.h > 260, down = side ? (S.h - 224) / 2 : 0;
-+  const int step = side ? 32 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
++  const int step = side ? 29 : tall ? SDL_clamp((S.h - 175) / n, 11, 30) : 11, top = side ? 14 + down : tall ? (S.h - 172 - (step - 11) * n) / 3 : 0;
 +  const int end = side ? top + 140 : top + 125 + step * n, chars = side ? 29 : S.w / 8 - 2;
 +  S.cx = side ? S.w / 4 : S.w / 2;
 +  char b[200];
@@ -8652,9 +9170,10 @@ index 0000000..925d4aa
 +  if (side) S.cx = S.w - 124;
 +  Row(L_PLAY, y, "PLAY", S.state == 1, -1);
 +  Row(L_ROM, y + step, "CHOOSE ROM", 1, -1);
-+  Row(L_EXIT, y + step * 2, "EXIT GAME", 1, -1);
-+  Row(L_SKIP, y + step * 3, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
-+  Row(L_OK, y + step * 4, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
++  Row(L_SAVES, y + step * 2, "EXPORT / IMPORT SAVES", 1, -1);
++  Row(L_EXIT, y + step * 3, "EXIT GAME", 1, -1);
++  Row(L_SKIP, y + step * 4, "SKIP THIS SCREEN NEXT TIME", 1, UiButtons_SkipStart());
++  Row(L_OK, y + step * 5, UiButtons_LowerAccepts() ? "MENU ACCEPTS: A/CROSS" : "MENU ACCEPTS: B/CIRCLE", 1, -1);
 +  S.cx = left;
 +#ifdef __ANDROID__
 +  Mid(end + 10, Tr("IN THE GAME: THE MENU BUTTON"), Col(p->dim), 1);
@@ -8670,7 +9189,7 @@ index 0000000..925d4aa
 +  S.cx = S.w / 2;
 +  const QmPalette *p = S.g->palette;
 +  const int lines = Lines(), chars = S.w / 8 - 4, pitch = Pitch();
-+  Mid(8, Tr("CHOOSE ROM"), Col(p->title), 1);
++  Mid(8, Tr(S.saves ? "IMPORT SAVES" : "CHOOSE ROM"), Col(p->title), 1);
 +  Mid(20, Fit(S.dir[0] ? S.dir : Tr("DRIVES"), S.w / 8 - 2, 1), Col(p->dim), 1);
 +  if (S.at < S.top) S.top = S.at;
 +  if (S.at >= S.top + lines) S.top = S.at - lines + 1;
@@ -8688,13 +9207,220 @@ index 0000000..925d4aa
 +    if (S.top > 0) Fill(S.w / 2 - k, 30 + k, 2 * k + 1, 1, Col(p->title));
 +    if (S.top + lines < S.n) Fill(S.w / 2 - k, S.h - 31 - k, 2 * k + 1, 1, Col(p->title));
 +  }
-+  Mid(S.h - 24, Tr("FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
++  Mid(S.h - 24, Tr(S.saves ? "ZIP, .SRM, .SAV OR .STATE" : "FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
 +  Mid(S.h - 13, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
++}
++
++/* ── Saves: a title, up to three lines of text, then the lines to choose from ── */
++static const char *SlotName(int slot) { static char b[2][40]; static int k; char *o = b[k ^= 1]; if (slot < 0) snprintf(o, 40, "%s", Tr("IN THE GAME")); else snprintf(o, 40, "%s %d", Tr("STATE"), slot + 1); return o; }
++static const char *When(time_t t) { static char b[2][32]; static int k; char *o = b[k ^= 1]; const struct tm *m = localtime(&t); if (!m || !strftime(o, 32, "%Y-%m-%d %H:%M", m)) o[0] = 0; return o; }
++static int Wanted(void) { int n = 0; for (int i = 0; i < S.haves; i++) n += S.want[i]; return n; }
++enum { A_REPLACE, A_ALL, A_FREE, A_KEEP, A_STOP };
++static int s_ask[5], s_asks;          /* the answers there are; only a state can go to a free slot */
++static int SaveLines(void) {
++  switch (S.page) {
++  case P_SAVES: return 4;
++  case P_CHOOSE: return S.haves + 2;
++  case P_ASK: return s_asks;
++  case P_SLOT: return kSaveSlots + 1;
++  case P_GAME: case P_USE: return 2;
++  default: return 1;
++  }
++}
++static const char *SaveLine(int i, int *box, int *on) {
++  static const char *const answer[] = { "REPLACE IT", "REPLACE ALL", "PUT IT IN A FREE SLOT", "KEEP MINE", "STOP HERE" };
++  static char b[80];
++  time_t t;
++  *box = -1; *on = 1;
++  switch (S.page) {
++  case P_SAVES: if (i < 2) *on = S.haves > 0; return i == 0 ? "EXPORT EVERYTHING" : i == 1 ? "EXPORT SOME" : i == 2 ? "IMPORT" : "BACK";
++  case P_CHOOSE:
++    if (i < S.haves) { *box = S.want[i]; snprintf(b, sizeof b, "%-11s %s", SlotName(S.have[i].slot), When(S.have[i].when)); return b; }
++    if (i > S.haves) return "BACK";
++    *on = Wanted() > 0; return "EXPORT THE TICKED ONES";
++  case P_GAME: return i ? "DO NOT TAKE THEM" : "THEY ARE FROM THIS GAME";
++  case P_USE: return i ? "DO NOT TAKE IT" : "USE IT";
++  case P_SLOT:
++    if (i == kSaveSlots) return "DO NOT TAKE IT";
++    snprintf(b, sizeof b, "%-9s %-16s", SlotName(i), SaveFiles_There(i, &t) ? When(t) : Tr("FREE")); return b;
++  case P_ASK: return s_ask[i] == A_KEEP && S.put[S.bag.f[S.item].slot + 1] ? "KEEP THE FIRST" : answer[s_ask[i]];
++  default: return "OK";
++  }
++}
++/* A title, up to five lines of text, then the lines to choose from. Those that would stand under the last one are reached by
++ * moving on; the chosen one is always there. */
++static void DrawSaves(void) {
++  const QmPalette *p = S.g->palette;
++  const int n = SaveLines(), pitch = S.touch ? (S.w > S.h ? 25 : 30) : 14, chars = S.w / 8 - 2;
++  static const char *const title[] = { "", "", "EXPORT / IMPORT SAVES", "EXPORT SOME", "WHICH GAME IS IT FROM?", "IS THIS THE RIGHT ONE?", "WHICH SLOT?", "ONE IS THERE ALREADY", "DONE" };
++  char l[5][160] = { "" };
++  uint32_t c[5];
++  int texts = 0;
++  const SaveFile *f = S.item < S.bag.n ? &S.bag.f[S.item] : NULL;
++  for (int i = 0; i < 5; i++) c[i] = Col(p->text);
++  S.cx = S.w / 2;
++  const int bad = S.page == P_DONE && S.bad, twice = S.page == P_ASK && f && S.put[f->slot + 1];
++  Mid(8, Tr(bad ? "THAT DID NOT WORK" : twice ? "TWO FOR ONE PLACE" : title[S.page]), Col(bad ? p->alarm : p->title), 1);
++  switch (S.page) {
++  case P_SAVES: snprintf(l[0], 160, "%s", Tr(S.haves ? "FOR YOUR PHONE, DECK OR PC" : "THERE ARE NO SAVES HERE YET")); snprintf(l[1], 160, "%s", Tr("ONE ZIP WITH ALL YOU CHOOSE")); c[0] = c[1] = Col(p->dim); texts = 2; break;
++  case P_CHOOSE: snprintf(l[0], 160, "%s", Tr("TICK WHAT GOES INTO THE ZIP")); c[0] = Col(p->dim); texts = 2; break;
++  case P_GAME: {
++    int k = 0;
++    for (int i = S.bag.n - 1; i >= 0; i--) if (S.bag.f[i].ask & kAsk_Game) { k++; snprintf(l[0], 160, "%s", S.bag.f[i].name); }
++    if (k > 1) snprintf(l[1], 160, "%s %d %s", Tr("AND"), k - 1, Tr("MORE"));
++    snprintf(l[2], 160, "%s", Tr("A SAVE STATE DOES NOT TELL")); snprintf(l[3], 160, "%s", Tr("ITS GAME, NOR DOES THE NAME")); c[0] = Col(p->value); texts = 4; break;
++  }
++  case P_USE: snprintf(l[0], 160, "%s", f->name); snprintf(l[1], 160, "%s", Tr("USE IT AS WHAT WAS SAVED")); snprintf(l[2], 160, "%s", Tr("IN THE GAME?")); c[0] = Col(p->value); texts = 3; break;
++  case P_SLOT: snprintf(l[0], 160, "%s", f->name); snprintf(l[1], 160, "%s", Tr("THE NAME SAYS NO SLOT")); c[0] = Col(p->value); texts = 2; break;
++  case P_ASK: {
++    time_t mine = 0;
++    SaveFiles_There(f->slot, &mine);
++    snprintf(l[0], 160, "%s", SlotName(f->slot)); c[0] = Col(p->value);
++    if (twice) { snprintf(l[1], 160, "%s %s", Tr("THE FIRST:"), S.put_name[f->slot + 1]); snprintf(l[2], 160, "%s %s", Tr("THIS ONE:"), f->name); texts = 3; break; }
++    snprintf(l[1], 160, "%-10s %s", Tr("HERE:"), When(mine)); snprintf(l[2], 160, "%-10s %s", Tr("IMPORTED:"), When(f->when));
++    snprintf(l[3], 160, "%s", f->name); c[3] = Col(p->dim); texts = 4; break;
++  }
++  default: for (int i = 0; i < 5; i++) { snprintf(l[i], 160, "%s", S.told[i]); if (l[i][0]) texts = i + 1; } if (texts < 3) texts = 3; break;
++  }
++  for (int i = 0; i < texts; i++) Mid(24 + i * 11, Fit(l[i], chars, S.page == P_DONE && i == 2 && !S.bag.refused), c[i], 1);
++  const int top = 24 + texts * 11 + 6, room = SDL_max(1, (S.h - 24 - top) / pitch), from = SDL_clamp(S.line - room + 1, 0, SDL_max(0, n - room));
++  S.row_h = pitch - (S.touch ? 2 : 1); S.rows = 0; S.top = from;
++  for (int i = from; i < n && i < from + room; i++) {
++    int box, on; const char *s = SaveLine(i, &box, &on);
++    const int y = top + (i - from) * pitch + (pitch - 8) / 2, was = S.sel;
++    S.sel = i == S.line ? i - from : -1; Row(i - from, y, s, on, box); S.sel = was;
++  }
++  for (int k = 0; k < 4; k++) {
++    if (from + room < n) Fill(S.w / 2 - k, S.h - 19 - k, 2 * k + 1, 1, Col(p->title));
++    if (from > 0) Fill(S.w / 2 - k, top - 5 + k, 2 * k + 1, 1, Col(p->title));
++  }
++  Mid(S.h - 13, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
++}
++static void SavesPage(void) { SaveFiles_Free(&S.bag); S.haves = SaveFiles_List(S.g->rom_crc, S.have); memset(S.want, 0, sizeof S.want); S.page = P_SAVES; S.line = S.haves ? 0 : 2; S.saves = 1; }
++static void Done(int bad, const char *a, const char *b, const char *c) {
++  S.bad = bad; S.page = P_DONE; S.line = 0; S.told[3][0] = S.told[4][0] = 0;
++  snprintf(S.told[0], 160, "%s", a); snprintf(S.told[1], 160, "%s", b); snprintf(S.told[2], 160, "%s", c);
++}
++static void Export(int all) {
++  char name[100], text[60];
++  const char *why;
++  SaveFiles_ZipName(S.g->rom_crc, name, sizeof name);
++#ifdef __ANDROID__
++  snprintf(S.zip, sizeof S.zip, "export.tmp");
++#else
++  char dir[kPath];
++  SaveFiles_Folder(dir, sizeof dir - 120);
++  snprintf(S.zip, sizeof S.zip, "%.900s%c%s", dir, kSlash, name);
++  for (int k = 2; SaveFiles_Exists(S.zip) && k < 100; k++) {          /* two in one minute: the first stays */
++    SaveFiles_ZipName(S.g->rom_crc, name, sizeof name); snprintf(name + strlen(name) - 4, sizeof name - strlen(name) + 4, "_%d.zip", k);
++    snprintf(S.zip, sizeof S.zip, "%.900s%c%s", dir, kSlash, name);
++  }
++#endif
++  why = SaveFiles_Export(S.g->rom_crc, S.g->version, S.have, all ? NULL : S.want, S.haves, S.zip);
++  if (why) { Done(1, Tr(why), "", ""); return; }
++#ifdef __ANDROID__
++  (void)text; S.saves = 2; StartScreen_AndroidGive(S.zip, name);
++#else
++  snprintf(text, sizeof text, "%d %s", all ? S.haves : Wanted(), Tr("IN THE ZIP"));
++  Done(0, text, name, !strcmp(dir, ".") ? Tr("BESIDE THE PROGRAM") : dir);
++#endif
++}
++/* what was refused, on the lines from a: never without a word */
++static void Refused(int a) {
++  if (!S.bag.refused) return;
++  if (S.bag.refused > 1) snprintf(S.told[a], 160, "%d %s", S.bag.refused, Tr("REFUSED, THE FIRST:")); else snprintf(S.told[a], 160, "%s", Tr("REFUSED:"));
++  snprintf(S.told[a + 1], 160, "%s", S.bag.refused_name); snprintf(S.told[a + 2], 160, "%s", Tr(S.bag.why));
++}
++static void Store(SaveFile *f) {
++  const int k = f->slot + 1, old = !S.put[k] && SaveFiles_There(f->slot, NULL);
++  if (!SaveFiles_Put(f, !S.put[k])) { S.failed++; return; }
++  S.taken += !S.put[k]; S.replaced += old; S.put[k] = 1; snprintf(S.put_name[k], sizeof S.put_name[k], "%s", f->name);
++}
++/* One after the other. A question where the content and the name do not say what belongs where, and where one is there already. */
++static void Import(void) {
++  if (S.item == 0 && !S.all) for (int i = 0; i < S.bag.n; i++) if (S.bag.f[i].ask & kAsk_Game) { S.page = P_GAME; S.line = 1; return; }
++  for (; S.item < S.bag.n; S.item++) {
++    SaveFile *f = &S.bag.f[S.item];
++    if (f->ask & kAsk_Use) { S.page = P_USE; S.line = 0; return; }
++    if (f->ask & kAsk_Slot) { S.page = P_SLOT; const int s = SaveFiles_FreeSlot(&S.bag); S.line = s < 0 ? kSaveSlots : s; return; }
++    if (SaveFiles_There(f->slot, NULL)) {
++      if (SaveFiles_Same(f)) { S.same++; continue; }
++      if (S.all < 2 || S.put[f->slot + 1]) {          /* "all" does not choose between two for one place */
++        int more = 0;
++        for (int i = S.item + 1; i < S.bag.n; i++) more |= S.bag.f[i].slot != kSaveUnknown && SaveFiles_There(S.bag.f[i].slot, NULL) && !SaveFiles_Same(&S.bag.f[i]);
++        s_asks = 0; s_ask[s_asks++] = A_REPLACE;
++        if (more && S.all < 2) s_ask[s_asks++] = A_ALL;
++        if (f->slot >= 0 && SaveFiles_FreeSlot(&S.bag) >= 0) s_ask[s_asks++] = A_FREE;
++        s_ask[s_asks++] = A_KEEP;
++        if (S.item + 1 < S.bag.n) s_ask[s_asks++] = A_STOP;
++        S.page = P_ASK; S.line = s_asks - 1; for (int i = 0; i < s_asks; i++) if (s_ask[i] == A_KEEP) S.line = i;          /* the harmless answer first */
++        return;
++      }
++    }
++    Store(f);
++  }
++  char a[160], b[160] = "";
++  snprintf(a, sizeof a, "%d %s", S.taken, Tr("IMPORTED"));
++  if (S.same) snprintf(b, sizeof b, "%d %s%s", S.same, Tr("ALREADY HERE"), S.skipped ? "  " : "");
++  if (S.skipped) snprintf(b + strlen(b), sizeof b - strlen(b), "%d %s", S.skipped, Tr("NOT TAKEN"));
++  if (S.failed) Done(1, Tr("SOMETHING COULD NOT BE STORED"), a, b);
++  else Done(0, a, b, S.replaced ? Tr("OLD ONES ARE KEPT AS .BEFORE") : "");
++  if (S.bag.refused) { if (!b[0]) Refused(1); else Refused(2); }
++}
++static void ImportFrom(const char *path, const char *name) {
++  SaveFiles_Free(&S.bag); memset(S.put, 0, sizeof S.put);
++  S.item = S.taken = S.replaced = S.same = S.skipped = S.failed = S.all = 0; S.saves = 1;
++  const char *why = SaveFiles_Open(S.g->rom_crc, path, name, &S.bag);
++  if (why) { char more[60] = ""; if (S.bag.refused > 1) snprintf(more, sizeof more, "%s %d %s", Tr("AND"), S.bag.refused - 1, Tr("MORE")); Done(1, Tr(why), S.bag.refused ? S.bag.refused_name : name && name[0] ? name : Base(path), more); return; }
++  Import();
++}
++static void Files(void);
++static void SaveAccept(void) {
++  if (S.page == P_DONE) SavesPage();
++  else if (S.page == P_CHOOSE) {
++    if (S.line < S.haves) S.want[S.line] ^= 1;
++    else if (S.line > S.haves) SavesPage();
++    else if (Wanted()) Export(0);
++  } else if (S.page == P_SAVES) {
++    if (S.line == 3) { S.page = P_START; S.saves = 0; }
++    else if (S.line == 2) Files();
++    else if (!S.haves) return;
++    else if (S.line == 1) { S.page = P_CHOOSE; S.line = 0; }
++    else Export(1);
++  } else if (S.page == P_GAME) {
++    S.all = 1;          /* asked once, for all of them */
++    if (S.line) { int k = 0; for (int i = 0; i < S.bag.n; i++) if (S.bag.f[i].ask & kAsk_Game) { S.skipped++; free(S.bag.f[i].data); free(S.bag.f[i].pic); } else S.bag.f[k++] = S.bag.f[i]; S.bag.n = k; }
++    Import();
++  } else if (S.page == P_USE || S.page == P_SLOT) {
++    SaveFile *f = &S.bag.f[S.item];
++    if (S.line == (S.page == P_USE ? 1 : kSaveSlots)) { S.skipped++; S.item++; if (!S.all) S.all = 1; }
++    else { if (S.page == P_SLOT) f->slot = S.line; f->ask = 0; }
++    Import();
++  } else {
++    SaveFile *f = &S.bag.f[S.item];
++    const int a = s_ask[S.line];
++    if (a == A_STOP) { S.skipped += S.bag.n - S.item; S.item = S.bag.n; }
++    else if (a == A_KEEP) { S.skipped++; S.item++; }
++    else {
++      if (a == A_FREE) f->slot = SaveFiles_FreeSlot(&S.bag);
++      if (a == A_ALL) S.all = 2;
++      Store(f);
++      S.item++;
++    }
++    Import();
++  }
++}
++static void SaveBack(void) {
++  if (S.page == P_SAVES) { S.page = P_START; S.saves = 0; }
++  else if (S.page == P_GAME || S.page == P_USE || S.page == P_SLOT) { S.line = SaveLines() - 1; SaveAccept(); }          /* back takes nothing */
++  else if (S.page == P_ASK) { S.line = s_asks - 1; for (int i = 0; i < s_asks; i++) if (s_ask[i] == A_KEEP) S.line = i; SaveAccept(); }          /* back keeps what is here */
++  else SavesPage();
 +}
 +
 +/* ── Files ── */
 +static int IsRom(const char *n) {
 +  const size_t l = strlen(n);
++  if (S.saves) return l > 4 && (!SDL_strcasecmp(n + l - 4, ".zip") || !SDL_strcasecmp(n + l - 4, ".srm") || !SDL_strcasecmp(n + l - 4, ".sav") || (l > 6 && !SDL_strcasecmp(n + l - 6, ".state")));
 +  return l > 4 && (rom_zip_is_rom_name((const uint8_t *)n, l) || !SDL_strcasecmp(n + l - 4, ".zip"));
 +}
 +static int Before(const void *a, const void *b) { const Entry *x = a, *y = b; return x->dir != y->dir ? y->dir - x->dir : SDL_strcasecmp(x->name, y->name); }
@@ -8721,7 +9447,6 @@ index 0000000..925d4aa
 +  qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
 +}
 +static FILE *Open(const char *p) { wchar_t w[kPath]; MultiByteToWideChar(CP_UTF8, 0, p, -1, w, kPath); return _wfopen(w, L"rb"); }
-+static const char kSlash = '\\';
 +#else
 +static void List(void) {
 +  S.n = S.at = S.top = 0;
@@ -8740,7 +9465,6 @@ index 0000000..925d4aa
 +  qsort(S.e, (size_t)S.n, sizeof *S.e, Before);
 +}
 +static FILE *Open(const char *p) { return fopen(p, "rb"); }
-+static const char kSlash = '/';
 +#endif
 +
 +int StartScreen_RomIsRight(const StartGame *g, const char *path) {
@@ -8771,17 +9495,28 @@ index 0000000..925d4aa
 +#endif
 +  if (!S.dir[0]) {
 +    const char *home = getenv(kSlash == '/' ? "HOME" : "USERPROFILE");
++    if (S.saves) { SaveFiles_Folder(S.dir, sizeof S.dir); if (S.dir[1]) { List(); S.page = P_FILES; return; } S.dir[0] = 0; }          /* where exports go */
 +    snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : home ? home : "");
 +    if (S.rom[0]) { char *b = (char *)Base(S.dir); if (b > S.dir) b[-1] = 0; }
 +    if (kSlash == '\\' && strlen(S.dir) == 2) strcat(S.dir, "\\");
 +  }
-+  List(); S.page = 1;
++  List(); S.page = P_FILES;
 +}
 +#ifdef __ANDROID__
 +/* The copy the app made is kept as the ROM, a zip as it is; anything else goes again. */
 +static void Picked(void) {
 +  const char *path, *name, *keep = getenv("START_ROM");
 +  if (!StartScreen_AndroidPicked(&path, &name)) return;
++  if (S.saves == 2) {          /* the phone has stored the export, or not */
++    remove(S.zip); S.saves = 1;
++    if (!strcmp(name, "-")) S.page = P_SAVES; else Done(name[0] != 0, Tr(name[0] ? name : "THE ZIP IS STORED"), "", "");
++    return;
++  }
++  if (S.saves) {
++    if (path[0]) { static char own[256]; snprintf(own, sizeof own, "%s", name); ImportFrom(path, own); remove(path); }
++    else if (name[0]) Done(1, Tr(name), "", "");
++    return;
++  }
 +  S.note = NULL;
 +  if (!path[0]) { static char why[80]; snprintf(why, sizeof why, "%s", name); if (why[0]) { S.note = why; S.bad = 1; } return; }
 +  if (keep && StartScreen_RomIsRight(S.g, path) && rename(path, keep) == 0) Take(keep);
@@ -8792,7 +9527,7 @@ index 0000000..925d4aa
 +static void Up(void) {
 +  char was[256];
 +  const size_t n = strlen(S.dir);
-+  if (kSlash == '\\' ? !S.dir[0] : n <= 1) { S.page = 0; return; }
++  if (kSlash == '\\' ? !S.dir[0] : n <= 1) { if (S.saves) SavesPage(); else S.page = P_START; return; }
 +  if (kSlash == '\\' && n <= 3) { snprintf(was, sizeof was, "%s", S.dir); S.dir[0] = 0; }
 +  else {
 +    snprintf(was, sizeof was, "%s", Base(S.dir));
@@ -8805,6 +9540,7 @@ index 0000000..925d4aa
 +
 +/* ── What the player does ── */
 +static void Accept(void) {
++  if (S.page > P_FILES) { SaveAccept(); return; }
 +  if (S.page) {
 +    char p[kPath + 300];
 +    if (S.at >= S.n) return;
@@ -8812,20 +9548,23 @@ index 0000000..925d4aa
 +    snprintf(p, sizeof p, "%s%s%s", S.dir, n && S.dir[n - 1] != kSlash ? (char[2]){ kSlash, 0 } : "", S.e[S.at].name);
 +    if (strlen(p) >= kPath) return;
 +    if (S.e[S.at].dir) { snprintf(S.dir, sizeof S.dir, "%s", p); List(); }
++    else if (S.saves) { char own[256]; snprintf(own, sizeof own, "%s", S.e[S.at].name); ImportFrom(p, own); }
 +    else { S.page = 0; Take(p); }
 +    return;
 +  }
 +  switch (S.sel) {
 +  case L_PLAY: if (S.state == 1) S.play = 1; else S.sel = L_ROM; break;
-+  case L_ROM: S.note = NULL; Files(); break;
++  case L_ROM: S.note = NULL; if (S.saves) S.dir[0] = 0; S.saves = 0; Files(); break;
++  case L_SAVES: S.note = NULL; S.dir[0] = 0; SavesPage(); break;
 +  case L_EXIT: S.quit = 1; break;
 +  case L_SKIP: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
 +  case L_OK: UiButtons_Set(!UiButtons_LowerAccepts()); break;
 +  }
 +}
-+static void Back(void) { if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
++static void Back(void) { if (S.page > P_FILES) SaveBack(); else if (S.page) Up(); else S.sel = L_EXIT; }          /* never out of the program by a slip */
 +static void Move(int d) {
-+  if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
++  if (S.page > P_FILES) { const int n = SaveLines(); S.line = d > 1 || d < -1 ? SDL_clamp(S.line + d, 0, n - 1) : (S.line + d + n) % n; }
++  else if (S.page) { if (S.n) S.at = d > 1 || d < -1 ? SDL_clamp(S.at + d, 0, S.n - 1) : (S.at + d + S.n) % S.n; }
 +  else S.sel = (S.sel + (d > 0 ? 1 : L_N - 1)) % L_N;
 +}
 +/* One push acts once, however often it arrives (as in the menu): after one source another is not listened to for a moment. */
@@ -8839,7 +9578,8 @@ index 0000000..925d4aa
 +  if (!S.page && Side() && x < S.w / 2) return;          /* beside the cartridge there are no lines */
 +  for (int i = 0; i < S.rows; i++) if (y >= S.row_y[i] - (S.row_h - 8) / 2 && y < S.row_y[i] - (S.row_h - 8) / 2 + S.row_h) {
 +    if (!Mine(3)) return;
-+    if (S.page) { const int at = S.top + i; if (at < S.n) { S.at = at; Accept(); } } else { S.sel = i; Accept(); }
++    if (S.page > P_FILES) { if (S.top + i < SaveLines()) { S.line = S.top + i; Accept(); } }
++    else if (S.page) { const int at = S.top + i; if (at < S.n) { S.at = at; Accept(); } } else { S.sel = i; Accept(); }
 +    return;
 +  }
 +  if (S.page && y > S.h - 30 && Mine(3)) Back();
@@ -8886,7 +9626,15 @@ index 0000000..925d4aa
 +    if (e->button.button == SDL_BUTTON_LEFT && at->w > 0 && at->h > 0) Tap((e->button.x - at->x) * S.w / at->w, (e->button.y - at->y) * S.h / at->h);
 +    break;
 +  case SDL_MOUSEWHEEL: if (S.page && e->wheel.y) Move(e->wheel.y > 0 ? -3 : 3); break;
-+  case SDL_DROPFILE: S.page = 0; Take(e->drop.file); SDL_free(e->drop.file); break;
++  case SDL_DROPFILE: {          /* a save dropped on the window is taken as one, anything else as the ROM */
++    const char *f = e->drop.file; const size_t l = strlen(f);
++    SaveBag b;
++    const int zip = l > 4 && !SDL_strcasecmp(f + l - 4, ".zip"), save = l > 4 && (!SDL_strcasecmp(f + l - 4, ".srm") || !SDL_strcasecmp(f + l - 4, ".sav") || (l > 6 && !SDL_strcasecmp(f + l - 6, ".state")));
++    const int in = zip && !StartScreen_RomIsRight(S.g, f) && !SaveFiles_Open(S.g->rom_crc, f, NULL, &b);
++    if (in) SaveFiles_Free(&b);
++    if (in || save) ImportFrom(f, NULL); else { S.page = P_START; S.saves = 0; Take(f); }
++    SDL_free(e->drop.file); break;
++  }
 +  default: break;
 +  }
 +}
@@ -8983,7 +9731,7 @@ index 0000000..925d4aa
 +      if (S.hold && now - S.hold_t > 450 && now - S.step_t > 170) { S.step_t = now; Move(S.hold); }
 +      Fill(0, 0, S.w, S.h, Col(g->palette->bg));
 +      for (int y = 0; y < S.h; y += 2) Fill(0, y, S.w, 1, Col(g->palette->stripe));
-+      if (S.page) DrawFiles(); else DrawStart();
++      if (S.page > P_FILES) DrawSaves(); else if (S.page) DrawFiles(); else DrawStart();
 +      if (!t || tw != S.w || th != S.h) {
 +        if (t) SDL_DestroyTexture(t);
 +        t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, S.w, S.h); tw = S.w; th = S.h;
@@ -9018,7 +9766,7 @@ index 0000000..925d4aa
 +  if (t) SDL_DestroyTexture(t);
 +  if (r) SDL_DestroyRenderer(r);
 +  if (w) SDL_DestroyWindow(w);
-+  free(S.e);
++  free(S.e); SaveFiles_Free(&S.bag);
 +  return result;
 +}
 diff --git a/src/start_screen.h b/src/start_screen.h

@@ -5,10 +5,18 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 31   CRC32 78C6523F
-  IllusionOfGaia-Android.apk   build 27   CRC32 ED578D60
-  Terranigma-Android.apk       build 26   CRC32 898423E0
+  SoulBlazer-Android.apk       build 32   CRC32 E9E50899
+  IllusionOfGaia-Android.apk   build 28   CRC32 1FB9A6EE
+  Terranigma-Android.apk       build 27   CRC32 1829C03F
 New:
+  - EXPORT / IMPORT SAVES on the start screen. EXPORT puts everything, or what you tick, into one zip; the phone asks where
+    it goes. IMPORT takes that zip, a .srm (also from other emulators) or a single save state. Where you have a save
+    already it asks first; the old one is kept.
+    Names: SoulBlazer.srm, SoulBlazer_slot1.state (.png: its picture), SoulBlazer_saves_<date>_<time>.zip, and so on
+    for the other two. A save of another game is refused; if the name leaves something open, it asks.
+  - Held upright the picture is always 4:3. The SHAPE you chose comes back when you turn the phone.
+  - The hint on how to open the menu goes when you open it.
+New in the builds before (31, 27, 26):
   - After a change of SHAPE in the menu the paused picture is no longer squeezed (4:3). A narrower shape shows at
     once, the extra width of a wider one when the menu closes.
   - Soul Blazer: WIDESCREEN, PROPORTIONS: SQUARE as before, or CONSOLE 4:3 (figures and text as wide as in 4:3).
@@ -47,7 +55,7 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 30, 26 and 25 (412D7868, 55EFA577, 009B2F92). Just install over them: ROM and saves stay.
+They replace builds 31, 27 and 26 (78C6523F, ED578D60, 898423E0). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
 menu, save states, turning the phone many times). On a real phone all three have run in earlier
@@ -70,6 +78,10 @@ Controls
   Without a controller: a pad on the screen. It goes away when a controller is connected.
   The phone's Back opens the settings too, and goes one step back in them.
   God mode and reduced flashing are in the same menu, both off at first.
+
+Saves on another device
+  Start screen, EXPORT / IMPORT SAVES. What you save in the game (save.srm) is the same on Android, Steam Deck and
+  Windows. Save states too: states made on Linux ran on Windows and in the Android emulator. Real devices: not tried yet.
 
 Leaving the app
   Your place is kept when you leave the app, also when Android closes it meanwhile.

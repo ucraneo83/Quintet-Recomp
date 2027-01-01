@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 32, 1.2.0-rc32, 2026-12-31: Windows 704EB4E2, Linux/Steam Deck C4309007
+    New: EXPORT / IMPORT SAVES on the start screen: everything or chosen saves into one zip, for a phone, a Steam Deck or a PC; import takes that zip, a .srm or a .sav, asks before it replaces anything and keeps the old file as .before. A window or phone held upright always shows 4:3; SHAPE is kept for sideways. The hint on how to open the menu goes when the menu opens.
   Build 31, 1.2.0-rc31, 2026-12-31: Windows 1E139D92, Linux/Steam Deck 8550B159
     New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. New line WIDESCREEN, PROPORTIONS: SQUARE as before, or CONSOLE 4:3: figures and text as wide as in 4:3 in every wide shape. After the dream in GreenWood's stump the wide picture showed another part of the map until the place was left. After a rescue drifting clouds could be cut off at the side of the wide picture near the end of a map. On a phone held sideways the status line starts to the right of the MENU button.
   Build 30, 1.2.0-rc30, 2026-12-31: Windows 0CBB439D, Linux/Steam Deck 3F38626A
@@ -82,6 +84,15 @@ Controls
   The settings menu also opens with Esc or Insert.
   B is the sword and also talks, opens and examines, as on the console; A opens the status window. In conversations both turn the pages and answer questions.
   In other menus A confirms; for B, as on the console, turn off "A CONFIRMS IN MENUS" under GAME OPTIONS.
+
+Saves
+  What you save in the game is saves/save.srm beside the program, save states are saves/save0.sav and so on.
+  Start screen, EXPORT / IMPORT SAVES: all or some of them into one zip in your Downloads folder, and back.
+  Names: SoulBlazer.srm is what you saved in the game, SoulBlazer_slot1.state to SoulBlazer_slot12.state are save states (.png: their picture),
+  SoulBlazer_saves_<date>_<time>.zip is all of them. Import takes the zip, any zip with saves in it, or a single file. It looks at the
+  content first: a .srm of another game, an empty or damaged one is refused, whatever its name. If the name leaves something open
+  it asks: is this the right one, which slot, which of two. Where you have a save already it asks too; the old one stays as .before.
+  The .srm is the same on Windows, Steam Deck and Android and in other emulators. Save states are only for this program.
 
 New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).

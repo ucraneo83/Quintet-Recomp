@@ -355,3 +355,15 @@ All from the maintainer's play on a phone with rc32:
 - `tests/play/ends.py`: both ends of every scrolling place and the way between, in every wide shape, and each place once more after all the others. Not covered by it: text boxes and bosses at the ends.
 - Known, harmless: after loading a state taken in another room one bullet in Terranigma's side strip can be missing for a single picture (`statescene.py tn`, 1 of 61 places). In the first seconds the hint on how to open the menu can cover the menu's upper edge.
 - IMPORT SAVE was taken off the start screen at the maintainer's wish; `Play(srm=...)` in `tests/play/play.py` works now and showed that saves already there are used and kept.
+
+## Release rc35 (2026-12-31): Soul Blazer build 32, Gaia 28, Terranigma 27
+
+- At the maintainer's wish: EXPORT / IMPORT SAVES on the start screen (`shared/save_files.c`, pages in `shared/start_screen.c`; on Android `Game.give()` and `Game.pick()`). Export writes a zip without compression; import takes any zip with saves in it, a .srm or a .sav. It asks where another save is there (KEEP MINE is chosen first) and keeps the old file as `.before`; Android's resume point is put aside, because it holds the old battery memory.
+- Names outside the program are fixed: `<Game>.srm`, `<Game>_slot<N>.state`, `<Game>_slot<N>.png`, `<Game>_saves_<date>_<time>.zip`; the program's own (`save.srm`, `save0.sav`) count too. Content comes before the name; what neither tells is asked (is it meant, which slot, which of two, whose state), and what is refused is named with the reason.
+- Whose save is it? The games keep two check words behind each block, the sum and the exclusive or of its words, both from a start value: Soul Blazer 0x400 bytes, words at 0x3FA, start 0x3652; Illusion of Gaia 0x200, 0x1FC, 0x3652; Terranigma 0x600, 0x5FA, 0x5236. Found by comparing saves out of the test runs. So a save of another game, an empty or a damaged one is refused.
+- Saves between platforms: a zip exported by the Linux program was imported by the Windows program and exported again: the same files byte by byte, with their dates; the save states ran there (all three games, states of older builds). On Android in the emulator: export, a cancelled and a failed one, import of the Linux zip, its state loaded in the game. Not tried: real phones and a real Steam Deck.
+- Open: on a PC whose OpenGL does not reach the window (`shared/gl_show.h` goes over to Direct3D 11 there) Soul Blazer's window stayed black once in about 25 starts; starting it again helped. The next build shall look whether its picture arrives and start Direct3D anew.
+- `tests/save_files.py` (the module with real saves, foreign ones, 400 damaged zips; address checks on) and `tests/save_pages.py` (the pages in the finished program, with pictures).
+- At the maintainer's wish: held upright (width under 1.15 of the height) the picture is always 4:3 (`Qm_Upright`, `Qm_ShapeNow`); the choice stays for sideways.
+- The hint on how to open the menu goes when it opens (`HintOver`).
+- `tests/play/shapes_menu.py` had left out the pictures in play of two games without a word; it demands them now, and 4:3 upright.

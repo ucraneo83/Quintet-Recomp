@@ -32,6 +32,16 @@ void StartScreen_AndroidPick(void) {
   (*env)->CallVoidMethod(env, game, (*env)->GetMethodID(env, cls, "pick", "()V"));
   (*env)->DeleteLocalRef(env, cls); (*env)->DeleteLocalRef(env, game);
 }
+/* Game.give(): the player chooses a place, the phone copies the file there; nativePicked() brings "" and how it went. */
+void StartScreen_AndroidGive(const char *file, const char *name) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  jobject game = (jobject)SDL_AndroidGetActivity();
+  jclass cls = (*env)->GetObjectClass(env, game);
+  jstring f = (*env)->NewStringUTF(env, file), n = (*env)->NewStringUTF(env, name);
+  atomic_store(&s_picked, 0);
+  (*env)->CallVoidMethod(env, game, (*env)->GetMethodID(env, cls, "give", "(Ljava/lang/String;Ljava/lang/String;)V"), f, n);
+  (*env)->DeleteLocalRef(env, f); (*env)->DeleteLocalRef(env, n); (*env)->DeleteLocalRef(env, cls); (*env)->DeleteLocalRef(env, game);
+}
 int StartScreen_AndroidPicked(const char **path, const char **name) {
   if (!atomic_exchange(&s_picked, 0)) return 0;
   *path = s_path; *name = s_name;

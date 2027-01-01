@@ -216,14 +216,15 @@ static bool TestingOn(void) {
     if (G->items[i].kind == kQm_Toggle && !strcmp(G->items[i].label, "GOD MODE")) return G->items[i].get(G->items[i].ud) != 0;
   return false;
 }
+static int s_hint;                   /* pictures since the start, up to 481, for the two messages below */
+static Uint32 s_god_said;            /* when the second one was shown */
 static void Hint(void) {
-  static int frame;
-  if (frame > 480 || (++frame != 90 && frame != 480)) return;
+  if (s_hint > 480 || (++s_hint != 90 && s_hint != 480)) return;
   const char *driver = getenv("SDL_VIDEODRIVER"), *test = getenv("QM_HINT");
   if (driver && !strcmp(driver, "dummy") && !(test && *test == '1')) return;
-  if (frame == 480) {
+  if (s_hint == 480) {
     const char *on = "GOD MODE is on (Game options)", *said = G && G->translate ? G->translate(on) : NULL;
-    if (TestingOn()) snes_osd_push(said ? said : on, 6000);
+    if (TestingOn()) { snes_osd_push(said ? said : on, 6000); s_god_said = SDL_GetTicks() | 1; }
     return;
   }
   bool pad = false;
@@ -239,6 +240,14 @@ static void Hint(void) {
 #endif
   const char *own = G && G->translate ? G->translate(s) : NULL;
   snes_osd_push(own ? own : s, 6000);
+}
+/* The menu is found: how to open it need not be said any more, and the message lay over the menu's upper edge. The one about
+ * GOD MODE comes again when the menu closes if it was cut short. */
+static void HintOver(void) {
+  if (s_hint < 90) s_hint = 90;
+  if (s_god_said && (Uint32)SDL_GetTicks() - s_god_said < 5000) s_hint = 479;
+  s_god_said = 0;
+  snes_osd_push(" ", 1);
 }
 
 static void States_Frame(void);
@@ -266,6 +275,11 @@ int Qm_Shape(void) {
   if (!G || !WideGet()) return kQmShape_4x3;
   return g_shape == kQmShape_4x3 ? kQmShape_Auto : g_shape;   /* the launcher made it wide again */
 }
+/* No wide picture on a phone held upright (the maintainer, 2026-12-31): it was a narrow strip. The limit is PadLayout.java's; the
+ * choice is kept for sideways. After ActRaiser 2's. */
+static int s_upright;
+int Qm_Upright(int w, int h) { return s_upright = w > 0 && h > 0 && w * 100 < h * 115; }
+int Qm_ShapeNow(void) { return s_upright ? kQmShape_4x3 : Qm_Shape(); }
 /* As PadLayout.java places it. QM_TOUCH=1: for tests without a phone. */
 int Qm_MenuButtonRight(int w, int h) {
 #ifdef __ANDROID__
@@ -515,6 +529,7 @@ void Qm_Open(void) {
   Load();
   memset(&M, 0, sizeof M);
   M.open = 1;
+  HintOver();
   M.open_t = SDL_GetTicks();
   M.capture = -1;
   UiButtons_Load();
@@ -1068,7 +1083,7 @@ static void DrawWide(void) {
     else if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT);
     else DrawItem(ItemAt(i), i, y);
   }
-  Footer(s == 0 ? (sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
+  Footer(s == 0 ? (s_upright ? "HELD UPRIGHT: ALWAYS 4:3" : sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
 }
 
 static void DrawAccess(void) {

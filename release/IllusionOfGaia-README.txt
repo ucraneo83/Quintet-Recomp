@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 28, 1.1.0-rc28, 2026-12-31: Windows 49A76042, Linux/Steam Deck 05F7FEBD
+    New: EXPORT / IMPORT SAVES on the start screen: everything or chosen saves into one zip, for a phone, a Steam Deck or a PC; import takes that zip, a .srm or a .sav, asks before it replaces anything and keeps the old file as .before. A window or phone held upright always shows 4:3; SHAPE is kept for sideways. The hint on how to open the menu goes when the menu opens.
   Build 27, 1.1.0-rc27, 2026-12-31: Windows B2A0F485, Linux/Steam Deck 59C041FE
     New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. No line of another place in the last row of the wide picture (a grey line in the Inca ruins).
   Build 26, 1.1.0-rc26, 2026-12-31: Windows 50D62824, Linux/Steam Deck FEE74773
@@ -72,6 +74,15 @@ Controls
   A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert. F11 opens the save-state menu.
+
+Saves
+  What you save in the game is saves/save.srm beside the program, save states are saves/save0.sav and so on.
+  Start screen, EXPORT / IMPORT SAVES: all or some of them into one zip in your Downloads folder, and back.
+  Names: IllusionOfGaia.srm is what you saved in the game, IllusionOfGaia_slot1.state to IllusionOfGaia_slot12.state are save states (.png: their picture),
+  IllusionOfGaia_saves_<date>_<time>.zip is all of them. Import takes the zip, any zip with saves in it, or a single file. It looks at the
+  content first: a .srm of another game, an empty or damaged one is refused, whatever its name. If the name leaves something open
+  it asks: is this the right one, which slot, which of two. Where you have a save already it asks too; the old one stays as .before.
+  The .srm is the same on Windows, Steam Deck and Android and in other emulators. Save states are only for this program.
 
 New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).

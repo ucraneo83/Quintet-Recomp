@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 27, 0.2.0-rc27, 2026-12-31: Windows 8C1C6CC8, Linux/Steam Deck 8170697E
+    New: EXPORT / IMPORT SAVES on the start screen: everything or chosen saves into one zip, for a phone, a Steam Deck or a PC; import takes that zip, a .srm or a .sav, asks before it replaces anything and keeps the old file as .before. A window or phone held upright always shows 4:3; SHAPE is kept for sideways. The hint on how to open the menu goes when the menu opens.
   Build 26, 0.2.0-rc26, 2026-12-31: Windows DFDEB57B, Linux/Steam Deck 07C92F8C
     New: After SHAPE is changed in the menu the paused picture is no longer squeezed (4:3): a narrower shape shows at once, the extra width of a wider one when the menu closes. IMPORT SAVE is gone from the start screen; saves already there are used as before. GOD MODE also lifts the curse of death; he died of it. Wide picture: no line or dots of other places in the last row, in any room; both sides in the same colour in rooms that had one dark blue or grey side and a black one; pipes that cross the edge of a room go on; the one-coloured flashes of Bloody Mary fill the whole picture.
   Build 25, 0.2.0-rc25, 2026-12-31: Windows 56AD4E4E, Linux/Steam Deck 37FAFE38
@@ -71,6 +73,15 @@ Controls
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert.
   F1 to F10 load a save state, Shift+F1 to F10 save one. Tab: fast forward. F12: rewind.
+
+Saves
+  What you save in the game is saves/save.srm beside the program, save states are saves/save0.sav and so on.
+  Start screen, EXPORT / IMPORT SAVES: all or some of them into one zip in your Downloads folder, and back.
+  Names: Terranigma.srm is what you saved in the game, Terranigma_slot1.state to Terranigma_slot12.state are save states (.png: their picture),
+  Terranigma_saves_<date>_<time>.zip is all of them. Import takes the zip, any zip with saves in it, or a single file. It looks at the
+  content first: a .srm of another game, an empty or damaged one is refused, whatever its name. If the name leaves something open
+  it asks: is this the right one, which slot, which of two. Where you have a save already it asks too; the old one stays as .before.
+  The .srm is the same on Windows, Steam Deck and Android and in other emulators. Save states are only for this program.
 
 New in this build, compared with the original port
   - One settings menu for all three games, over the paused game (Select + L3, Esc or Insert).

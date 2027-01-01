@@ -88,7 +88,7 @@ public class Game extends SDLActivity {
         return false;
     }
 
-    /** CHOOSE ROM of the start screen (called from the game's thread): the phone's own file chooser. What is chosen is copied
+    /** CHOOSE ROM and IMPORT of the start screen (called from the game's thread): the phone's own file chooser. What is chosen is copied
      *  into the app's folder; the start screen looks at it there and says whether it is the right one. */
     static final int FILE = 83;
     public void pick() {
@@ -97,8 +97,34 @@ public class Game extends SDLActivity {
             catch (RuntimeException e) { nativePicked("", "NO FILE CHOOSER ON THIS DEVICE"); }
         });
     }
+    /** EXPORT of the start screen: the phone asks where the zip goes (a folder, a cloud drive), then it is copied there. */
+    static final int GIVE = 84;
+    private File given;
+    public void give(String file, String name) {
+        runOnUiThread(() -> {
+            given = new File(getExternalFilesDir(null), file);
+            try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), GIVE); }
+            catch (RuntimeException e) { nativePicked("", "NO FILE CHOOSER ON THIS DEVICE"); }
+        });
+    }
+    private void stored(int result, Intent data) {
+        if (result != RESULT_OK || data == null || data.getData() == null || given == null) { nativePicked("", "-"); return; }
+        final android.net.Uri u = data.getData(); final File from = given;
+        new Thread(() -> {
+            try (InputStream in = new FileInputStream(from); OutputStream o = getContentResolver().openOutputStream(u, "wt")) {
+                if (o == null) throw new IOException();
+                byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                o.flush();
+            } catch (IOException | RuntimeException e) {
+                try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception x) { /* half a file may be left there */ }
+                nativePicked("", "THE FILE COULD NOT BE WRITTEN"); return;
+            }
+            nativePicked("", "");
+        }).start();
+    }
     static native void nativePicked(String path, String name);          // "" as path: nothing was chosen
     @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request == GIVE) { stored(result, data); return; }
         if (request != FILE) { super.onActivityResult(request, result, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) { nativePicked("", ""); return; }
         final android.net.Uri u = data.getData();
