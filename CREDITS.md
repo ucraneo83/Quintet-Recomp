@@ -15,6 +15,14 @@ Notices these projects ask to pass on:
 > Required Notice: Copyright (c) 2026 mr0ta (Babel Recomp, the Illusion of Gaia port)
 > Required Notice: Copyright (c) 2026 Matthew Stanley (project scaffold and the snesrecomp framework)
 
+## Our own port
+
+| Game | Project | Author | Licence |
+|---|---|---|---|
+| ActRaiser 2 | [ActRaiser2](https://github.com/ucraneo83/ActRaiser2) | this project's maintainer, with Claude; not built on anyone's ActRaiser 2 port | PolyForm Noncommercial 1.0.0 |
+
+It is built on snesrecomp by RetroPortingToolKit and Matthew Stanley. The start screen, the settings menu (grown out of soulblazerecomp's by NineKain) and other shared parts come from this project. Its own list, with recomp-ui, SDL 2 and the fonts, is in its [CREDITS.md](https://github.com/ucraneo83/ActRaiser2/blob/main/docs/CREDITS.md) and, in every package, in `licenses/CREDITS.txt`.
+
 ## What the ports are built with
 
 | Part | What it does | Licence |
@@ -41,4 +49,4 @@ Notices these projects ask to pass on:
 
 ## The games
 
-Soul Blazer, Illusion of Gaia and Terranigma were made by Quintet and published by Enix (Terranigma in Europe by Nintendo). All rights to them belong to their holders. This is an unofficial fan project without any connection to them, and it contains nothing taken from the games.
+Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 were made by Quintet and published by Enix (Terranigma in Europe by Nintendo). All rights to them belong to their holders. This is an unofficial fan project without any connection to them, and it contains nothing taken from the games.

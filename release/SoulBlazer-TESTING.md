@@ -1,7 +1,8 @@
-# Soul Blazer v1.3.0: what to test
+# Soul Blazer v1.4.0: what to test
 
 ## Please try
 
+1. New: CHECK FOR UPDATE on the start screen. Does it say that you have the latest version, or offer a newer one, and does the game go on as the new one, with your saves?
 1. New: play for a minute or two, leave, start again: CONTINUE on the start screen goes on at the same place. Does PLAY still begin at the title?
 1. New: SETTINGS, CLEARER SOUND on and off: which do you like better?
 1. New, Steam Deck: "Install on Steam Deck" in the unpacked folder (Desktop Mode). Is the game in Steam afterwards? Run it again: still one entry, saves still there?

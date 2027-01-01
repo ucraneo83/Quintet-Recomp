@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  v1.4.0, 2027-01-01: Windows 4CDDAC1B, Linux/Steam Deck 082C36BA
+    New: CHECK FOR UPDATE on the start screen: the game asks GitHub for the latest version, only when you press it, shows what is new, and after UPDATE NOW downloads it, checks it and goes on as the new version. ROM, saves, settings and CONTINUE stay; a broken download changes nothing. The line MENU ACCEPTS left the start screen for it; it is in the settings menu, CONTROLS.
   v1.3.0, 2027-01-01: Windows 918A1E26, Linux/Steam Deck ED82B6A9
     New: The signs for fast forward and FPS and short messages no longer vanish over the rotating ground with HD MODE 7 on. The program is called GaiaSNESRecomp now; saves and settings go on. If you unpack over an older version, the old babel-recomp beside it can be deleted. All three games have the same version number now, v1.3.0 (before: 1.2.0-rc36, 1.1.0-rc32 and 0.2.0-rc31). CHOOSE ROM: the new line OTHER DRIVES leads straight to a memory card, a stick or another disk, on the Steam Deck by its name. CONTINUE on the start screen goes on exactly where you left off: the place is kept when you leave and once a minute while you play; PLAY starts as before, and your twelve save states are not used for it (off: settings menu, SAVE STATES). CLEARER SOUND (SETTINGS, off at first): less muffled than on the console; only what you hear changes. Steam Deck: the package has an installer, INSTALL ON STEAM DECK, which also updates and adds the game to Steam. Windows: on a PC where OpenGL shows a black window, Auto uses Direct3D 11 at once from the second start on.
   Build 32, 1.1.0-rc32, 2027-01-01: Windows 599BA457, Linux/Steam Deck B043BEA0
@@ -72,7 +74,7 @@ What you need
   It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
-  Unpack the zip, start GaiaSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
+  Unpack the zip, start GaiaSNESRecomp.exe, choose CHOOSE ROM once, press PLAY. A newer version: CHECK FOR UPDATE on the start screen.
   This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
@@ -80,7 +82,7 @@ Steam Deck
   2. Double click "Install on Steam Deck" and choose Execute if it asks. The game goes to Games/IllusionOfGaia in your home folder and into your Steam
      library, under Non-Steam. After that the unpacked folder is no longer needed.
   3. Start it, choose the ROM once, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
-  A newer version: unpack it and do step 2 again. The program is replaced; saves, settings and the ROM stay, and Steam keeps its one entry.
+  A newer version: CHECK FOR UPDATE on the start screen, or unpack it and do step 2 again. The program is replaced; saves, settings and the ROM stay, and Steam keeps its one entry.
   Without the installer: start GaiaSNESRecomp where it is, and in Steam choose Add a Non-Steam Game.
   The installer was tested in a pretend home folder, not yet on a real Steam Deck.
 

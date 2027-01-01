@@ -3,7 +3,7 @@ python3 update.py [real]     (Linux / WSL; seconds; "real" also asks the real Gi
 import os,sys,json,hashlib,io,tarfile,subprocess,shutil,threading,socket,time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from concurrent.futures import ThreadPoolExecutor
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W=os.path.expanduser('~/quintet/runs/update'); shutil.rmtree(W,ignore_errors=True) if os.access(W,os.W_OK) or not os.path.exists(W) else None; os.makedirs(W,exist_ok=True); bad=0
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W=os.path.expanduser('~/quintet/runs/update'); subprocess.run(['chmod','-R','u+w',W],capture_output=True); shutil.rmtree(W,ignore_errors=True); os.makedirs(W,exist_ok=True); bad=0
 def sh(*a): return subprocess.run(a,capture_output=True,text=True)
 def build(own,out):
     f=sh('sdl2-config','--cflags').stdout.split(); l=sh('sdl2-config','--libs').stdout.split()

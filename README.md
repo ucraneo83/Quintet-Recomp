@@ -1,16 +1,17 @@
 # Quintet Recomp
 
-Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the Steam Deck and Android. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
+Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 as programs for Windows, Linux, the Steam Deck and Android. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
 
 **There are no games here.** You need your own ROMs. The programs contain no code and no data from the games, and none translated from them either: they read your file and run the game's own code from it, step by step, as an emulator does. (The framework, snesrecomp, can also translate a game into a program beforehand; the packages here are built with that switched off.)
 
-| Game | Version | ROM you need |
-|---|---|---|
-| Soul Blazer | v1.4.0 | USA |
-| Illusion of Gaia | v1.4.0 | USA |
-| Terranigma | v1.4.0, 60 pictures a second (50 as an option) | Europe, English |
+| Game | Version | ROM you need | The port |
+|---|---|---|---|
+| Soul Blazer | v1.4.0 | USA | by NineKain, with our changes |
+| Illusion of Gaia | v1.4.0 | USA | by mrOt4, with our changes |
+| Terranigma | v1.4.0, 60 pictures a second (50 as an option) | Europe, English | by Benexdrake, with our changes |
+| ActRaiser 2 | v0.19.4 ([its own releases](https://github.com/ucraneo83/ActRaiser2/releases/latest)) | USA (CRC32 4901F718) | our own: [ActRaiser2](https://github.com/ucraneo83/ActRaiser2) |
 
-They are still being worked on. Every map was visited by script and compared with an emulator, and all three games were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
+They are still being worked on. ActRaiser 2 was played by script from start to ending with God mode on and compared with Snes9x. In the other three every map was visited by script and compared with an emulator, and all three were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
 
 ## AI disclosure
 
@@ -27,7 +28,9 @@ Controller, in all three games: **Select + L3**, or Select + Start held for a se
 
 Each game's `README.txt` in [`release/`](release) lists its builds and changes; `TESTING.md` says what is worth trying.
 
-## What we added to the original ports
+ActRaiser 2 has passwords and no battery save: write the password down or make a save state. CONTINUE, CLEARER SOUND and CHECK FOR UPDATE are not in it yet.
+
+## What we added to the three original ports
 
 - Widescreen that works on the maps the ports left narrow or broken, fitted to the Steam Deck's 16:10
 - Unmodified US and European cartridge ROMs, also inside a zip file
@@ -58,11 +61,11 @@ Reports, tests and changes are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Whose work this is
 
-The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul Blazer), [mrOt4](https://github.com/mrOt4/babel-recomp) (Illusion of Gaia) and [Benexdrake](https://github.com/Benexdrake/Terranigma-Recomp) (Terranigma), built with [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) and [recomp-ui](https://github.com/mstan/recomp-ui). Every tool and part we use is listed in [`CREDITS.md`](CREDITS.md).
+The ports are by [NineKain](https://github.com/NineKain/soulblazerecomp) (Soul Blazer), [mrOt4](https://github.com/mrOt4/babel-recomp) (Illusion of Gaia) and [Benexdrake](https://github.com/Benexdrake/Terranigma-Recomp) (Terranigma), built with [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) and [recomp-ui](https://github.com/mstan/recomp-ui). ActRaiser 2 is our own port on snesrecomp, not built on anyone's ActRaiser 2 port. Every tool and part we use is listed in [`CREDITS.md`](CREDITS.md).
 
 The original ports, the tools and the games belong to their authors.
 
 ## Licence
 
-- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports. Free to use, change and share, not to be sold.
+- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports and of ActRaiser 2. Free to use, change and share, not to be sold.
 - Our own scripts and notes (`tests/`, `docs/`): [MIT](LICENSE-MIT). Free for everything.
