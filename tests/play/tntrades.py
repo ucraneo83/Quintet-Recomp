@@ -28,25 +28,89 @@ def near(n):          # the maps with a figure whose script lies around the sett
     for m,v in WHO.items():
         d=[abs(a-q) for q in (int(o[2],16)&0x3fffff|0xc00000 for o in v) if q>>16==a>>16]
         if d and min(d)<0x480: c.append((min(d),int(m,16)))
-    return [m for _,m in sorted(c)[:3]]
-LATE={m for k,(f,m,q) in STEP.items() for m in ()}
+    return [m for _,m in sorted(c)[:int(os.environ.get('NEAR','3'))]]          # NEAR=20: also the same people in the other versions of a town
+# A town grows while one is AWAY from it: conditions met, not in its inn (the map in STEP), not beside it on the world map. So: out of two towns in turn.
+MAIN={'Freedom':(0x350,0x34b),'Nirlake':(0x3b6,0x3ae)}
+def away():
+    for t,(inn,town) in MAIN.items():
+        if not enter(inn): continue
+        s.leave(to=town); s.story()
+        if s.map==town: s.bad.clear(); s.leave(to=2); p.run('',30)
+        if s.map==town:          # the last steps over the edge
+            X,Y=s.pos; e=min((x for x in exits(town) if x[4]==2),key=lambda q:max(q[0]-X,X-q[0]-q[2],0)+max(q[1]-Y,Y-q[1]-q[3],0))
+            p.run('left' if X>=e[0]+e[2] else 'right' if X<e[0] else 'down' if Y<e[1] else 'up',60); p.run('',20)
+        s.loaded(); [(p.run('',60),s.story()) for _ in range(3)]
+PAGES=[]; BOOK={}; _pg=TN.page
+def _page(s,*a,**k):
+    r=_pg(s,*a,**k)
+    if isinstance(r,str) and r.strip() and r not in PAGES: PAGES.append(r)
+    return r
+TN.page=_page
+def machine():          # Eddy's machine: up without a break
+    if on(0x9b) or not enter(0x34c): return
+    s.chat(); s.story()
+    for _ in range(6):
+        m=[o for o in s.objects() if 0x0ba8ca<=(o['pc']&0x3fffff)<0x0ba9a0]
+        for _ in range(12):
+            if not m or abs(m[0]['x']-s.px[0])<2: break
+            p.run('right' if m[0]['x']>s.px[0] else 'left',1); p.run('',1)
+        for _ in range(10):
+            p.run('up',30)
+            if s.boxed(): break
+        if s.boxed(): s.story()
+        if on(0x9b): break
+    s.story()
+def switch():          # Eddy's experiment: stand at the switch, press when he calls
+    if on(0x20f) or not enter(0x357): return
+    s.chat(); s.story()
+    for _ in range(20):
+        L=s.path((17,22))
+        if s.pos==(17,22) or not L: break
+        s.step(L[0])
+    for _ in range(12):
+        p.run('up',3); p.run('',20)
+        if s.boxed(): s.story()
+        p.run('a',4); p.run('',16)
+        if on(0x20f): break
+    s.story()
+# The errands: who hands out what, then who wants it (read from the scripts, release/continuity/TN-TOWNS.md). A talk that only brings a thing sets no mark, so each place gets three.
+ERRANDS=[('wine',0xe2),('barman',0x366),('barman',0x37c),('tin sheet, a chest',0x3b9),('sardines',0x397),('sardines',0x3a2),('dish',0x3f6),('gourmet',0x354),('gourmet',0x35d),('meeting',0x3f8),('meeting',0x405),
+  ('paper of Nirlake',0x3ba),('paper of Nirlake',0x436),('one of nine',0xf3),('one of nine',0xec),('one of nine',0x343),('one of nine',0x357),('one of nine',0x371),('one of nine',0x34d),('one of nine',0x359),('one of nine',0x372),('one of nine',0xd6),
+  ('one of nine',0xf5),('one of nine',0xe2),('one of nine',0x397),('one of nine',0x3a2),('one of nine',0x3b9),('fashion',0x355),('fashion',0x35f),('potter',0x398),('tourists',0x344),('tourists',0x36e),('painter',0xcc)]
+def errands():
+    for what,m in ERRANDS:
+        was={n for n in range(0x20,0x800) if on(n)}; PAGES.clear()
+        try:
+            if not enter(m): print('   %x %s: led to %x'%(m,what,s.map)); continue
+            if 'chest' in what and not int(p.ram[0x760+(12>>3)])>>(12&7)&1:
+                s.go((22,89)); p.run('up',8); p.run('',5); p.run('a',5); p.run('',60); s.story()
+            for _ in range(3): s.chat(); s.story()
+        except Exception as e: print('   %x %s stopped'%(m,what),repr(e)[:90])
+        got=sorted({n for n in range(0x20,0x800) if on(n)}-was); hit=[n for n in got if n in SET]; BOOK['%x'%m]=list(PAGES)
+        print('   %x %s: %s%s | %s'%(m,what,' '.join('%x'%n for n in got) or '-',' <- WANTED '+' '.join('%x'%n for n in hit) if hit else '',' '.join(x.replace('\n',' ').replace(' / ',' ') for x in PAGES if 'btained' in x or 'eceived' in x or 'ave ' in x)[:160]),flush=True)
+if os.environ.get('FROM'):          # go on from a kept state (path without ending)
+    for e in ('json','sav'): shutil.copy(os.environ['FROM']+'.'+e,p.d+'/st/x.'+e)
+    p.load('x'); p.run('',10)
 for r in range(int(ARG[1]) if len(ARG)>1 else 3):
     new=0; want=[n for n in SET if not on(n)]; maps=[]
     for n in want: maps+=[m for m in near(n) if m not in maps]
     print('== round',r+1,'missing',' '.join('%x'%n for n in want),'|',len(maps),'places',flush=True)
-    for m in maps:
+    for m in ([] if os.environ.get('ERRANDS') else maps):          # ERRANDS=1: only the errands
         was={n for n in range(0x800) if on(n)}
         try:
             if not enter(m): print('   %x: led to %x'%(m,s.map)); continue
-            k=0
+            k=0; PAGES.clear()
             for _ in range(4):          # many have more to say the second and third time; until a visit brings nothing that lasts (marks below 20 belong to the room)
                 b={n for n in range(0x20,0x800) if on(n)}; k+=s.chat(); s.story()
                 if {n for n in range(0x20,0x800) if on(n)}==b or s.map!=m: break
         except Exception as e: print('   %x stopped'%m,repr(e)[:90]); k=-1
+        if PAGES: BOOK['%x'%m]=list(PAGES)
         got={n for n in range(0x800) if on(n)}-was; hit=sorted(got&set(SET)); new+=len([n for n in got if n>=0x20])
         if got: print('   %x: %d talks, marks %s%s'%(m,k,' '.join('%x'%n for n in sorted(got)),' <- WANTED '+' '.join('%x'%n for n in hit) if hit else ''),flush=True); LOG.setdefault('%x'%m,[]).append(sorted(got))
+    was={f for f,*_ in STEP.values() if on(f)}; errands(); machine(); switch(); away(); new+=sum(1 for f,*_ in STEP.values() if on(f) and f not in was)
+    print('   grown:',[t for t,(f,*_) in STEP.items() if on(f)],flush=True)
     for t,(f,m,q) in STEP.items():
         if not on(f) and all(on(n) for n in q): print('   ready to grow:',t,flush=True); LOG.setdefault('ready',[]).append(t)
-    p.save('round%d'%(r+1)); json.dump(LOG,open(F%KIND,'w'))
+    p.save('round%d'%(r+1)); json.dump(LOG,open(F%KIND,'w')); json.dump(BOOK,open(f'{H}/play/run/tn_trades_pages_{KIND}.json','w'))
     if not new: break
 print('still missing:',' '.join('%x'%n for n in SET if not on(n)) or 'nothing'); p.quit()
