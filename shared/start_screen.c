@@ -585,7 +585,14 @@ static FILE *Open(const char *p) { return fopen(p, "rb"); }
 #include <signal.h>
 #include <unistd.h>
 static void (*s_asked[2])(int);
-static void Asked(int sig) { alarm(5); if (s_asked[sig == SIGINT]) s_asked[sig == SIGINT](sig); }
+/* Passes each request on only once: where the host's guard (ExitGuard_Signals) stands before AND behind this one, the two would call each other
+ * for ever, setting the alarm anew each time (found by the Robotrek port). */
+static void Asked(int sig) {
+  static volatile sig_atomic_t armed; void (*next)(int) = s_asked[sig == SIGINT];
+  s_asked[sig == SIGINT] = NULL;
+  if (!armed) { armed = 1; alarm(5); }
+  if (next) next(sig);
+}
 static void EndsWhenAsked(void) {
   for (int i = 0; i < 2; i++) {
     void (*was)(int) = signal(i ? SIGINT : SIGTERM, Asked);
