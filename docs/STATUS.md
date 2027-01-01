@@ -425,3 +425,9 @@ All from the maintainer's play on a phone with rc32:
 - The ROM list (the maintainer, 2027-01-01: the ROMs are on the Steam Deck's memory card): OTHER DRIVES leads to the home folder, every memory card, stick and disk by its name, and the whole computer; UP ONE FOLDER. Before, only the back button led there. `tests/drives.py`.
 - Illusion of Gaia: the program is called GaiaSNESRecomp, like the other two (the maintainer, 2027-01-01); before, babel-recomp, the name of mrOt4's port it is based on, which stays credited.
 - Optional content: NOT finished in Soul Blazer (two lairs and some chests by script) and Terranigma (the trades that make the towns grow).
+
+## Release v1.4.0
+- CHECK FOR UPDATE on the start screen (the maintainer, 2027-01-01), Windows, Steam Deck and Android: asks GitHub for the latest full release when it is pressed, shows what is new, downloads, checks size and SHA-256, unpacks beside the old files, looks whether the program names the promised version, and only then lets the files change places; when one cannot, all go back. Only files of the package are touched. No new library: WinHTTP, the system's curl, Android's HTTPS and installer. `shared/update.c`, `android/.../Update.java`.
+- Tests: `update.py` (28 cases against a pretend GitHub, good and bad), `update_page.py` (the page, with pictures), `update_game.py` (the finished Steam Deck packages update themselves), `update_server.py` (the same by hand, also on Windows).
+- MENU ACCEPTS is no longer on the start screen (it is in the settings, CONTROLS).
+- After an update the new program opens its own log: it had taken over the old one's and copied it into itself without end (found by `update_game.py`, before any release).

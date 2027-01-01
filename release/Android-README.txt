@@ -4,11 +4,16 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-v1.3.0, 2027-01-01 (one version number for all three games now)
-  SoulBlazer-Android.apk       CRC32 FC76C8BF
-  IllusionOfGaia-Android.apk   CRC32 1D390C87
-  Terranigma-Android.apk       CRC32 3FC94DBA
+v1.4.0, 2027-01-01
+  SoulBlazer-Android.apk       CRC32 @SB@
+  IllusionOfGaia-Android.apk   CRC32 @IOG@
+  Terranigma-Android.apk       CRC32 @TN@
 New:
+  - CHECK FOR UPDATE on the start screen: fetches the latest version from GitHub when you press it. The phone then asks you
+    whether it may install it; the first time it may send you to its settings to allow this app to install apps. ROM and saves
+    stay. For this the app has two new rights, the internet and asking for an installation; it uses them only then.
+  - MENU ACCEPTS is no longer on the start screen; it is in the menu, CONTROLS.
+New in v1.3.0:
   - CONTINUE on the start screen: go on at exactly the place where you stopped, also after the phone ended the app. The place
     is kept when you leave and once a minute. PLAY starts as before; your twelve save states are not used for it. Off: page
     SAVE STATES.
