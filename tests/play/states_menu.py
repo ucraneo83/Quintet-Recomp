@@ -8,7 +8,7 @@ SRC={'sb':'full_port/st/leg_magridd2','iog':'g_full_port/st/leg_garden3','tn':'t
 for g in sys.argv[1:] or ('sb','iog','tn'):
     d=f'{H}/play/run/states_menu_{g}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+'/st'); W,h=(1194,672) if g=='sb' else (854,480)          # the window at its first size
     def tap(x,y): w=h*8/7*7/6; return 'T%04d,%04d'%((W-w)/2+(x+.5)/256*w,(y+.5)/224*h)          # the menu: 256 x 224 dots in the middle, as high as the picture
-    os.environ.update(QM_OPEN='340,440',SNESRECOMP_DUMP_DIR=d,QM_SCRIPT='DDDDDDAs..A...s|DDDDDDAs'+tap(100,42)+'..s'+tap(40,62)+'...s'+tap(74,42)+'..s'+tap(40,82)+'....')
+    os.environ.update(QM_OPEN='340,440',SNESRECOMP_DUMP_DIR=d,QM_SCRIPT='DDDDDDDAs..A...s|DDDDDDAs'+tap(100,42)+'..s'+tap(40,62)+'...s'+tap(74,42)+'..s'+tap(40,82)+'....')
     p=Play(g,'states_menu_'+g,files=shapefiles(g,2),fresh=True); [shutil.copy(f'{H}/play/run/{SRC[g]}{x}',d+'/st/x'+x) for x in ('.sav','.json')]
     run=lambda b,n:p.run(b,n,shot=True)          # every picture drawn: Gaia's menu counts only those
     run('',300); p.load('x'); run('',38); a=p.pic(); run('',12); b=p.pic(); run(WALK[g],30); run('',20); c=p.pic(); run('',45); e=p.pic(); p.quit()

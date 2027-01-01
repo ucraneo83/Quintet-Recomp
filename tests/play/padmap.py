@@ -7,7 +7,7 @@ Nothing is set up beforehand: no config.ini, no launcher, exactly as the Android
  3 menu   : with the controller alone: Select + Start held for a second, CONTROLS, CONTROLLER, row A, press the left button, row L, press L2; out again; then all twelve, A and Y changed, L on L2
  4 again  : a new start keeps it"""
 import os,sys,re,subprocess,shutil
-H=os.path.expanduser('~/quintet'); ST={'sb':'full_port/st/leg_castle1','iog':'g_full_port/st/leg_ruins1','tn':'t_full_port/st/leg_foes1'}; EXE={'sb':'SoulBlazerSNESRecomp','iog':'babel-recomp','tn':'TerranigmaSNESRecomp'}; ROM={'sb':'sb_us','iog':'iog_us','tn':'tn_eu'}
+H=os.path.expanduser('~/quintet'); ST={'sb':'full_port/st/leg_castle1','iog':'g_full_port/st/leg_ruins1','tn':'t_full_port/st/leg_foes1'}; EXE={'sb':'SoulBlazerSNESRecomp','iog':'GaiaSNESRecomp','tn':'TerranigmaSNESRecomp'}; ROM={'sb':'sb_us','iog':'iog_us','tn':'tn_eu'}
 N={n:1<<i for i,n in enumerate('B Y Select Start Up Down Left Right A X L R'.split())}
 PAD=[(11,'Up'),(12,'Down'),(13,'Left'),(14,'Right'),(0,'B'),(1,'A'),(2,'Y'),(3,'X'),(9,'L'),(10,'R')]          # Start and Select last: they open the game's own screens
 PAD+=[(4,'Select'),(6,'Start')]
@@ -21,9 +21,9 @@ def go(g,tag,fresh,menu,want,PAD=PAD,env={}):
     shutil.rmtree(r+'/dump',ignore_errors=True); os.makedirs(r+'/dump'); q=[]; t=3500
     if menu:
         q+=[(t+150*i,b_) for i in range(9) for b_ in (4,6)]; t+=2300
-        for x in 'DDDDADADDDDDDA': q.append((t,{'D':12,'A':0}[x])); t+=400
+        for x in 'DDDDDADADDDDDDA': q.append((t,{'D':12,'A':0}[x])); t+=400
         q.append((t+200,2)); t+=900
-        for x in 'DDDDA': q.append((t,{'D':12,'A':0}[x])); t+=400
+        for x in 'DDDDDA': q.append((t,{'D':12,'A':0}[x])); t+=400
         q.append((t+200,15)); t+=900
         for x in range(4): q.append((t,1)); t+=400
         t+=900

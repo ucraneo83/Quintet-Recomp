@@ -1,31 +1,18 @@
-# is every text of the settings menu short enough, in English and in Gaia's Spanish? 30 letters a line, label + "< value >" 27
-import re,os
-H=os.path.expanduser('~/quintet/'); m=open(H+'babel/src/quintet_menu.c',encoding='utf-8').read(); g=open(H+'babel/src/iog_settings.c',encoding='utf-8').read(); s=open(H+'soulblazerecomp/src/sb_menu.c').read(); t=open(H+'tnrecomp/src/main.c',encoding='utf-8').read()
-S=lambda x:re.findall(r'"((?:[^"\\]|\\.)*)"',x); ES=dict(re.findall(r'\{"([^"]*)", "([^"]*)"\}',g[g.index('kEs[][2]'):g.index('Translate(')])); es=lambda x:ES.get(x,x)
-arr=lambda src,n:S(re.search(r'\b'+n+r'\[[^=]*= *\{(.*?)\};',src,re.S).group(1))
-bad=0
-def line(x,src):
-    global bad
-    for L,v in (('en',x),)+((('es',es(x)),) if src=='g' else ()):
-        if len(v)>30: bad+=1; print('LINE',L,len(v),v)
-def pair(l,vals,src):
-    global bad
-    for v in vals:
-        for L,a,b in (('en',l,v),)+((('es',es(l),es(v)),) if src=='g' else ()):
-            if len(a)+len(b)+4>27: bad+=1; print('ROW',L,len(a)+len(b)+4,a,'|',b)
-for x in re.findall(r'static const char \*const help\[.*?\};',m,re.S)+re.findall(r'TextC\([^;]*;',m)+re.findall(r'Footer\([^;]*;',m):
-    for y in S(x): line(y,'g')
-for a in ('SMOOTHING','FRAME BLEND','FPS COUNTER'): pair(a,['ON','OFF'],'g')
-pair('DISPLAY',['FULL SCREEN','WINDOW'],'g'); pair('WINDOW SIZE',['2560x1600'],'g'); pair('VSYNC',['ADAPTIVE'],'g'); pair('SPRITE LIMIT',['REMOVED','ORIGINAL'],'g'); pair('CRT FILTER',['AFTER RESTART'],'g'); pair('SHAPE',arr(m,'kShapeName'),'g'); pair('STICK DEAD ZONE',['60%'],'g')
-for l in ('SCANLINES','BLUR','GLOW','PHOSPHOR MASK','BRIGHTNESS'): pair(l,['100%'],'g')
-for l,h,a in re.findall(r'AddChoice\("([^"]*)", "([^"]*)", \w+, \w+, (\w+),',g): pair(l,arr(g,a),'g'); line(h,'g')
-for l,h in re.findall(r'Add\(kQm_Toggle, "([^"]*)", "([^"]*)"',g): pair(l,['OFF'],'g'); line(h,'g')
-for l,h,a in re.findall(r'kQm_Choice, "([^"]*)", "([^"]*)", \w+, \w+, (\w+),',s): pair(l,arr(s,a),'s'); line(h,'s')
-for l,h in re.findall(r'kQm_Toggle, "([^"]*)", "([^"]*)"',s): pair(l,['OFF'],'s'); line(h,'s')
-for l,h,a in re.findall(r'kQm_Choice, "([^"]*)", "([^"]*)", \w+, \w+, (\w+),',t): pair(l,arr(t,a),'t'); line(h,'t')
-for a,b in re.findall(r'\{ "([A-Z ]+)", "(SELECT [^"]+)" \}',m):
-    for x in (a,es(a)):
-        if len(x)+len(b)>25: bad+=1; print('SHORTCUT',x,b)
-used=set(y for x in re.findall(r'static const char \*const (?:help|name|cut)\[.*?\};',m,re.S)+re.findall(r'(?:TextC|Footer|RowAt)\([^;]*;',m) for y in S(x))|{x for l,h,a in re.findall(r'AddChoice\("([^"]*)", "([^"]*)", \w+, \w+, (\w+),',g) for x in (l,h)}|{x for y in re.findall(r'Add\(kQm_\w+, "([^"]*)", "([^"]*)"',g) for x in y}
-print('not translated:',sorted(x for x in used if x and x not in ES and not re.search(r'SELECT|%|START|^[ABXYLR]$|HD|>>|kQm',x)))
-print('too long:',bad)
+"""Is every text of the settings menu short enough? 30 letters in a line (help, notes), 27 for a label and its "< value >".   python3 lenchk.py   (no game needed; exit 1 = something is too long)"""
+import re,os,sys
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); H=os.path.expanduser('~/quintet/'); m=open(R+'/shared/quintet_menu.c',encoding='utf-8').read(); bad=n=0
+S=lambda x:[y.encode().decode('unicode_escape') for y in re.findall(r'"((?:[^"\\\\]|\\\\.)*)"',x)]
+def line(x):
+    global bad,n; n+=1
+    if len(x)>30: bad+=1; print('TOO LONG',len(x),x)
+for x in re.findall(r'static const char \*const help\[.*?\};',m,re.S)+re.findall(r'(?:TextC|Footer)\([^;]*;',m)+re.findall(r'M\.note = [^;]*;',m):
+    for y in S(x): line(y)
+for f in ('soulblazerecomp/src/sb_menu.c','babel/src/iog_menu.c','tnrecomp/src/main.c'):
+    s=m+open(H+f,encoding='utf-8').read()
+    for l,h in re.findall(r'\.label = "([^"]*)", \.help = "([^"]*)"',s)+re.findall(r'kQm_\w+, "([^"]*)", "([^"]*)"',s): line(h); line(l+' < OFF >'.ljust(3))
+    for l,a in re.findall(r'kQm_Choice, "([^"]*)", "[^"]*", \w+, \w+, (\w+),',s)+re.findall(r'kQm_Choice, \.label = "([^"]*)".*?\.choices = (\w+)',s):
+        q=re.search(r'\b'+a+r'\[[^=]*= *\{(.*?)\};',s,re.S)
+        for v in S(q.group(1)) if q else []:
+            n+=1
+            if len(l)+len(v)+4>27: bad+=1; print('ROW TOO LONG',l,'|',v)
+print(n,'texts, too long:',bad); sys.exit(bad>0 or n<60)

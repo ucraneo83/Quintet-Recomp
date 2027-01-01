@@ -5,7 +5,7 @@ What a finger does on a real Steam Deck (touch, or the click of a mouse that Gam
 import os,sys,subprocess,shutil,re,glob,time
 from PIL import Image,ImageDraw
 H=os.path.expanduser('~/quintet'); R=H+'/play/run/'; out=os.path.realpath(sys.argv[1]); os.makedirs(out,exist_ok=True); W=H+'/mbutton'; os.makedirs(W,exist_ok=True); bad=0; GLW=os.environ.get('GL')=='1'
-G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port/st/leg_wood1','sb_menu.ini'),iog=('babel/build-rc/babel-recomp','iog_us','g_full_port/st/leg_lilly','menu.ini'),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port/st/leg_ratree1','menu.ini'))
+G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port/st/leg_wood1','sb_menu.ini'),iog=('babel/build-rc/GaiaSNESRecomp','iog_us','g_full_port/st/leg_lilly','menu.ini'),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port/st/leg_ratree1','menu.ini'))
 open(W+'/m.c','w').write(r'''#define _GNU_SOURCE
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -51,14 +51,14 @@ for g in sys.argv[2:] or G:
     if GLW: ok(f'{g}: drawn by OpenGL','OpenGL' in L or 'opengl' in L.lower(),'')
     a=[there(i) for t,i in P if 1000<t<7000]; ok(f'{g}: the button is there all the time, {len(a)} pictures',len(a)>5 and min(a)>.1,f'{min(a or [0]):.2f}')
     ok(f'{g}: a press opens, the same touch again does nothing, a press closes, a press in the picture does nothing',ev==['2500','OPEN','2600','4500','CLOSED','5500'],ev)
-    P,ev,L,d,mi=go(g,8,script='.'*6+'DDDDDD..A..DA'); S+=[('over the game',at(P,7000))]; at(P,7000).save(f'{out}/deck{"_gl" if GLW else ""}_{g}_play.png')
-    for k,n in ((0,'AUTO'),(2,'16:9'),(3,'16:10'),(4,'21:9')): P,ev,L,d,mi=go(g,7,ini=f'aspect={k}\n',script='.'*6+'DDDDDD..A..DA'); S+=[('SHAPE '+n,at(P,6200))]
+    P,ev,L,d,mi=go(g,8,script='.'*6+'DDDDDDD..A..DA'); S+=[('over the game',at(P,7000))]; at(P,7000).save(f'{out}/deck{"_gl" if GLW else ""}_{g}_play.png')
+    for k,n in ((0,'AUTO'),(2,'16:9'),(3,'16:10'),(4,'21:9')): P,ev,L,d,mi=go(g,7,ini=f'aspect={k}\n',script='.'*6+'DDDDDDD..A..DA'); S+=[('SHAPE '+n,at(P,6200))]
     P,ev,L,d,mi=go(g,11,f'2000:{B} 3000:{B} 4000:{B}','menubutton=0\n'); q={t:there(i) for t,i in P}; S+=[('hidden',at(P,1400)),('hidden, place tapped',at(P,2800))]
     ok(f'{g}: hidden: not there',max([v for t,v in q.items() if t<1900] or [1])<.1); ok(f'{g}: a tap on its place shows it and opens nothing, the next one opens, the next closes',ev==['2000','3000','OPEN','4000','CLOSED'],ev)
     ok(f'{g}: ... and after a few seconds it is gone',there(at(P,2600))>.1 and there(at(P,10200))<.1,f'{there(at(P,2600)):.2f} {there(at(P,10200)):.2f}')
     P,ev,L,d,mi=go(g,6,f'2500:{B}',touch='0'); ok(f'{g}: no touch screen: no button, a click does nothing',ev==['2500'] and max(there(i) for t,i in P if t>1000)<.1,ev)
-    P,ev,L,d,mi=go(g,8,'','',script='.'*4+'DDDD..A'+w+'D'*7+w*3+'R'+w*3+'.'*100); S+=[('CONTROLS',at(P,3300)),('CONTROLS after',at(P,7000))]; ok(f'{g}: the line hides it and writes it down','menubutton=0' in open(f'{d}/{mi}').read() and there(at(P,7000))<.1)
-    P,ev,L,d,mi=go(g,6,'','',touch='0',script='.'*4+'DDDD..A'+w+'D'*7+'.'*100); S+=[('CONTROLS, no touch',at(P,5500))]
+    P,ev,L,d,mi=go(g,8,'','',script='.'*4+'DDDDD..A'+w+'D'*7+w*3+'R'+w*3+'.'*100); S+=[('CONTROLS',at(P,3300)),('CONTROLS after',at(P,7000))]; ok(f'{g}: the line hides it and writes it down','menubutton=0' in open(f'{d}/{mi}').read() and there(at(P,7000))<.1)
+    P,ev,L,d,mi=go(g,6,'','',touch='0',script='.'*4+'DDDDD..A'+w+'D'*7+'.'*100); S+=[('CONTROLS, no touch',at(P,5500))]
     P,ev,L,d,mi=go(g,6,'','crtscan=55\n',conf='Shader = assets/shaders/crt.glslp\n',script='.'*4+'A'+'.'*100); c=open(d+'/config.ini').read(); S+=[('PICTURE, a CRT filter had been chosen',at(P,5500))]; ok(f'{g}: an old choice of the CRT filter is dropped',not re.search(r'(?m)^Shader[ \t]*=[ \t]*\S',c),re.findall(r'(?m)^Shader.*',c))
     for z in ((1920,1080),(800,1280)): P,ev,L,d,mi=go(g,4,'',size=z); S+=[('%dx%d'%z,at(P,3500))]; ok(f'{g}: {z[0]}x{z[1]}',there(at(P,3500))>.08,f'{there(at(P,3500)):.2f}')
     O=Image.new('RGB',(5*420,((len(S)+4)//5)*290),(90,0,90)); D=ImageDraw.Draw(O)

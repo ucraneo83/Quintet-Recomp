@@ -4,8 +4,8 @@ usage: run.sh ui_shots.py OUT_DIR sb|iog|tn ...     (Linux; the packages from re
 A picture is kept when it has stood still for three presentations and is a new one. Names: deck_<game>_<page>.png"""
 import sys,os,subprocess,shutil,glob
 from PIL import Image
-H=os.path.expanduser('~/quintet'); R=os.path.realpath(os.path.dirname(os.path.abspath(__file__))+'/../../release'); W=H+'/uishots'
-G=dict(sb=('SoulBlazer','SoulBlazerSNESRecomp','sb_us'),iog=('IllusionOfGaia','babel-recomp','iog_us'),tn=('Terranigma','TerranigmaSNESRecomp','tn_eu'))
+H=os.path.expanduser('~/quintet'); R=os.path.realpath(os.path.dirname(os.path.abspath(__file__))+'/../../release'); W=H+'/uishots'+('_'+sys.argv[2] if len(sys.argv)==3 else '')
+G=dict(sb=('SoulBlazer','SoulBlazerSNESRecomp','sb_us'),iog=('IllusionOfGaia','GaiaSNESRecomp','iog_us'),tn=('Terranigma','TerranigmaSNESRecomp','tn_eu'))
 C=r'''#define _GNU_SOURCE
 #include <SDL.h>
 #include <dlfcn.h>
@@ -23,7 +23,7 @@ void SDL_RenderPresent(SDL_Renderer*r){ static void(*real)(SDL_Renderer*); if(!r
 out=os.path.realpath(sys.argv[1]); os.makedirs(out,exist_ok=True); os.makedirs(W,exist_ok=True); open(W+'/s.c','w').write(C)
 subprocess.run(f'gcc -O2 -shared -fPIC -w {W}/s.c -o {W}/s.so $(sdl2-config --cflags) -ldl',shell=True,check=True); w='.'*12          # a page stands for 48 passes
 # SETTINGS, then each page with its first line chosen; CONTROLS goes on to the page CONTROLLER
-P=[('settings',''),('picture','A'),('widescreen','BDA'),('accessibility','BDA'),('controls','BDDA'),('controller','DA'),('gameoptions','BBDA'),('savestates','BDA')]
+P=[('settings',''),('picture','A'),('widescreen','BDA'),('accessibility','BDA'),('controls','BDDDA'),('controller','DA'),('gameoptions','BBDA'),('savestates','BDA')]
 for g in sys.argv[2:]:
     n,x,rom=G[g]; d=f'{W}/{g}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+'/f'); subprocess.run(['tar','xzf',f'{R}/{n}-SteamDeck.tar.gz','-C',d],check=True); b=f'{d}/{n}-SteamDeck'; os.makedirs(d+'/home'); shutil.copy(f'{H}/roms/{rom}.sfc',d+'/home/My own ROM.sfc'); v='.'*14
     e=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',SDL_RENDER_DRIVER='software',HOME=d+'/home',START_SCRIPT=v+'A'+v+'A'+v+'A',LD_PRELOAD=W+'/s.so',UI_SHOTS=d+'/f',QM_HINT='1',QM_TOUCH='1',QM_OPEN='300',QM_SCRIPT=w+w.join(k for _,k in P[1:]).replace('BBDA'+w,'BBDA'+w+('UU'+w if g=='iog' else ''))+w+'...',QM_SHARP='1')

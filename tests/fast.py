@@ -4,7 +4,7 @@ The keys come from a small library put before SDL: KEYS="frame:key:1,..." by the
 import os,sys,subprocess,shutil,re,glob,time
 from PIL import Image,ImageDraw
 H=os.path.expanduser('~/quintet'); R=H+'/play/run/'; out=os.path.realpath(sys.argv[1]); os.makedirs(out,exist_ok=True); W=H+'/fast'; os.makedirs(W,exist_ok=True); bad=0
-G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port/st/leg_wood1','sb_menu.ini',60.0988),iog=('babel/build-rc/babel-recomp','iog_us','g_full_port/st/leg_lilly','menu.ini',60.0988),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port/st/leg_ratree1','menu.ini',60.0988))
+G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port/st/leg_wood1','sb_menu.ini',60.0988),iog=('babel/build-rc/GaiaSNESRecomp','iog_us','g_full_port/st/leg_lilly','menu.ini',60.0988),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port/st/leg_ratree1','menu.ini',60.0988))
 open(W+'/k.c','w').write(r'''#define _GNU_SOURCE
 #include <SDL.h>
 #include <dlfcn.h>
@@ -41,7 +41,7 @@ def go(g,secs,keys='',ini='',script='',pads=False,fresh=True,shots=True):
     p=subprocess.Popen([d+'/'+os.path.basename(ex),'--no-launcher','--rom',f'{H}/roms/{rom}.sfc'],cwd=d,env=e,stdout=open(d+'/log','w'),stderr=subprocess.STDOUT); time.sleep(secs); p.terminate(); p.wait(20)
     L=open(d+'/log',errors='replace').read(); n=re.findall(r'simulations=(\d+) presentations=(\d+) seconds=([0-9.]+)',L); P=[(int(os.path.basename(f)[:-4]),Image.open(f).convert('RGB')) for f in sorted(glob.glob(d+'/f/*.ppm'))]
     return (int(n[-1][0]),int(n[-1][1]),float(n[-1][2])) if n else (0,0,1),P,[(int(a),float(b)) for a,b in re.findall(r'SHOWN (\d+) ([0-9.]+)',L)],L
-TAB=43; LOADS='.'*6+'DDDDDD..A..DA'          # the menu opens by itself and loads the state in slot 1
+TAB=43; LOADS='.'*6+'DDDDDDD..A..DA'          # the menu opens by itself and loads the state in slot 1
 for g in sys.argv[2:] or G:
     S=[]; base=go(g,8,script=LOADS)[0]; rate=base[0]/base[2]; ok(f'{g}: without it',48<rate<62,f'{rate:.1f} pictures of the game a second')
     for k,(name,want) in enumerate((('2X',2),('3X',3),('4X',4),('MAX',None))):
@@ -49,8 +49,8 @@ for g in sys.argv[2:] or G:
     r,P,sh,L=go(g,8,f'3000:{TAB}:1 5000:{TAB}:0','fasthold=1\nfastspeed=1\n',LOADS); f=(r[0]-rate*r[2])/rate/2+1; ok(f'{g}: HOLD 3X for two seconds',abs(f-3)<.4,f'{f:.2f}'); S+=[(f'{g} after HOLD {t}',i) for t,i in P if t>6000][:1]
     r,P,sh,L=go(g,8,'3000:22:1 3100:22:0 5000:22:1 5100:22:0','fastspeed=0\n',LOADS,pads=True); f=(r[0]-rate*r[2])/rate/2+1; ok(f'{g}: R2 on, two seconds later off',abs(f-2)<.3,f'{f:.2f}'); c=open(f'{W}/{g}/config.ini').read(); ok(f'{g}: R2 is written down',re.search(r'(?m)^Turbo = R2\s*$',c[c.index('[GamepadMap]'):]) is not None)
     r,P,sh,L=go(g,8,f'300:{TAB}:1 400:{TAB}:0','',LOADS); f=r[0]/rate/r[2]; ok(f'{g}: on before a state is loaded, off after it',f<1.25,f'{f:.2f}')
-    w='.'*10; r,P,sh,L=go(g,9,'','','.'*4+'DDDD..A'+w+'DDDDD'+w+'R'+w+'D'+w+'R'+'.'*90); S+=[(f'{g} controls {t}',i) for t,i in P if 5500<t<8800][:1]
-    r,P,sh,L=go(g,7,'','','.'*4+'DDDD..A..D..A'+w+'D'*12+'.'*90); S+=[(f'{g} controller {t}',i) for t,i in P if t>4500][:1]; r,P,sh,L=go(g,7,'','','.'*4+'DDDD..A..A'+w+'D'*12+'.'*90); S+=[(f'{g} keyboard {t}',i) for t,i in P if t>4500][:1]
+    w='.'*10; r,P,sh,L=go(g,9,'','','.'*4+'DDDDD..A'+w+'DDDDD'+w+'R'+w+'D'+w+'R'+'.'*90); S+=[(f'{g} controls {t}',i) for t,i in P if 5500<t<8800][:1]
+    r,P,sh,L=go(g,7,'','','.'*4+'DDDDD..A..D..A'+w+'D'*12+'.'*90); S+=[(f'{g} controller {t}',i) for t,i in P if t>4500][:1]; r,P,sh,L=go(g,7,'','','.'*4+'DDDDD..A..A'+w+'D'*12+'.'*90); S+=[(f'{g} keyboard {t}',i) for t,i in P if t>4500][:1]
     O=Image.new('RGB',(4*420,((len(S)+3)//4)*330),(90,0,90)); D=ImageDraw.Draw(O)
     for k,(t,i) in enumerate(S): i=i.resize((412,int(i.height*412/i.width))); D.text((k%4*420,k//4*330),t,fill='yellow'); O.paste(i,(k%4*420,k//4*330+12))
     O.save(f'{out}/fast_{g}.png')

@@ -15,7 +15,7 @@ AREA={0:(0,[0,1,2,3,4,5,6,7,8,9,10,11,12]),1:(0x14,[0x14,0x15,0x16,0x17,0x18]+li
       4:(0x50,[0x50,0x51,0x52,0x53,0x54,0x56,0x57,0x58,0x59,0x5a,0x5b,0x5c]),5:(0x64,[0x64,0x65,0x66,0x67,0x68,0x6a,0x6b,0x6c,0x6d,0x6e,0x6f,0x70,0x71])}
 mark=lambda n:bool(p.b(0x1a7e+(n>>3))>>(n&7)&1); ALL=[(m,)+c for m,L in CHEST.items() for c in L]
 left=lambda ms:([(l.i,'%x'%l.map,l.x,l.y) for l in LAIR if l.map in ms and l.map!=0x63 and not s.freed(l)],[('%x'%c[0],c[1],c[2],c[3],'%x'%c[4]) for c in ALL if c[0] in ms and not mark(c[3])])
-for a,(shrine,maps) in AREA.items():
+for a,(shrine,maps) in [(a,AREA[a]) for a in ([int(x) for x in ARG[1:]] or AREA)]:
     if ONLY and a not in ONLY: continue
     p.load('x'); p.run('',20); s.settle(); t0=time.time(); print('== world',a,'from','%x'%s.mid,flush=True)
     try: print('flight',s.goregion(shrine),'%x'%s.mid); b=left(maps); print('left before',b,flush=True); s.arm()

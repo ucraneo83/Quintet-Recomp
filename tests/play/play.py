@@ -2,7 +2,7 @@
 import os,sys,mmap,struct,subprocess,shutil,json,time
 import numpy as np
 H=os.path.expanduser('~/quintet')
-G={'sb':('SoulBlazerSNESRecomp','sb_us'),'iog':('babel-recomp','iog_us'),'tn':('TerranigmaSNESRecomp','tn_eu')}
+G={'sb':('SoulBlazerSNESRecomp','sb_us'),'iog':('GaiaSNESRecomp','iog_us'),'tn':('TerranigmaSNESRecomp','tn_eu')}
 BT={'b':1,'y':2,'select':4,'start':8,'up':16,'down':32,'left':64,'right':128,'a':256,'x':512,'l':1024,'r':2048}
 HDR=16*4; OSTOP=HDR; OPATH=OSTOP+16*16; ODATA=OPATH+512; OW=ODATA+4096; OV=OW+0x20000; OC=OV+0x10000; OO=OC+512; OS=OO+544; OP=OS+0x8000; SIZE=OP+1024*256*4
 F=dict(magic=0,op=1,mask=2,frames=3,flags=4,nstop=5,addr=6,len=7,ran=8,reason=9,frame=10,x0=11)

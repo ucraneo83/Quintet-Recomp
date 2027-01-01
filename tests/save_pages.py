@@ -3,7 +3,7 @@ usage (WSL): python3 tests/save_pages.py OUT_DIR [sb iog tn]          (needs bui
 import os,sys,subprocess,shutil,glob,zipfile
 from PIL import Image,ImageDraw
 H=os.path.expanduser('~/quintet'); R=H+'/play/run/'; out=os.path.realpath(sys.argv[1]); os.makedirs(out,exist_ok=True); bad=0
-G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port',('wood1','sea1','lab1')),iog=('babel/build-rc/babel-recomp','iog_us','g_full_port',('viper','dao','mu2')),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port',('ratree1','liotto','train26')))
+G=dict(sb=('soulblazerecomp/build-rc/SoulBlazerSNESRecomp','sb_us','full_port',('wood1','sea1','lab1')),iog=('babel/build-rc/GaiaSNESRecomp','iog_us','g_full_port',('viper','dao','mu2')),tn=('tnrecomp/build-rc/TerranigmaSNESRecomp','tn_eu','t_full_port',('ratree1','liotto','train26')))
 def srm(g):
     for f in [f'{H}/samples/{g}.srm']:
         d=open(f,'rb').read()

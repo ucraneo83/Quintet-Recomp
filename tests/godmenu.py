@@ -4,7 +4,7 @@ import sys,re; import qt; from PIL import Image
 ROWS={'sb':2,'iog':0,'tn':1}          # presses of DOWN from the first row to GOD MODE; headings are skipped
 def go(g):
     f=qt.seed(g); out=[]
-    for tag,script in (('god','DDDDDA.s'+'D'*ROWS[g]+'.sA.s'),('god2','DDDDDA.'+'D'*ROWS[g]+'.s')):
+    for tag,script in (('god','DDDDDDA.s'+'D'*ROWS[g]+'.sA.s'),('god2','DDDDDDA.'+'D'*ROWS[g]+'.s')):
         if tag=='god2': f=dict(f,**{('sb_menu.ini' if g=='sb' else 'menu.ini'):kept})
         rc,d,o=qt.run(g,tag,qt.LOAD%200,files=f,env={'QM_OPEN':'90','QM_SCRIPT':script}); kept=open(d+'/app/'+('sb_menu.ini' if g=='sb' else 'menu.ini')).read(); out+=qt.panels(d); print(g,tag,'exit',rc,re.findall('godmode=.',kept),'pictures',len(qt.panels(d)))
     return out
