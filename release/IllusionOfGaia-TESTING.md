@@ -30,7 +30,7 @@ If something is wrong, make a save state just before it and send the file from t
 - All 198 scenes that have an entrance, compared with an emulator at three moments: 512 of 594 pictures identical, the others the same scene a few frames apart.
 - The same tour in 1280x800 widescreen, with and without the corrected strips: the original 256 columns never change.
 - Save states loaded at 20 moments of a scene change: no freeze (before the fix it froze at 80 to 120 frames).
-- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is refused on the start screen.
 

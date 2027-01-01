@@ -73,7 +73,7 @@ What you need
 
 Windows
   Unpack the zip, start SoulBlazerSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
-  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

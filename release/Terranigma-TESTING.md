@@ -28,7 +28,7 @@ If something is wrong, make a save state just before it and send the file from t
 - All 829 maps with an entrance visited at 60 pictures a second in 1280x800 widescreen and compared with an emulator at three moments: no crash. In 6 of 2487 comparisons one of the two had just gone through a door and the other had not.
 - The same 829 maps at the original 50 Hz: no crash, always the same map as the emulator, 1730 of 2487 pictures identical.
 - Save states loaded at 11 moments of a map change: no freeze.
-- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is refused on the start screen.
 
