@@ -6154,7 +6154,7 @@ index 6be0f40..f4619b9 100644
   *   logs/unclean-previous.log    the previous session neither exited nor crashed cleanly
   *   logs/crash-latest.log        the session log at the moment of a crash
 diff --git a/snesrecomp/runner/src/desktop/host_main.c b/snesrecomp/runner/src/desktop/host_main.c
-index 0fdbc4d..d4dd381 100644
+index 0fdbc4d..9731f16 100644
 --- a/snesrecomp/runner/src/desktop/host_main.c
 +++ b/snesrecomp/runner/src/desktop/host_main.c
 @@ -40,6 +40,9 @@
@@ -6418,7 +6418,7 @@ index 0fdbc4d..d4dd381 100644
    if (g_script_phase == 0) {
      if (g_script_counter > 0) {
        g_script_counter--;
-@@ -1071,6 +1194,20 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
+@@ -1071,24 +1194,44 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
    RtlWidescreenPresent(pixel_buffer, pitch, g_my_pixels, g_snes_width, g_snes_height);
  }
  
@@ -6439,23 +6439,36 @@ index 0fdbc4d..d4dd381 100644
  /* The OSD (FPS readout, turbo, save-slot toasts) composited into the frame.
   * The framework rasterizes it for a ~3x window; the frame is 1x, so it lands
   * at half size here and the SDL/GL scale brings it back. Window-space chrome
-@@ -1079,9 +1216,13 @@ void RtlDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
- static void ComposeOsd(uint8 *dst, int pitch, int dst_w, int dst_h, int scale_div) {
+  * is not available through the RendererFuncs contract, which is what the GL
+  * presenter speaks. */
+-static void ComposeOsd(uint8 *dst, int pitch, int dst_w, int dst_h, int scale_div) {
++static void ComposeOsd(uint8 *dst, int pitch, int dst_w, int dst_h, int scale_div, int scale_mul) {          /* mul: the picture has that many dots for one (4 with the fine 3D ground) */
++#define OSD_S(v) ((v) * scale_mul / scale_div)
    const uint32_t *px = NULL;
    int w = 0, h = 0;
 -  if (snes_osd_image(&px, &w, &h) && px && w > 0 && h > 0)
 +  const int there = snes_osd_image(&px, &w, &h) && px && w > 0 && h > 0;
 +  /* The sign of fast forward by itself stands at the bottom on the left: at the top it covered the level and the life bar. */
 +  const int low = there && g_fast.on && snes_osd_only_turbo();
-+  const int x = low ? 4 / scale_div : OsdLeft(dst_w, w / scale_div, 4 / scale_div), y = low ? dst_h - h / scale_div - 4 / scale_div : 4 / scale_div;
++  const int x = low ? OSD_S(4) : OsdLeft(dst_w, OSD_S(w), OSD_S(4)), y = low ? dst_h - OSD_S(h) - OSD_S(4) : OSD_S(4);
 +  if (there)
      snes_ovl_blit_panel_rect(dst, pitch, dst_w, dst_h, px, w, h,
 -                             4 / scale_div, 4 / scale_div, w / scale_div, h / scale_div);
-+                             x, y, w / scale_div, h / scale_div);
++                             x, y, OSD_S(w), OSD_S(h));
    /* The volume bar sits at the right edge, vertically centred, while the
     * volume was just changed. */
    if (snes_osd_volume_image(&px, &w, &h) && px && w > 0 && h > 0) {
-@@ -1263,7 +1404,7 @@ static void DrawPpuFrameWithPerf(void) {
+-    const int bw = w / scale_div, bh = h / scale_div;
++    const int bw = OSD_S(w), bh = OSD_S(h);
+     snes_ovl_blit_panel_rect(dst, pitch, dst_w, dst_h, px, w, h,
+-                             dst_w - bw - 4 / scale_div, (dst_h - bh) / 2, bw, bh);
++                             dst_w - bw - OSD_S(4), (dst_h - bh) / 2, bw, bh);
+   }
++#undef OSD_S
+   snes_osd_present_done();
+ }
+ 
+@@ -1263,7 +1406,7 @@ static void DrawPpuFrameWithPerf(void) {
    /* HD-2D effects want the 4x canvas on every frame. */
    const int live = LiveLayoutActive();
    const int render_scale = live ? 1 :
@@ -6464,7 +6477,7 @@ index 0fdbc4d..d4dd381 100644
        (PpuFrameHasHiresMode7(g_ppu, g_snes_height) || HdFx_Active()) ? 4 : 1;
    uint8 *present_buffer = 0;
    int present_pitch = 0;
-@@ -1303,7 +1444,7 @@ static void DrawPpuFrameWithPerf(void) {
+@@ -1303,7 +1446,7 @@ static void DrawPpuFrameWithPerf(void) {
                               (size_t)(g_snes_height * render_scale) * 4u;
    const bool blending = !live && g_config.frame_blend && g_blend &&
                          frame_bytes <= sizeof(g_blend_stage);
@@ -6473,6 +6486,17 @@ index 0fdbc4d..d4dd381 100644
      pixel_buffer = g_blend_stage;
      pitch = g_snes_width * render_scale * 4;
    }
+@@ -1315,10 +1458,8 @@ static void DrawPpuFrameWithPerf(void) {
+ 
+   profile_start = ProfileStart();
+   if (render_scale == 4) {
+-    /* The OSD goes on the 1x picture, so it keeps its size on these frames. */
+     RtlDrawPpuFrame(g_hires_stage, g_snes_width * 4, g_ppu_render_flags);
+     PpuHiresFlush(g_ppu);
+-    ComposeOsd(g_hires_stage, g_snes_width * 4, g_snes_width, g_snes_height, 2);
+     ComposeHiresFrame(pixel_buffer, pitch, g_hires_stage, g_snes_width, g_snes_height);
+   } else {
+     RtlDrawPpuFrame(pixel_buffer, pitch, g_ppu_render_flags);
 @@ -1362,6 +1503,7 @@ static void DrawPpuFrameWithPerf(void) {
      }
    }
@@ -6481,6 +6505,17 @@ index 0fdbc4d..d4dd381 100644
    /* Keep a copy of what was just presented. An overlay freezes the guest, and
     * the backdrop behind it has to come from somewhere that is NOT another
     * call to the game's draw_ppu_frame -- that runs guest code, so calling it
+@@ -1385,8 +1527,8 @@ static void DrawPpuFrameWithPerf(void) {
+       g_frozen_h = rows;
+     }
+   }
+-  if (render_scale == 1)
+-    ComposeOsd(pixel_buffer, pitch, g_snes_width, g_snes_height, 2);
++  /* On the finished picture: on the 1x one the fine ground covered the signs wherever it is drawn. */
++  ComposeOsd(pixel_buffer, pitch, g_snes_width * render_scale, g_snes_height * render_scale, 2, render_scale);
+   /* SNESRECOMP_SCREENSHOT=<path.ppm> [SNESRECOMP_SCREENSHOT_FRAME=<n>]: write
+    * the frame presented at simulated frame n (default: the first) as a PPM,
+    * OSD included: it is what the player sees, not the bare field.
 @@ -1506,6 +1648,12 @@ static void DrawPpuFrameWithPerf(void) {
    ProfileEnd(kProfilePresent, profile_start);
  }
@@ -6701,6 +6736,15 @@ index 0fdbc4d..d4dd381 100644
        g_panel_rect[0] = (draw_w - rw) / 2;
        g_panel_rect[1] = (draw_h - rh) / 2;
        g_panel_rect[2] = rw;
+@@ -2045,7 +2290,7 @@ static void PresentFrozenWithOverlay(void) {
+                                0, draw_h - strip_h, draw_w, strip_h);
+     }
+   }
+-  ComposeOsd(pixel_buffer, pitch, draw_w, draw_h, draw_w >= 512 ? 1 : 2);
++  ComposeOsd(pixel_buffer, pitch, draw_w, draw_h, draw_w >= 512 ? 1 : 2, 1);
+   /* SNESRECOMP_OVERLAY_DUMP=<path> (browser) / SNESRECOMP_REWIND_DUMP=<path>
+    * (filmstrip): write the composited overlay frame as a PPM. The overlays can only be driven by a human, so this is the only way
+    * to check that a panel actually reaches the screen rather than inferring
 @@ -2079,7 +2324,31 @@ static void PresentFrozenWithOverlay(void) {
  /* Save-state browser's modal pump. The guest is FROZEN throughout: this loop
   * never calls RtlRunFrame and never calls the game's draw_ppu_frame, which is

@@ -51,6 +51,7 @@ Good places to start:
 | `continue.py` | CONTINUE: leave, be killed, go on, PLAY from the title, the older place after a damaged file, switching it off |
 | `clear_sound.py` | CLEARER SOUND changes only what is heard: memory the same with it off and on |
 | `deck_package.py` | the finished Steam Deck packages through their own installer: every file there, the installed program starts, an update keeps saves |
+| `m7sign.py` | HD MODE 7: is the sign in the corner still there over the fine ground |
 | `lenchk.py` | is every menu text short enough for its line |
 | `drives.py` | the ROM list: OTHER DRIVES, a pretend memory card as on the Steam Deck, UP ONE FOLDER |
 | `deck_install.sh` | the Steam Deck installer in a pretend home folder with a pretend Steam: first time, update, saves kept, one entry |

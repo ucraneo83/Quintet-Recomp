@@ -6,7 +6,7 @@ under the maintainer's supervision.
 
 v1.3.0, 2027-01-01 (one version number for all three games now)
   SoulBlazer-Android.apk       CRC32 FC76C8BF
-  IllusionOfGaia-Android.apk   CRC32 68B0A1A8
+  IllusionOfGaia-Android.apk   CRC32 1D390C87
   Terranigma-Android.apk       CRC32 3FC94DBA
 New:
   - CONTINUE on the start screen: go on at exactly the place where you stopped, also after the phone ended the app. The place
