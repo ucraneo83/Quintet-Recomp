@@ -431,3 +431,5 @@ All from the maintainer's play on a phone with rc32:
 - Tests: `update.py` (28 cases against a pretend GitHub, good and bad), `update_page.py` (the page, with pictures), `update_game.py` (the finished Steam Deck packages update themselves), `update_server.py` (the same by hand, also on Windows).
 - MENU ACCEPTS is no longer on the start screen (it is in the settings, CONTROLS).
 - After an update the new program opens its own log: it had taken over the old one's and copied it into itself without end (found by `update_game.py`, before any release).
+- Android emulator (14): the app found a pretend newer version, the phone asked (the first time for its permission to install from this app), the app was replaced, save and ROM stayed. Not yet on a real phone.
+- ActRaiser 2 (v0.19.4), our own port, is on the project's page; its files come from its own repository.

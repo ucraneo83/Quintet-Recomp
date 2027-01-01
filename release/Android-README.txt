@@ -5,9 +5,9 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 v1.4.0, 2027-01-01
-  SoulBlazer-Android.apk       CRC32 @SB@
-  IllusionOfGaia-Android.apk   CRC32 @IOG@
-  Terranigma-Android.apk       CRC32 @TN@
+  SoulBlazer-Android.apk       CRC32 D9DF3D83
+  IllusionOfGaia-Android.apk   CRC32 57E88608
+  Terranigma-Android.apk       CRC32 DB2BCD57
 New:
   - CHECK FOR UPDATE on the start screen: fetches the latest version from GitHub when you press it. The phone then asks you
     whether it may install it; the first time it may send you to its settings to allow this app to install apps. ROM and saves
