@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 29, 1.1.0-rc29, 2026-12-31: Windows C2CB3352, Linux/Steam Deck 9E0E5ED3
+    New: A newer save is safe: after an older save state was loaded, closing the program wrote the older battery memory of that state over what had been saved in the game since. It does not any more. FAST FORWARD with Tab or R2 (both can be changed under CONTROLS): 2, 3, 4 times the speed or as fast as it goes, switched or held; the game itself computes the same, and it goes off when a state is loaded. Import recognises a save of ActRaiser too.
   Build 28, 1.1.0-rc28, 2026-12-31: Windows 49A76042, Linux/Steam Deck 05F7FEBD
     New: EXPORT / IMPORT SAVES on the start screen: everything or chosen saves into one zip, for a phone, a Steam Deck or a PC; import takes that zip, a .srm or a .sav, asks before it replaces anything and keeps the old file as .before. A window or phone held upright always shows 4:3; SHAPE is kept for sideways. The hint on how to open the menu goes when the menu opens.
   Build 27, 1.1.0-rc27, 2026-12-31: Windows B2A0F485, Linux/Steam Deck 59C041FE
@@ -74,6 +76,7 @@ Controls
   A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).
   Controller: Select + R save states, Select + R3 rewind, Select + L3 settings menu (or Select + Start, held for a second).
   The settings menu also opens with Esc or Insert. F11 opens the save-state menu.
+  Fast forward: Tab or R2, once on, once more off. Speed, holding instead, and another key or button: settings menu, CONTROLS.
 
 Saves
   What you save in the game is saves/save.srm beside the program, save states are saves/save0.sav and so on.

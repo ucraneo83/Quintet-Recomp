@@ -96,6 +96,8 @@ static uint32 PlayerTick(void) {
       case kPlPoke:
         if (g_pl->addr + g_pl->len <= 0x20000u && g_pl->len <= sizeof g_pl->data)
           memcpy(g_ram + g_pl->addr, g_pl->data, g_pl->len);
+        else if (g_pl->addr >= 0x700000u && g_sram && g_pl->addr - 0x700000u + g_pl->len <= (uint32_t)g_sram_size && g_pl->len <= sizeof g_pl->data)
+          memcpy(g_sram + (g_pl->addr - 0x700000u), g_pl->data, g_pl->len);          /* as the game does when it saves */
         break;
       case kPlQuit: g_script_quit = 1; return 0;
       case kPlLook: break;

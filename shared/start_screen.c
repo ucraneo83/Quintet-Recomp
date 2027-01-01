@@ -22,7 +22,7 @@
 #ifdef __ANDROID__
 void StartScreen_AndroidPick(void);                    /* quintet_android.c */
 int StartScreen_AndroidPicked(const char **path, const char **name);
-void StartScreen_AndroidGive(const char *file, const char *name);          /* the player says where it goes; the answer comes as above: name is empty, "-" (called off) or what went wrong */
+void StartScreen_AndroidGive(const char *file, const char *name);          /* the player says where it goes; the answer comes as above: name is "+" and the name it got, "-" (called off) or what went wrong */
 #endif
 enum { kMaxW = 600, kMaxH = 640, kNames = 2000, kPath = 1024 };
 typedef struct { char name[256]; int dir; } Entry;
@@ -186,7 +186,7 @@ static void DrawFiles(void) {
     if (S.top > 0) Fill(S.w / 2 - k, 30 + k, 2 * k + 1, 1, Col(p->title));
     if (S.top + lines < S.n) Fill(S.w / 2 - k, S.h - 31 - k, 2 * k + 1, 1, Col(p->title));
   }
-  Mid(S.h - 24, Tr(S.saves ? "ZIP, .SRM, .SAV OR .STATE" : "FOLDERS, ROMS AND ZIPS"), Col(p->title), 1);
+  Mid(S.h - 24, Tr(!S.saves ? "FOLDERS, ROMS AND ZIPS" : SaveFiles_HasBattery(S.g->rom_crc) ? "ZIP, .SRM, .SAV OR .STATE" : "ZIP, .SAV OR .STATE"), Col(p->title), 1);
   Mid(S.h - 13, Tr(UiButtons_LowerAccepts() ? "A/CROSS OK  B/CIRCLE BACK" : "B/CIRCLE OK  A/CROSS BACK"), Col(p->dim), 1);
 }
 
@@ -488,7 +488,7 @@ static void Picked(void) {
   if (!StartScreen_AndroidPicked(&path, &name)) return;
   if (S.saves == 2) {          /* the phone has stored the export, or not */
     remove(S.zip); S.saves = 1;
-    if (!strcmp(name, "-")) S.page = P_SAVES; else Done(name[0] != 0, Tr(name[0] ? name : "THE ZIP IS STORED"), "", "");
+    if (!strcmp(name, "-")) S.page = P_SAVES; else if (name[0] == '+') Done(0, Tr("THE ZIP IS STORED"), name + 1, ""); else Done(1, Tr(name), "", "");
     return;
   }
   if (S.saves) {

@@ -13,9 +13,9 @@ package io.github.ucraneo83.quintet;
 final class PadLayout {
     // The host's order of the buttons.
     static final int B = 1, Y = 2, SELECT = 4, START = 8, UP = 16, DOWN = 32, LEFT = 64, RIGHT = 128,
-            A = 256, X = 512, L = 1024, R = 2048, MENU = 4096;
-    static final int[] BITS = {B, A, Y, X, L, R, SELECT, START, MENU};
-    static final String[] NAMES = {"B", "A", "Y", "X", "L", "R", "SELECT", "START", "MENU"};
+            A = 256, X = 512, L = 1024, R = 2048, MENU = 4096, FAST = 8192;
+    static final int[] BITS = {B, A, Y, X, L, R, SELECT, START, MENU, FAST};
+    static final String[] NAMES = {"B", "A", "Y", "X", "L", "R", "SELECT", "START", "MENU", ">>"};
     static final float TOP = .05f, SHAPE = .75f;              // upright: black above the picture, its height by its width
 
     final boolean upright;
@@ -37,6 +37,7 @@ final class PadLayout {
             put(5, w - l, row, .075f * u);
             put(6, s, row, .058f * u);
             put(7, w - s, row, .058f * u);
+            put(9, w - in - .056f * u, edge + .056f * u, .056f * u);           // fast forward: across from MENU, above R
             if (menu) hideOthers();
             return;
         }
@@ -51,6 +52,7 @@ final class PadLayout {
         put(8, .50f * w, row, .058f * u);
         put(7, .71f * w, row, .058f * u);
         put(5, .89f * w, row, .070f * u);
+        put(9, .50f * w, from + .24f * u, .058f * u);                           // fast forward: under MENU, between the cross and the buttons
         if (menu) hideOthers();
     }
 

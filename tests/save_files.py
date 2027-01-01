@@ -65,6 +65,9 @@ for g in CRC:
             ok(f'{o} save given to {g}',give(g,'a.srm',SRM[o]),f'THIS IS A SAVE OF {T[o]} (1 a.srm)'); ok(f'... even under the name of {g}',give(g,FN[g]+'.srm',SRM[o]),f'THIS IS A SAVE OF {T[o]} (1 {FN[g]}.srm)')
             ok(f'{o} state given to {g}',give(g,'save1.sav',ST[o][0]),'A STATE OF ANOTHER GAME OR VERSION (1 save1.sav)'); ok(f'right save, named after {o}',give(g,FN[o]+'.srm',SRM[g]),f'THE NAME SAYS {T[o]} (1 {FN[o]}.srm)')
 ok('state named after ActRaiser 2',give('sb','ActRaiser2_slot1.state',ST['sb'][0]),'THE NAME SAYS ACTRAISER 2 (1 ActRaiser2_slot1.state)'); ok('... after ActRaiser',give('sb','ActRaiser_slot1.state',ST['sb'][0]),'THE NAME SAYS ACTRAISER (1 ActRaiser_slot1.state)')
+A=CRC['ar']='EAC3358D'; ar=bytearray(8192); ar[16:24]=b'ACTRAISE'; k=x=0
+for i in range(0,0x1FEC,2): w=ar[i]|ar[i+1]<<8; k=(k+w)&0xffff; x^=w
+ar[0x1FEC:0x1FF0]=struct.pack('<HH',k,x); ok('a save of ActRaiser (made here by its rule) given to sb',give('sb','a.srm',bytes(ar)),'THIS IS A SAVE OF ACTRAISER (1 a.srm)'); ok('... to ActRaiser',give('ar','ActRaiser.srm',bytes(ar)),'-1 |'); ok('ActRaiser takes no file of ActRaiser 2',give('ar','ActRaiser2.srm',bytes(ar)),'THE NAME SAYS ACTRAISER 2 (1 ActRaiser2.srm)'); ok('sb save given to ActRaiser',give('ar','a.srm',SRM['sb']),'THIS IS A SAVE OF SOUL BLAZER (1 a.srm)')
 for n in ('Soul Blazer (USA).srm','SoulBlazer (1).srm','my save.sav'): ok('ask whether it is meant: '+n,give('sb',n,SRM['sb']),'-1u |')
 ok('the program\'s own names',give('sb','save.srm',SRM['sb'])+' '+give('sb','save3.sav',ST['sb'][0]),'-1 | 3g |')
 ok('state as a browser names it',give('sb','SoulBlazer_slot4 (2).state',ST['sb'][0]),'3 |'); ok('state of ours without a slot',give('sb','Soul Blazer boss.state',ST['sb'][0]),'99s |'); ok('state that says nothing',give('sb','boss.sav',ST['sb'][0]),'99sg |')

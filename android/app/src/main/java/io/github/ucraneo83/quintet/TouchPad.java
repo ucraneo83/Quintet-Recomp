@@ -16,7 +16,7 @@ import org.libsdl.app.SDLActivity;
  */
 final class TouchPad extends View {
     private static final int B = PadLayout.B, START = PadLayout.START, UP = PadLayout.UP, DOWN = PadLayout.DOWN, LEFT = PadLayout.LEFT,
-            RIGHT = PadLayout.RIGHT, A = PadLayout.A, MENU = PadLayout.MENU;
+            RIGHT = PadLayout.RIGHT, A = PadLayout.A, MENU = PadLayout.MENU, FAST = PadLayout.FAST;
     private static final int[][] MENU_KEYS = {
         { UP, KeyEvent.KEYCODE_DPAD_UP }, { DOWN, KeyEvent.KEYCODE_DPAD_DOWN },
         { LEFT, KeyEvent.KEYCODE_DPAD_LEFT }, { RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT },
@@ -153,6 +153,7 @@ final class TouchPad extends View {
         int changed = now ^ held;
         if (changed == 0) return;
         held = now;
+        if ((changed & FAST) != 0) Game.nativeFast((now & FAST) != 0);
         if ((changed & MENU) != 0) key(KeyEvent.KEYCODE_INSERT, (now & MENU) != 0);
         if (menu) {
             for (int[] k : MENU_KEYS) {

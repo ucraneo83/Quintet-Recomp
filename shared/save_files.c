@@ -26,10 +26,11 @@ static const Game kGames[] = {
   { 0x31B965DBu, "SOUL BLAZER",      "SoulBlazer",     8192, 0x400, 0x3FA, 0x3652, 11, 11,  300000,  800000 },
   { 0x1C3848C0u, "ILLUSION OF GAIA", "IllusionOfGaia", 8192, 0x200, 0x1FC, 0x3652,  6,  9,  300000,  800000 },
   { 0x974523FFu, "TERRANIGMA",       "Terranigma",     8192, 0x600, 0x5FA, 0x5236, 11, 12, 1000000, 2000000 },
+  { 0xEAC3358Du, "ACTRAISER",        "ActRaiser",      8192, 0x1FF0, 0x1FEC, 0, 20, 20, 800000, 2000000 },          /* its own project; the line is from there */
 };
-/* other games of ours, known only by their names; the longer one first */
-static const char *const kOthers[][2] = { { "actraiser2", "ACTRAISER 2" }, { "actraiser", "ACTRAISER" } };
-enum { kGameN = 3, kStateMost = 4 << 20, kPicMost = 1 << 20, kIn = 64 << 20 };
+/* other games of ours, known only by their names */
+static const char *const kOthers[][2] = { { "ActRaiser2", "ACTRAISER 2" } };
+enum { kGameN = 4, kStateMost = 4 << 20, kPicMost = 1 << 20, kIn = 64 << 20 };
 static const Game *Find(uint32_t crc) { for (int i = 0; i < kGameN; i++) if (kGames[i].rom_crc == crc) return &kGames[i]; return NULL; }
 
 static void P16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
@@ -257,10 +258,12 @@ static size_t Begins(const char *name, const char *word) {
 }
 /* the title of another game of ours in the name, else NULL */
 static const char *Another(const Game *g, const char *name) {
-  if (Begins(name, g->file)) return NULL;
-  for (int i = 0; i < kGameN; i++) if (&kGames[i] != g && Begins(name, kGames[i].file)) return kGames[i].title;
-  for (size_t i = 0; i < sizeof kOthers / sizeof kOthers[0]; i++) if (Begins(name, kOthers[i][0])) return kOthers[i][1];
-  return NULL;
+  /* the longest name that fits: ActRaiser2_slot1.state is not of ActRaiser (told by the ActRaiser project) */
+  size_t most = 0;
+  const char *title = NULL;
+  for (int i = 0; i < kGameN; i++) if (Begins(name, kGames[i].file) && strlen(kGames[i].file) > most) { most = strlen(kGames[i].file); title = &kGames[i] == g ? NULL : kGames[i].title; }
+  for (size_t i = 0; i < sizeof kOthers / sizeof kOthers[0]; i++) if (Begins(name, kOthers[i][0]) && strlen(kOthers[i][0]) > most) { most = strlen(kOthers[i][0]); title = kOthers[i][1]; }
+  return title;
 }
 static int Number(const char *p, int from) {          /* a slot's number and then the end of the name: "3.state", "3 (1).state" */
   int s = 0, n = 0;

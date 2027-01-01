@@ -21,6 +21,14 @@ JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv 
   (void)env; (void)cls;
   return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
 }
+/* Fast forward's button on the screen: it may come down and up between two pictures, so the presses are counted. */
+static atomic_int s_fast_presses, s_fast_down;
+int Qm_AndroidFast(int *presses) { *presses = atomic_load(&s_fast_presses); return atomic_load(&s_fast_down); }
+JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativeFast(JNIEnv *env, jclass cls, jboolean down) {
+  (void)env; (void)cls;
+  if (down) atomic_fetch_add(&s_fast_presses, 1);
+  atomic_store(&s_fast_down, down ? 1 : 0);
+}
 /* Files for the start screen: Game.pick() asks the phone, nativePicked() brings the copy and the file's own name. */
 static char s_path[600], s_name[300];
 static atomic_int s_picked;

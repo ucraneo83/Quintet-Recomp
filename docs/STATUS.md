@@ -367,3 +367,14 @@ All from the maintainer's play on a phone with rc32:
 - At the maintainer's wish: held upright (width under 1.15 of the height) the picture is always 4:3 (`Qm_Upright`, `Qm_ShapeNow`); the choice stays for sideways.
 - The hint on how to open the menu goes when it opens (`HintOver`).
 - `tests/play/shapes_menu.py` had left out the pictures in play of two games without a word; it demands them now, and 4:3 upright.
+
+## Release rc36 (2026-12-31): Soul Blazer build 33, Gaia 29, Terranigma 28
+
+- A save made in the game could be lost: a save state holds the battery memory of its moment, and closing the program (on Android already leaving the app) wrote that memory to `saves/save.srm`, over anything saved since. The flush during play had known the difference all along, the other places had not. Now all go through `snesrecomp_write_game_save` (`host_main.c`): after a state with another battery memory nothing is written until the game itself has saved. Found by the maintainer's ActRaiser project; builds up to rc35 have the fault. `tests/play/oldstate.py` fails on rc35.
+- At the maintainer's wish: fast forward (`Qm_Fast`, `Qm_FastKey` in the menu, `FastForward` in the host). The framework's Turbo command is its key, so it can be on any key or button (`[KeyMap] Turbo`, `[GamepadMap] Turbo`, default Tab and R2; R2 only where it was free). 2, 3 or 4 times the speed at an even pace, or as fast as it goes; every second, third or fourth picture is drawn, so about 60 a second are shown and the filter against flashing sees them as at normal speed. Off at the start, after loading a state, rewinding and a reset.
+- Checked: the same work memory in every picture of the game at every speed (`STATE_TRACE`, 9300 pictures of the three games). The sound keeps its pitch and skips pieces: 5 to 10 audible joints a second in Soul Blazer and Terranigma.
+- Android: a button `>>` across from MENU, upright under it; after an export the name of the zip.
+- Windows, where OpenGL does not reach the window: `gl_show.h` looks whether its Direct3D picture arrives and starts Direct3D anew if not. The packages hold the SDL project's own SDL2.dll 2.32.10.
+- Save states both ways: states made by the Android apps (emulator) load and play on in the Linux programs, all three games.
+- Seen once in the Android emulator, not repeated in 27 starts: Gaia's app was not in front after a start, no crash in the log.
+- Import: the longest game name counts (ActRaiser 2 is not ActRaiser), ActRaiser's saves are recognised.

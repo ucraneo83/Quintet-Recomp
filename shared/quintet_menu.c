@@ -72,6 +72,8 @@ static int Len(const char *s) {
 
 static int g_loaded;
 static int g_shape = kQmShape_Auto;
+static int g_fasthold, g_fastspeed;          /* fast forward: 0 a press switches it, 1 only while held; 2X, 3X, 4X, MAXIMUM */
+static void FastLoad(void);
 static int g_fps;
 static int g_flash, g_flashmax;               /* reduced flashing: off until the player wants it */
 static int g_deadzone;                       /* chosen here, percent; 0 = the launcher's value counts */
@@ -123,7 +125,7 @@ void Qm_Save(void) {
   IniPath(path, sizeof path);
   FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
   if (!f) return;
-  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax);
+  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\nfasthold=%d\nfastspeed=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax, g_fasthold, g_fastspeed);
   for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
   if (G->ini_write) G->ini_write(f);
   SafeClose(f, tmp, path);
@@ -150,6 +152,8 @@ static void Load(void) {
     else if (!strcmp(k, "fps")) g_fps = v != 0;
     else if (!strcmp(k, "flash")) g_flash = v == 1;
     else if (!strcmp(k, "flashmax")) g_flashmax = v == 1;
+    else if (!strcmp(k, "fasthold")) g_fasthold = v == 1;
+    else if (!strcmp(k, "fastspeed")) g_fastspeed = Clampi(v, 0, 3);
     else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
     else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
     else if (G->ini_key && G->ini_key(k, v)) { }
@@ -159,6 +163,7 @@ static void Load(void) {
   if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
   if (g_fps) snes_osd_set_fps_visible(1);
   if (g_flash) FlashApply();
+  FastLoad();
   /* Early Soul Blazer builds shipped crt-fast and crt-accurate; they are one preset now. */
   const char *sh = snesrecomp_get_shader();
   if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
@@ -180,7 +185,7 @@ static int SuspendWatch(void *ud, SDL_Event *e) {
   static volatile int over;              /* closed for good: SDL still reports "foreground" once, so that the program can end */
   (void)ud;
   if (e->type == SDL_APP_WILLENTERBACKGROUND) {
-    RtlWriteSram();                      /* finished under another name first: half a file must never count */
+    snesrecomp_write_game_save();        /* finished under another name first: half a file must never count */
     if (RtlSaveSnapshot(SUSPEND_FILE ".new")) rename(SUSPEND_FILE ".new", SUSPEND_FILE);
   }
   else if (e->type == SDL_APP_TERMINATING) over = 1;
@@ -316,6 +321,9 @@ static const char *const kDefTok[NB] = { "DpadUp", "DpadDown", "DpadLeft", "Dpad
 /* keybinds.ini order is a b x y l r start select up down left right. */
 static const int kKbIdx[NB] = { 8, 9, 10, 11, 7, 6, 0, 1, 2, 3, 4, 5 };
 static char g_tok[NB][16];
+/* Fast forward is the framework's command Turbo: [GamepadMap] Turbo = R2, [KeyMap] Turbo = Tab. Empty: no button. */
+static char g_fasttok[16];
+static SDL_Scancode g_fastsc;
 
 static const struct { const char *tok, *label; int btn; } kPad[] = {
   { "DpadUp", "D-PAD UP", kGamepadBtn_DpadUp }, { "DpadDown", "D-PAD DOWN", kGamepadBtn_DpadDown },
@@ -352,12 +360,12 @@ static char *ReadAll(const char *path) {
   return b;
 }
 
-/* The "Controls =" line inside a section: start and end offset (without the line break), and the end of
+/* The "<key> =" line inside a section: start and end offset (without the line break), and the end of
  * the section's header line; -1 for what is not there. */
-static void FindControls(const char *s, const char *section, long *ls, long *le, long *hdr_end) {
+static void FindLine(const char *s, const char *section, const char *key, long *ls, long *le, long *hdr_end) {
   *ls = *le = *hdr_end = -1;
   int in = 0;
-  const size_t sn = strlen(section);
+  const size_t sn = strlen(section), kn = strlen(key);
   for (const char *p = s; *p;) {
     const char *eol = strchr(p, '\n');
     size_t len = eol ? (size_t)(eol - p) : strlen(p);
@@ -367,8 +375,8 @@ static void FindControls(const char *s, const char *section, long *ls, long *le,
     if (*t == '[') {
       in = !strncasecmp(t, section, sn);
       if (in) *hdr_end = (long)(p + len - s);
-    } else if (in && !strncasecmp(t, "Controls", 8)) {
-      const char *u = t + 8;
+    } else if (in && !strncasecmp(t, key, kn)) {
+      const char *u = t + kn;
       while (u < p + len && (*u == ' ' || *u == '\t')) u++;
       if (u < p + len && *u == '=') { *ls = (long)(p - s); *le = (long)(p + len - s); return; }
     }
@@ -382,7 +390,7 @@ static void PadLoad(void) {
   char *s = ReadAll(snesrecomp_desktop_config_path());
   if (!s) return;
   long ls, le, he;
-  FindControls(s, "[GamepadMap]", &ls, &le, &he);
+  FindLine(s, "[GamepadMap]", "Controls", &ls, &le, &he);
   if (ls >= 0) {
     char *v = strchr(s + ls, '=') + 1, *end = s + le;
     for (int i = 0; i < NB && v < end; i++) {
@@ -400,11 +408,11 @@ static void PadLoad(void) {
 }
 
 /* Writes the line into one section; `add`: also when the section has none yet. */
-static void PadWrite(const char *path, const char *section, const char *line, int add) {
+static void LineWrite(const char *path, const char *section, const char *key, const char *line, int add) {
   char *s = ReadAll(path), tmp[1100];
   if (!s) return;
   long ls, le, he;
-  FindControls(s, section, &ls, &le, &he);
+  FindLine(s, section, key, &ls, &le, &he);
   if (ls < 0 && !add) { free(s); return; }
   FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb");
   if (!f) { free(s); return; }
@@ -417,18 +425,87 @@ static void PadWrite(const char *path, const char *section, const char *line, in
 
 static void PadSave(void) {
   const char *path = snesrecomp_desktop_config_path();
-  char line[400] = "Controls = ", sect[96], guid[40];
+  char line[400] = "Controls = ", fast[40], sect[96], guid[40];
   for (int i = 0; i < NB; i++) {
     strncat(line, g_tok[i], sizeof line - strlen(line) - 1);
     if (i + 1 < NB) strncat(line, ", ", sizeof line - strlen(line) - 1);
   }
-  PadWrite(path, "[GamepadMap]", line, 1);
+  LineWrite(path, "[GamepadMap]", "Controls", line, 1);
+  snprintf(fast, sizeof fast, "Turbo = %s", g_fasttok);
+  LineWrite(path, "[GamepadMap]", "Turbo", fast, 1);
   /* The launcher puts a controller's saved profile back at the next start, so the profile changes too. */
   if (snesrecomp_pad_guid(guid, sizeof guid)) {
     snprintf(sect, sizeof sect, "[Controller.%s]", guid);
-    PadWrite(path, sect, line, 0);
+    LineWrite(path, sect, "Controls", line, 0);
   }
   ConfigReloadGamepadMap(path);
+}
+
+/* One value out of config.ini; 0: there is no such line. */
+static int LineRead(const char *section, const char *key, char *out, size_t cap) {
+  char *s = ReadAll(snesrecomp_desktop_config_path());
+  long ls = -1, le, he;
+  if (s) FindLine(s, section, key, &ls, &le, &he);
+  if (ls >= 0) {
+    const char *v = strchr(s + ls, '=') + 1, *e = s + le;
+    while (v < e && (*v == ' ' || *v == '\t')) v++;
+    while (e > v && (e[-1] == ' ' || e[-1] == '\t')) e--;
+    snprintf(out, cap, "%.*s", (int)(e - v), v);
+  }
+  free(s);
+  return ls >= 0;
+}
+static void FastRead(void) {
+  char v[64];
+  if (!LineRead("[GamepadMap]", "Turbo", g_fasttok, sizeof g_fasttok)) g_fasttok[0] = 0;
+  g_fastsc = SDL_SCANCODE_TAB;
+  if (LineRead("[KeyMap]", "Turbo", v, sizeof v)) g_fastsc = v[0] ? SDL_GetScancodeFromName(v) : SDL_SCANCODE_UNKNOWN;
+}
+/* The first start with it: R2, unless the player has given R2 something to do. */
+static void FastLoad(void) {
+  char v[32];
+  if (!snesrecomp_desktop_config_path()) return;
+  PadLoad();
+  if (!LineRead("[GamepadMap]", "Turbo", v, sizeof v)) {
+    int used = 0;
+    for (int i = 0; i < NB; i++) used |= !strcasecmp(g_tok[i], "R2");
+    snprintf(g_fasttok, sizeof g_fasttok, "%s", used ? "" : "R2");
+    PadSave();
+  }
+  FastRead();
+}
+static void FastKeySave(void) {
+  char line[80];
+  snprintf(line, sizeof line, "Turbo = %s", SDL_GetScancodeName(g_fastsc));
+  LineWrite(snesrecomp_desktop_config_path(), "[KeyMap]", "Turbo", line, 1);
+  ConfigReloadKeyMap(snesrecomp_desktop_config_path());
+}
+
+/* Is it on? It never comes on by itself, and goes off at a restart, a reset and when a state is loaded or the game rewound. */
+#ifdef __ANDROID__
+int Qm_AndroidFast(int *presses);          /* quintet_android.c: is the button on the screen down, and how often was it pressed */
+#endif
+static int g_fast, g_fastheld;
+static uint64_t g_fastgen;
+void Qm_FastKey(int pressed) {
+  pressed = pressed != 0;
+  if (pressed == g_fastheld) return;          /* a held key repeats itself */
+  g_fastheld = pressed;
+  if (Qm_IsOpen()) return;
+  if (g_fasthold) g_fast = pressed; else if (pressed) g_fast = !g_fast;
+  g_fastgen = RtlStateGeneration();
+}
+int Qm_Fast(void) {
+#ifdef __ANDROID__
+  static int seen, down;
+  int presses = 0; const int d = Qm_AndroidFast(&presses);
+  if (presses != seen) { seen = presses; Qm_FastKey(false); Qm_FastKey(true); if (!d) Qm_FastKey(false); }
+  else if (down && !d) Qm_FastKey(false);
+  down = d;
+#endif
+  static const int speed[4] = { 2, 3, 4, 99 };
+  if (g_fast && g_fastgen != RtlStateGeneration()) g_fast = 0;
+  return g_fast ? speed[g_fastspeed] : 0;
 }
 
 /* ── Menu state ──────────────────────────────────────────────────────────── */
@@ -473,7 +550,7 @@ static int PicHidden(int i) {
 #endif
   return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
 }
-enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_BACK, CTL_N };
+enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BACK, CTL_N };
 enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_BACK, STA_N };
 /* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
  * Numbers still run on at that pace. */
@@ -508,7 +585,7 @@ static int RowCount(void) {
   case SCR_GAME: return G->n_items + 1;
   case SCR_ACCESS: return FlashRows() + G->n_access_items + 1;
   case SCR_STATES: return STA_N;
-  default: return NB + 2;   /* buttons, reset, back */
+  default: return NB + 3;   /* buttons, fast forward, reset, back */
   }
 }
 static int Selectable(int row) {
@@ -529,6 +606,7 @@ void Qm_Open(void) {
   Load();
   memset(&M, 0, sizeof M);
   M.open = 1;
+  g_fastheld = 0; if (g_fasthold) g_fast = 0;          /* its release would be lost in the menu */
   HintOver();
   M.open_t = SDL_GetTicks();
   M.capture = -1;
@@ -611,6 +689,8 @@ static void Adjust(int d) {
     }
     else if (r == CTL_OK) UiButtons_Set(!UiButtons_LowerAccepts());
     else if (r == CTL_AHEAD) snesrecomp_set_run_ahead((snesrecomp_get_run_ahead() + d + 4) % 4);
+    else if (r == CTL_FAST) { g_fasthold = !g_fasthold; g_fast = 0; Qm_Save(); }
+    else if (r == CTL_SPEED) { g_fastspeed = (g_fastspeed + d + 4) % 4; Qm_Save(); }
     break;
   case SCR_PICTURE:
     switch (r) {
@@ -702,10 +782,11 @@ static void Activate(void) {
     break;
   case SCR_KEYS:
   case SCR_PADS:
-    if (r < NB) { M.capture = r; M.capture_t = SDL_GetTicks(); }
-    else if (M.scr == SCR_KEYS) { keybinds_reset_player(1); keybinds_save(); }
+    if (r <= NB) { M.capture = r; M.capture_t = SDL_GetTicks(); }
+    else if (r == NB + 1 && M.scr == SCR_KEYS) { keybinds_reset_player(1); keybinds_save(); g_fastsc = SDL_SCANCODE_TAB; FastKeySave(); }
     else {
       for (int i = 0; i < NB; i++) snprintf(g_tok[i], sizeof g_tok[i], "%s", kDefTok[i]);
+      strcpy(g_fasttok, "R2");
       PadSave();
     }
     break;
@@ -724,22 +805,39 @@ static void Move(int dx, int dy) {
   if (dx) Adjust(dx);
 }
 
+/* Fast forward takes part in the exchange on both pages: what loses its button gets the other's. */
+static void BindFast(SDL_Scancode sc, int btn) {
+  if (M.scr == SCR_KEYS) {
+    for (int r = 0; r < NB; r++) if (keybinds_get_button(1, kKbIdx[r]) == sc) { keybinds_set_button(1, kKbIdx[r], g_fastsc); keybinds_save(); }
+    g_fastsc = sc; FastKeySave();
+  } else {
+    const char *tok = TokForButton(btn);
+    if (!tok) return;
+    for (int r = 0; r < NB; r++) if (!strcasecmp(PadLabel(g_tok[r]), PadLabel(tok))) { if (!g_fasttok[0]) return; snprintf(g_tok[r], sizeof g_tok[r], "%s", g_fasttok); }
+    snprintf(g_fasttok, sizeof g_fasttok, "%s", tok); PadSave();
+  }
+  M.capture = -1;
+}
 static void BindKey(SDL_Scancode sc) {
+  if (M.capture == NB) { BindFast(sc, 0); return; }
   const int idx = kKbIdx[M.capture];
   const SDL_Scancode old = keybinds_get_button(1, idx);
   for (int r = 0; r < NB; r++)           /* swap on conflict */
     if (r != M.capture && keybinds_get_button(1, kKbIdx[r]) == sc) keybinds_set_button(1, kKbIdx[r], old);
+  if (sc == g_fastsc) { g_fastsc = old; FastKeySave(); }
   keybinds_set_button(1, idx, sc);
   keybinds_save();
   M.capture = -1;
 }
 static void BindPad(int btn) {
+  if (M.capture == NB) { BindFast(0, btn); return; }
   const char *tok = TokForButton(btn);
   char old[16];
   if (!tok) return;
   snprintf(old, sizeof old, "%s", g_tok[M.capture]);
   for (int r = 0; r < NB; r++)
     if (r != M.capture && !strcasecmp(PadLabel(g_tok[r]), PadLabel(tok))) snprintf(g_tok[r], sizeof g_tok[r], "%s", old);
+  if (!strcasecmp(PadLabel(g_fasttok), PadLabel(tok))) snprintf(g_fasttok, sizeof g_fasttok, "%s", old);
   snprintf(g_tok[M.capture], sizeof g_tok[0], "%s", tok);
   PadSave();
   M.capture = -1;
@@ -1144,49 +1242,52 @@ static void DrawGame(void) {
 }
 
 static void DrawControls(void) {
-  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK", "" };
+  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK", "ITS BUTTON: ONCE, OR HELD", "HOW FAST IT RUNS THEN", "" };
   const int s = M.sel[SCR_CONTROLS];
   char b[16];
   TextC(14, "CONTROLS", C_GOLD);
   RowAt(CTL_KEYS, 31, "KEYBOARD", C_LIGHT); More(31, s == CTL_KEYS);
-  RowAt(CTL_PAD, 45, "CONTROLLER", C_LIGHT); More(45, s == CTL_PAD);
-  RowAt(CTL_DEAD, 59, "STICK DEAD ZONE", C_LIGHT);
+  RowAt(CTL_PAD, 43, "CONTROLLER", C_LIGHT); More(43, s == CTL_PAD);
+  RowAt(CTL_DEAD, 55, "STICK DEAD ZONE", C_LIGHT);
   snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
-  Choice(59, b, s == CTL_DEAD, C_BLUE);
-  RowAt(CTL_OK, 73, "MENU ACCEPTS", C_LIGHT);
-  Choice(73, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
-  RowAt(CTL_AHEAD, 87, "RUN-AHEAD", C_LIGHT);
+  Choice(55, b, s == CTL_DEAD, C_BLUE);
+  RowAt(CTL_OK, 67, "MENU ACCEPTS", C_LIGHT);
+  Choice(67, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
+  RowAt(CTL_AHEAD, 79, "RUN-AHEAD", C_LIGHT);
   const int ahead = snesrecomp_get_run_ahead();
   snprintf(b, sizeof b, ahead ? "%d" : "OFF", ahead);
-  Choice(87, b, s == CTL_AHEAD, ahead ? C_GREEN : C_MID);
-  RowAt(CTL_BACK, 101, "BACK", C_LIGHT);
-  Text(24, 116, Tr("SHORTCUTS"), C_BLUE);
+  Choice(79, b, s == CTL_AHEAD, ahead ? C_GREEN : C_MID);
+  static const char *const speed[4] = { "2X", "3X", "4X", "MAXIMUM" };
+  RowAt(CTL_FAST, 91, "FAST FORWARD", C_LIGHT); Choice(91, g_fasthold ? "HOLD" : "TOGGLE", s == CTL_FAST, C_BLUE);
+  RowAt(CTL_SPEED, 103, "FAST SPEED", C_LIGHT); Choice(103, speed[g_fastspeed], s == CTL_SPEED, C_BLUE);
+  RowAt(CTL_BACK, 115, "BACK", C_LIGHT);
+  Text(24, 127, Tr("SHORTCUTS"), C_BLUE);
   static const char *const cut[4][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" }, { "OR HOLD", "SELECT + START" } };
-  for (int i = 0; i < 4; i++) { Text(24, 127 + 11 * i, Tr(cut[i][0]), C_DIM); TextR(127 + 11 * i, cut[i][1], C_DIM); }
+  for (int i = 0; i < 4; i++) { Text(24, 137 + 9 * i, Tr(cut[i][0]), C_DIM); TextR(137 + 9 * i, cut[i][1], C_DIM); }
   Footer(help[s]);
 }
 
 static void DrawBinds(int keys) {
-  int y = 30;
+  int y = 29;
   char v[64];
   TextC(14, keys ? "KEYBOARD" : "CONTROLLER", C_GOLD);
-  for (int i = 0; i < NB; i++, y += 12) {
-    RowAt(i, y, kRowName[i], C_LIGHT);
-    snprintf(v, sizeof v, "%.60s", keys ? SDL_GetScancodeName(keybinds_get_button(1, kKbIdx[i])) : PadLabel(g_tok[i]));
+  for (int i = 0; i <= NB; i++, y += 11) {
+    RowAt(i, y, i == NB ? "FAST FORWARD" : kRowName[i], C_LIGHT);
+    snprintf(v, sizeof v, "%.60s", i == NB ? (keys ? SDL_GetScancodeName(g_fastsc) : PadLabel(g_fasttok)) : keys ? SDL_GetScancodeName(keybinds_get_button(1, kKbIdx[i])) : PadLabel(g_tok[i]));
     if (!v[0]) snprintf(v, sizeof v, "%s", Tr("NONE"));
     for (char *p = v; *p; p++) *p = (char)toupper((unsigned char)*p);
     v[16] = 0;
     TextR(y, v, M.capture == i ? C_RED : ValueColour(C_BLUE, M.sel[M.scr] == i));
   }
-  RowAt(NB, y, "STANDARD BUTTONS", C_LIGHT);
-  RowAt(NB + 1, y + 12, "BACK", C_LIGHT);
+  RowAt(NB + 1, y, "STANDARD BUTTONS", C_LIGHT);
+  RowAt(NB + 2, y + 11, "BACK", C_LIGHT);
   TextC(201, Buttons(1), C_DIM);
   if (M.capture >= 0) {
     Fill(16, 78, 224, 60, C_BG);
     Box(16, 78, 224, 60, C_GOLD);
     Box(18, 80, 220, 56, C_MID);
     TextC(88, keys ? "PRESS A KEY FOR" : "PRESS A BUTTON FOR", C_LIGHT);
-    TextC(102, kRowName[M.capture], C_GOLD);
+    TextC(102, M.capture == NB ? "FAST FORWARD" : kRowName[M.capture], C_GOLD);
     TextC(118, keys ? "ESC CANCELS" : "WAIT TO CANCEL", C_DIM);
   }
 }

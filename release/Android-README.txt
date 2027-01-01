@@ -5,10 +5,17 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 32   CRC32 E9E50899
-  IllusionOfGaia-Android.apk   build 28   CRC32 1FB9A6EE
-  Terranigma-Android.apk       build 27   CRC32 1829C03F
+  SoulBlazer-Android.apk       build 33   CRC32 DA49DEEE
+  IllusionOfGaia-Android.apk   build 29   CRC32 64159C2F
+  Terranigma-Android.apk       build 28   CRC32 D96FDB48
 New:
+  - A newer save is safe. Until now: after an older save state was loaded, leaving the app wrote the older save of that
+    state over what you had saved in the game since.
+  - Fast forward: the button >> on the screen, or R2 on a controller (it can be changed: CONTROLS, CONTROLLER). Under
+    CONTROLS: FAST FORWARD, TOGGLE (one touch on, one off) or HOLD; FAST SPEED, 2X, 3X, 4X or MAXIMUM. It goes off when
+    you load a save state. The sound skips pieces meanwhile. How fast it gets depends on the phone.
+  - After an export the app says what the zip is called.
+New in the builds before (32, 28, 27):
   - EXPORT / IMPORT SAVES on the start screen. EXPORT puts everything, or what you tick, into one zip; the phone asks where
     it goes. IMPORT takes that zip, a .srm (also from other emulators) or a single save state. Where you have a save
     already it asks first; the old one is kept.
@@ -55,7 +62,7 @@ New in the builds before (25, 21, 20):
   - SELECT, START and MENU lie beside the picture; they covered the game's text.
   - A finger resting on MENU no longer closes the menu again.
   - The start screen shows a cartridge and has an Exit button. The ROM may be in a zip with other games.
-They replace builds 31, 27 and 26 (78C6523F, ED578D60, 898423E0). Just install over them: ROM and saves stay.
+They replace builds 32, 28 and 27 (E9E50899, 1FB9A6EE, 1829C03F). Just install over them: ROM and saves stay.
 
 All three were worked by touch in the Android 14 emulator on a PC, upright and sideways (choosing the ROM, taking a save,
 menu, save states, turning the phone many times). On a real phone all three have run in earlier
@@ -81,7 +88,8 @@ Controls
 
 Saves on another device
   Start screen, EXPORT / IMPORT SAVES. What you save in the game (save.srm) is the same on Android, Steam Deck and
-  Windows. Save states too: states made on Linux ran on Windows and in the Android emulator. Real devices: not tried yet.
+  Windows. Save states too: states made on Linux ran on Windows and in the Android emulator, and the other
+  way round. Real devices: not tried yet.
 
 Leaving the app
   Your place is kept when you leave the app, also when Android closes it meanwhile.

@@ -59,6 +59,7 @@ public class Game extends SDLActivity {
     /* The on-screen pad shows while the game runs; with a controller connected only its MENU button stays, for controllers without L3 (after the Cybernator port of the same maintainer). */
     static native int nativeState(boolean controller);          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
     static native void nativeButtons(int pad);
+    static native void nativeFast(boolean down);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchPad pad;
     private final Runnable watch = new Runnable() {
@@ -119,8 +120,14 @@ public class Game extends SDLActivity {
                 try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception x) { /* half a file may be left there */ }
                 nativePicked("", "THE FILE COULD NOT BE WRITTEN"); return;
             }
-            nativePicked("", "");
+            String n = nameOf(u);
+            nativePicked("", "+" + (n == null ? "" : n));
         }).start();
+    }
+    /** The name the phone shows for a file, or null. */
+    private String nameOf(android.net.Uri u) {
+        try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { return c != null && c.moveToFirst() ? c.getString(0) : null; }
+        catch (RuntimeException e) { return null; }
     }
     static native void nativePicked(String path, String name);          // "" as path: nothing was chosen
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -129,8 +136,8 @@ public class Game extends SDLActivity {
         if (result != RESULT_OK || data == null || data.getData() == null) { nativePicked("", ""); return; }
         final android.net.Uri u = data.getData();
         new Thread(() -> {
-            File to = new File(getExternalFilesDir(null), "picked.tmp"); String name = u.getLastPathSegment();
-            try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst()) name = c.getString(0); } catch (RuntimeException e) { /* the last part of its address then */ }
+            File to = new File(getExternalFilesDir(null), "picked.tmp"); String name = nameOf(u);
+            if (name == null) name = u.getLastPathSegment();          // the last part of its address then
             try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(to)) {
                 byte[] b = new byte[65536]; long all = 0;
                 for (int n; (n = in.read(b)) > 0; ) { o.write(b, 0, n); if ((all += n) > (256L << 20)) throw new IOException(); }

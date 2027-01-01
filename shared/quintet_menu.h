@@ -72,6 +72,8 @@ void Qm_Save(void);                  /* after the game changed one of its own se
 /* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
 int    Qm_MenuButtonRight(int w, int h);
 int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
+int    Qm_Fast(void);                /* fast forward: 0 off, 2, 3, 4 times, 99 as fast as it goes */
+void   Qm_FastKey(int pressed);      /* its key or button */
 int    Qm_Upright(int w, int h);      /* tell it the screen; 1: held upright, where the picture is always 4:3 */
 int    Qm_ShapeNow(void);            /* the shape on the screen: Qm_Shape, or 4x3 while held upright */
 double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
