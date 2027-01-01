@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install on Steam Deck
+Comment=Installs or updates the game and adds it to Steam
+Exec=sh -c 'd=$(dirname "$(printf %%s "$1" | sed "s,^file://,,;s/%%20/ /g")"); exec sh "$d/install/install.sh"' install %k
+Icon=steam
+Terminal=false
