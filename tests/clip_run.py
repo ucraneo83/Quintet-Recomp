@@ -2,7 +2,7 @@
 import os,subprocess,sys,re,shutil
 from concurrent.futures import ThreadPoolExecutor
 V=sys.argv[1]; H=os.path.expanduser('~/quintet/clipchk'); A='/tmp/quintet-work'
-G=dict(soulblazerecomp=('SoulBlazerSNESRecomp','sb'),babel=('babel-recomp','iog'),tnrecomp=('TerranigmaSNESRecomp','tn'))
+G=dict(soulblazerecomp=('SoulBlazerSNESRecomp','sb'),babel=('GaiaSNESRecomp','iog'),tnrecomp=('TerranigmaSNESRecomp','tn'))
 VIEWS=['dashboard','settings','controller','assist_tools','credits','mods']
 SZ=[('def','',''),('deck','1280x800',''),('small','1024x640',''),('s133','','1.333'),('s150','','1.5'),('s133deck','1280x800','1.333')]
 def one(a):

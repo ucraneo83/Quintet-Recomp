@@ -10,5 +10,5 @@ def one(a):
     try: rc=p.wait(20)
     except subprocess.TimeoutExpired: rc='DID NOT STOP'; p.kill()
     return f'{pk} {sig}: running {alive}, stopped after {time.time()-t:.1f} s, code {rc}, saves {sorted(os.listdir(b+"/saves")) if os.path.isdir(b+"/saves") else None}'
-J=[(p,e,r,s) for p,e,r in (('SoulBlazer','SoulBlazerSNESRecomp','sb_us.sfc'),('IllusionOfGaia','babel-recomp','iog_us.sfc'),('Terranigma','TerranigmaSNESRecomp','tn_eu.sfc')) for s in ('SIGTERM','SIGINT')]
+J=[(p,e,r,s) for p,e,r in (('SoulBlazer','SoulBlazerSNESRecomp','sb_us.sfc'),('IllusionOfGaia','GaiaSNESRecomp','iog_us.sfc'),('Terranigma','TerranigmaSNESRecomp','tn_eu.sfc')) for s in ('SIGTERM','SIGINT')]
 for x in ThreadPoolExecutor(3).map(one,J): print(x)

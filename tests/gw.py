@@ -2,7 +2,7 @@
 import g as G_
 from tour2 import *
 from concurrent.futures import ThreadPoolExecutor
-G_.G['iog']=('gaia_refill','babel-recomp','iog_us.sfc')
+G_.G['iog']=('gaia_refill','GaiaSNESRecomp','iog_us.sfc')
 CFG=open(H+'/runs/gm1cfg.ini').read().replace('WindowSize = Auto','WindowSize = 1280x800').replace('DisableFrameDelay = 0','DisableFrameDelay = 1')
 def wide(d,t):
     p=glob.glob(f'{d}/dump/{t}.*.wide.bgrx'); 

@@ -2,7 +2,7 @@
 from tour2 import *
 import g as G_
 from gw import wide
-G_.G['iog']=('babel/build-rc','babel-recomp','iog_us.sfc'); CFG=open(H+'/runs/gm1cfg.ini').read().replace('WindowSize = Auto','WindowSize = 1280x800').replace('DisableFrameDelay = 0','DisableFrameDelay = 1')
+G_.G['iog']=('babel/build-rc','GaiaSNESRecomp','iog_us.sfc'); CFG=open(H+'/runs/gm1cfg.ini').read().replace('WindowSize = Auto','WindowSize = 1280x800').replace('DisableFrameDelay = 0','DisableFrameDelay = 1')
 P=[p for p in places('iog') if p[0]==0x3f][0]; ev,b=intro('iog'); ev=list(ev)+warp('iog',b,P); HP=[(b+150+4*k,'poke',0xad0,'0000') for k in range(3)]
 EN=[(b+160+4*k,'poke',a,h) for k,(a,h) in enumerate(((0xad6,'2800'),(0xad8,'0000')))]
 ev+=HP; T=b+200; ev+=[(T,'dump','h')]

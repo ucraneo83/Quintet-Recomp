@@ -19,7 +19,7 @@ else:
     if g=='tn': ev+=warp('tn',t,[p for p in places('tn') if p[0]==int(os.environ.get('MAP','0x10'),16) or p[0]>=0x46][0]); t+=330
     K=('start','start','select','right','a','b','b','x','x') if g=='iog' else ('start','right','a','b','b','select','select','x','x'); tags=[]
     for i,k in enumerate(K): ev+=[(t,'press',k,5),(t+70,'dump',f'm{i}')]; t+=75; tags.append(f'm{i}')
-    G_.G['iog']=('gdbg/b' if 0 else 'babel/build-rc','babel-recomp','iog_us.sfc'); G_.G['tn']=('tnrecomp/build-rc','TerranigmaSNESRecomp','tn_eu.sfc')
+    G_.G['iog']=('gdbg/b' if 0 else 'babel/build-rc','GaiaSNESRecomp','iog_us.sfc'); G_.G['tn']=('tnrecomp/build-rc','TerranigmaSNESRecomp','tn_eu.sfc')
     src=H+'/runs/gm1cfg.ini' if g=='iog' else H+'/runs/boot_tn/app/config.ini'; CFG=open(src).read().replace('WindowSize = Auto','WindowSize = 1280x800').replace('DisableFrameDelay = 0','DisableFrameDelay = 1')
     rc,o,tm,d=run(g,'m'+g,'turbo on\n'+script(ev)+'wait 5\nquit\n',timeout=110,files={'config.ini':CFG}); A=[wide(d,x) for x in tags]; print(g,rc,round(tm),[a.shape if a is not None else None for a in A][:3]); A=[a for a in A if a is not None]
 if A: sheet([A[i:i+3] for i in range(0,len(A),3)],OUT+f'm_{which}.png')

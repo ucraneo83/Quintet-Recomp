@@ -9,8 +9,8 @@ one(){ # name package exe rom tag script [config]
   SNESRECOMP_DUMP_DIR="$(p $d/dump)" $8 timeout 170 ./$x --no-launcher --rom "$(p $A/ziproms/$4.zip)" --script "$(p $6)" > ../log.txt 2>&1; echo "$T $5 exit $? | save files: $(ls -l saves 2>/dev/null | awk 'NR>1{print $5,$NF}' | tr '\n' ' ') | $(grep -c 'written to disk' ../log.txt) disk writes"; }
 T=$1
 one x SoulBlazer SoulBlazerSNESRecomp sb rest $A/t10/rest.txt sbcfg.ini &
-one x IllusionOfGaia babel-recomp iog menu $A/t10/menu.txt gmcfg.ini &
+one x IllusionOfGaia GaiaSNESRecomp iog menu $A/t10/menu.txt gmcfg.ini &
 one x SoulBlazer SoulBlazerSNESRecomp sb sb $A/win/run/sb.txt &
-one x IllusionOfGaia babel-recomp iog iog $A/win/run/iog.txt &
+one x IllusionOfGaia GaiaSNESRecomp iog iog $A/win/run/iog.txt &
 one x Terranigma TerranigmaSNESRecomp tn tn $A/win/run/tn.txt &
 wait

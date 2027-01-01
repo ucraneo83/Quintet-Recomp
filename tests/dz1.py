@@ -1,7 +1,7 @@
 # a stored 10 % dead zone: what does each launcher show and keep? real launcher, simulated controller
 import os,sys,shutil,subprocess,glob,re
 from concurrent.futures import ThreadPoolExecutor as T
-H=os.path.expanduser('~/quintet'); G={'sb':('soulblazerecomp','SoulBlazerSNESRecomp'),'tn':('tnrecomp','TerranigmaSNESRecomp'),'iog':('babel','babel-recomp')}
+H=os.path.expanduser('~/quintet'); G={'sb':('soulblazerecomp','SoulBlazerSNESRecomp'),'tn':('tnrecomp','TerranigmaSNESRecomp'),'iog':('babel','GaiaSNESRecomp')}
 GUID=None
 def run(d,g,exe,script,n):
     bd,ex=G[g]; b=d+'/app'

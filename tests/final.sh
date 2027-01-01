@@ -1,5 +1,5 @@
 S=/tmp/quintet-work; mkdir -p ~/quintet/final && cd ~/quintet/final
-for x in "sb SoulBlazer SoulBlazerSNESRecomp sb_us" "iog IllusionOfGaia babel-recomp iog_us" "tn Terranigma TerranigmaSNESRecomp tn_eu"; do set -- $x; tar xzf /tmp/quintet-repo/release/$2-SteamDeck.tar.gz; mkdir -p d_$1; ( cd $2-SteamDeck; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software SNESRECOMP_DUMP_DIR=$HOME/quintet/final/d_$1 timeout 120 ./$3 --no-launcher --rom ~/quintet/roms/$4.sfc --script $S/win/run/$1.txt > ../$1.log 2>&1; echo "linux $2 exit $? glibc $(objdump -T $3 | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)" ) & done; wait
+for x in "sb SoulBlazer SoulBlazerSNESRecomp sb_us" "iog IllusionOfGaia GaiaSNESRecomp iog_us" "tn Terranigma TerranigmaSNESRecomp tn_eu"; do set -- $x; tar xzf /tmp/quintet-repo/release/$2-SteamDeck.tar.gz; mkdir -p d_$1; ( cd $2-SteamDeck; SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software SNESRECOMP_DUMP_DIR=$HOME/quintet/final/d_$1 timeout 120 ./$3 --no-launcher --rom ~/quintet/roms/$4.sfc --script $S/win/run/$1.txt > ../$1.log 2>&1; echo "linux $2 exit $? glibc $(objdump -T $3 | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)" ) & done; wait
 python3 - <<'P'
 import numpy as np,os
 S='/tmp/quintet-work/final3/dump/'; H=os.path.expanduser('~/quintet/final/d_')

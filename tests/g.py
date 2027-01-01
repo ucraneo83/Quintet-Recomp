@@ -2,7 +2,7 @@
 from port import *
 from retro import Retro,BUTTONS
 OUT='/tmp/quintet-work/an/'
-G={'sb':('soulblazerecomp/build','SoulBlazerSNESRecomp','sb_us.sfc'),'iog':('babel/build','babel-recomp','iog_us.sfc'),'tn':('tnrecomp/build','TerranigmaSNESRecomp','tn_eu.sfc')}
+G={'sb':('soulblazerecomp/build','SoulBlazerSNESRecomp','sb_us.sfc'),'iog':('babel/build','GaiaSNESRecomp','iog_us.sfc'),'tn':('tnrecomp/build','TerranigmaSNESRecomp','tn_eu.sfc')}
 def run(g,name,script,timeout=200,env=None,files=None,args=(),nomods=False):
     bd,ex,rom=G[g]; bd=f'{H}/{bd}'; d=f'{H}/runs/{name}'; shutil.rmtree(d,ignore_errors=True); b=d+'/app'; os.makedirs(d+'/dump'); os.makedirs(b+'/saves')
     shutil.copy(f'{bd}/{ex}',b)

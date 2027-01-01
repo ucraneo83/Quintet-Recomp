@@ -6,11 +6,11 @@ Soul Blazer, Illusion of Gaia and Terranigma as programs for Windows, Linux, the
 
 | Game | Version | ROM you need |
 |---|---|---|
-| Soul Blazer | 1.2.0-rc36 | USA |
-| Illusion of Gaia | 1.1.0-rc32 | USA |
-| Terranigma | 0.2.0-rc31, 60 pictures a second (50 as an option) | Europe, English |
+| Soul Blazer | v1.3.0 | USA |
+| Illusion of Gaia | v1.3.0 | USA |
+| Terranigma | v1.3.0, 60 pictures a second (50 as an option) | Europe, English |
 
-These are release candidates. Every map was visited by script and compared with an emulator, and all three games were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
+They are still being worked on. Every map was visited by script and compared with an emulator, and all three games were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
 
 ## AI disclosure
 
@@ -20,7 +20,7 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 
 1. Get the package for your system from [Releases](../../releases/latest).
 2. Unpack it, start the game, choose your ROM once, press PLAY.
-3. Steam Deck: do that in Desktop Mode, then add the program to Steam as a non-Steam game.
+3. Steam Deck: unpack it in Desktop Mode and open "Install on Steam Deck" in the folder. It installs or updates the game and adds it to Steam (tested in a pretend home folder, not yet on a real Deck).
 4. Android (7 or newer, 64-bit ARM): install the .apk and choose your ROM at the first start. Controllers work at once and every button can be changed in the menu; without one there is a pad on the screen. See `release/Android-README.txt`.
 
 Controller, in all three games: **Select + L3**, or Select + Start held for a second, opens the settings, **Select + R** the save states, **Select + R3** rewinds, **R2** is fast forward. With a touch screen, MENU is at the top left.
@@ -35,6 +35,8 @@ Each game's `README.txt` in [`release/`](release) lists its builds and changes; 
 - A stick that behaves like a D-pad
 - One settings menu for all three games, over the paused game, in the colours of each game's title screen
 - Saves and save states in one zip file, out and in again, between Windows, the Steam Deck and Android
+- CONTINUE: go on exactly where you left off, also after the program was ended the hard way
+- CLEARER SOUND (off by default): less muffled than on the console
 - Fast forward (2, 3, 4 times or as fast as it goes)
 - A testing mode with God mode (off by default, on the menu's GAME OPTIONS page): no damage and no death, for quicker test runs
 - Reduced flashing (off by default, on the menu's ACCESSIBILITY page): calms repeated flashing of the whole picture; no guarantee of safety

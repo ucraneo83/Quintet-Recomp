@@ -1,4 +1,4 @@
-# Terranigma 0.2.0-rc31: what to test
+# Terranigma v1.3.0: what to test
 
 ## Please try
 

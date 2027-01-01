@@ -1,6 +1,6 @@
 # room 8A with a real blow: hero set beside the enemy, its health 1, attack. port and original, same script
 from gw import *
-G_.G['iog']=('gaia_pk','babel-recomp','iog_us.sfc'); PL={p[0]:p for p in places('iog')}; W=lambda m,a:int(m[a])|int(m[a+1])<<8; a=0x1090; le4=lambda v:'%02x%02x'%(v&255,v>>8)
+G_.G['iog']=('gaia_pk','GaiaSNESRecomp','iog_us.sfc'); PL={p[0]:p for p in places('iog')}; W=lambda m,a:int(m[a])|int(m[a+1])<<8; a=0x1090; le4=lambda v:'%02x%02x'%(v&255,v>>8)
 ev,b=intro('iog'); ev=list(ev); b+=4; ev+=warp('iog',b+8,PL[0x8a]); t=b+400
 e=emu('iog'); I={}
 def build(hero):

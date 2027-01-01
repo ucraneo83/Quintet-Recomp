@@ -1,6 +1,6 @@
 # the finished Gaia port at 1280x800: the same defeats
 from gw import *
-G_.G['iog']=('gaia_pk','babel-recomp','iog_us.sfc'); sc=int(sys.argv[1],16); a=int(sys.argv[2],16); pt=(int(sys.argv[3],16),int(sys.argv[4],16)); PL={p[0]:p for p in places('iog')}
+G_.G['iog']=('gaia_pk','GaiaSNESRecomp','iog_us.sfc'); sc=int(sys.argv[1],16); a=int(sys.argv[2],16); pt=(int(sys.argv[3],16),int(sys.argv[4],16)); PL={p[0]:p for p in places('iog')}
 ev,b=intro('iog'); ev=list(ev); b+=4; ev+=warp('iog',b+8,PL[sc])
 if sc==0x55: ev.append((b+261,'press','up',138))
 D0=b+700; f=0x40

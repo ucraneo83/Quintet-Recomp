@@ -48,6 +48,12 @@ Good places to start:
 | `play/oldstate.py` | an older save state must never cost a newer save made in the game |
 | `save_files.py` | the export and import of saves by itself: real, foreign, damaged ones (seconds, no game runs) |
 | `menu_button.py` | the MENU button for touch screens in the finished program: clicks open and close, hidden and back, every shape, no touch screen; an old choice of the CRT filter is dropped (`GL=1`: through OpenGL) |
+| `continue.py` | CONTINUE: leave, be killed, go on, PLAY from the title, the older place after a damaged file, switching it off |
+| `clear_sound.py` | CLEARER SOUND changes only what is heard: memory the same with it off and on |
+| `deck_package.py` | the finished Steam Deck packages through their own installer: every file there, the installed program starts, an update keeps saves |
+| `lenchk.py` | is every menu text short enough for its line |
+| `drives.py` | the ROM list: OTHER DRIVES, a pretend memory card as on the Steam Deck, UP ONE FOLDER |
+| `deck_install.sh` | the Steam Deck installer in a pretend home folder with a pretend Steam: first time, update, saves kept, one entry |
 | `save_pages.py` | the pages EXPORT / IMPORT SAVES in the finished program, with pictures and a look at the files |
 | `play/transit.py` | Soul Blazer: after doors, dreams and rescues the video memory must hold the map the game has in its memory |
 | `play/shapes_menu.py` | every shape on a phone, the Steam Deck and a PC, with the settings menu open and in play: is a dot as wide as it should be? |

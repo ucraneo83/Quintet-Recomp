@@ -1,7 +1,7 @@
 # Gaia: every picture of some scenes at 1280x800, wide/narrow changes per scene
 from gw import *
 from wide2 import ppm
-G_.G['iog']=('gaia_flick','babel-recomp','iog_us.sfc'); want=[int(x,16) for x in sys.argv[2].split(',')]; k=sys.argv[1]
+G_.G['iog']=('gaia_flick','GaiaSNESRecomp','iog_us.sfc'); want=[int(x,16) for x in sys.argv[2].split(',')]; k=sys.argv[1]
 ev,b=intro('iog'); ev=list(ev); PL={p[0]:p for p in places('iog')}; o='turbo on\n'; t=b+4; T=[]
 for s in want:
     if s not in PL: continue

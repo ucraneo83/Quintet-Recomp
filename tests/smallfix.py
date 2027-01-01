@@ -1,7 +1,7 @@
 # tests for the smaller audit faults. usage: smallfix.py <game sb|iog|tn> <program> <tag>
 import os,sys,subprocess,time,signal,shutil,fcntl,glob,zlib
 H=os.path.expanduser('~/quintet/'); g,exe,tag=sys.argv[1],os.path.expanduser(sys.argv[2]),sys.argv[3]
-bd,ex,rom,zp={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us.sfc','sb.zip'),'iog':('babel','babel-recomp','iog_us.sfc','iog.zip'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu.sfc','tn.zip')}[g]
+bd,ex,rom,zp={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us.sfc','sb.zip'),'iog':('babel','GaiaSNESRecomp','iog_us.sfc','iog.zip'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu.sfc','tn.zip')}[g]
 Z='/tmp/quintet-work/ziproms/'
 def app(name):
     d=f'{H}runs/small_{g}_{tag}_{name}'; shutil.rmtree(d,ignore_errors=True); b=d+'/app'; os.makedirs(b+'/saves')

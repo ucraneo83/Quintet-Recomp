@@ -6,7 +6,7 @@ a=open(R+'soulblazer/Soul Blazer (USA).sfc','rb').read(); b=open(R+'gaia/Illusio
 with zipfile.ZipFile(Z+'two games.zip','w',zipfile.ZIP_DEFLATED) as z: z.writestr('a.sfc',a); z.writestr('b.sfc',b)
 P
 shot(){ t=$1; src=$2; exe=$3; rom=$4; d=~/quintet/ziptest/l_$t; rm -rf ~/quintet/ziptest/l_$t; cp -r ~/quintet/$src/build-rc $d; cd $d; echo "$rom" > rom.cfg; HOME=$d SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 LNG_SHOT=$d/s.ppm timeout 40 ./$exe --launcher > log.txt 2>&1; ls -la s.ppm 2>&1 | cut -c20-60; grep -iE 'rom|zip' log.txt | head -4 | cut -c1-200; }
-shot sb soulblazerecomp SoulBlazerSNESRecomp $Z/sb.zip & shot iog babel babel-recomp $Z/iog.zip ; wait; shot tn tnrecomp TerranigmaSNESRecomp $Z/tn.zip & shot wrong soulblazerecomp SoulBlazerSNESRecomp $Z/iog.zip ; wait; shot two soulblazerecomp SoulBlazerSNESRecomp "$Z/two games.zip" & wait
+shot sb soulblazerecomp SoulBlazerSNESRecomp $Z/sb.zip & shot iog babel GaiaSNESRecomp $Z/iog.zip ; wait; shot tn tnrecomp TerranigmaSNESRecomp $Z/tn.zip & shot wrong soulblazerecomp SoulBlazerSNESRecomp $Z/iog.zip ; wait; shot two soulblazerecomp SoulBlazerSNESRecomp "$Z/two games.zip" & wait
 python3 - <<'P'
 import numpy as np,os,sys
 sys.path.insert(0,'/tmp/quintet-work/an')

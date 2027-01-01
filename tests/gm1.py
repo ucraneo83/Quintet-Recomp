@@ -6,7 +6,7 @@ def ppm(p):
 SH=[1200,1240,1290,1340,1400,1500]
 def keys(): return [(1100,'start',5),(1260,'down',5),(1300,'down',5)]
 if __name__=='__main__':
-    if len(sys.argv)>1: G["iog"]=(sys.argv[1],'babel-recomp','iog_us.sfc')
+    if len(sys.argv)>1: G["iog"]=(sys.argv[1],'GaiaSNESRecomp','iog_us.sfc')
     A=sorted([(f,0,b,n) for f,b,n in keys()]+[(f,1,'',0) for f in SH]); o=['turbo on'];c=0
     for f,k,b,n in A:
         if f>c: o.append(f'wait {f-c}'); c=f

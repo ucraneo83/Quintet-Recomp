@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  v1.3.0, 2027-01-01: Windows F28729EE, Linux/Steam Deck DF3FA7B9
+    New: The program is called GaiaSNESRecomp now; saves and settings go on. If you unpack over an older version, the old babel-recomp beside it can be deleted. All three games have the same version number now, v1.3.0 (before: 1.2.0-rc36, 1.1.0-rc32 and 0.2.0-rc31). CHOOSE ROM: the new line OTHER DRIVES leads straight to a memory card, a stick or another disk, on the Steam Deck by its name. CONTINUE on the start screen goes on exactly where you left off: the place is kept when you leave and once a minute while you play; PLAY starts as before, and your twelve save states are not used for it (off: settings menu, SAVE STATES). CLEARER SOUND (SETTINGS, off at first): less muffled than on the console; only what you hear changes. Steam Deck: the package has an installer, INSTALL ON STEAM DECK, which also updates and adds the game to Steam. Windows: on a PC where OpenGL shows a black window, Auto uses Direct3D 11 at once from the second start on.
   Build 32, 1.1.0-rc32, 2027-01-01: Windows 599BA457, Linux/Steam Deck B043BEA0
     New: Windows: the old Direct3D 9 is no longer among the renderers, because it shows a black window with some old graphics drivers; a choice of it counts as Auto, and Auto never ends up there either. Small dark rooms (Ishtar's studio, the houses of Watermia, the Room of Hope): the sides take the colour of what surrounds the room instead of plain black. In the hall of the jeweller's mansion the wide picture no longer shows a piece of another room at the left. What only this one of the three games had is gone: run button, item swap, hold to turn pages, language, HD scaling, second screen, music pack, percentage completed, New Game+, item stacking, randomizer, Apocalypse Gaia and the four cheats. Settings of theirs left by an older version are ignored; saves and save states go on. HD MODE 7 stands under PICTURE now. GOD MODE stays. Steam Deck in Gaming Mode: the game starts full screen, before it was a window that the Deck stretched.
   Build 31, 1.1.0-rc31, 2027-01-01: Windows 971C34EA, Linux/Steam Deck 800F309D
@@ -70,13 +72,17 @@ What you need
   It may be inside a zip file, also together with other games: the right one is found by its checksum. 7z and rar do not work.
 
 Windows
-  Unpack the zip, start babel-recomp.exe, choose CHOOSE ROM once, press PLAY.
+  Unpack the zip, start GaiaSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
   This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
-  1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.
-  2. Start babel-recomp once, choose the ROM, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
-  3. In Steam: Add a Non-Steam Game, pick babel-recomp. Then play it from Gaming Mode.
+  1. Desktop Mode: unpack the archive (right click, Extract) and open the new folder. You may put your ROM into it.
+  2. Double click "Install on Steam Deck" and choose Execute if it asks. The game goes to Games/IllusionOfGaia in your home folder and into your Steam
+     library, under Non-Steam. After that the unpacked folder is no longer needed.
+  3. Start it, choose the ROM once, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
+  A newer version: unpack it and do step 2 again. The program is replaced; saves, settings and the ROM stay, and Steam keeps its one entry.
+  Without the installer: start GaiaSNESRecomp where it is, and in Steam choose Add a Non-Steam Game.
+  The installer was tested in a pretend home folder, not yet on a real Steam Deck.
 
 Controls
   A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).

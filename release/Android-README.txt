@@ -4,11 +4,17 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-Builds of 2027-01-01
-  SoulBlazer-Android.apk       build 36   CRC32 764F5FC8
-  IllusionOfGaia-Android.apk   build 32   CRC32 2ACC1ECC
-  Terranigma-Android.apk       build 31   CRC32 E9A280C2
+v1.3.0, 2027-01-01 (one version number for all three games now)
+  SoulBlazer-Android.apk       CRC32 FC76C8BF
+  IllusionOfGaia-Android.apk   CRC32 68B0A1A8
+  Terranigma-Android.apk       CRC32 3FC94DBA
 New:
+  - CONTINUE on the start screen: go on at exactly the place where you stopped, also after the phone ended the app. The place
+    is kept when you leave and once a minute. PLAY starts as before; your twelve save states are not used for it. Off: page
+    SAVE STATES.
+  - CLEARER SOUND (SETTINGS, off at first): less muffled than on the console.
+  - Soul Blazer: the line GAME'S MENUS ACCEPT is gone; A accepts.
+New in the builds before (36, 32, 31):
   - Soul Blazer: in the ending Lisa no longer stands at the edge of the wide picture, without a face, before she comes in.
   - Illusion of Gaia: small dark rooms no longer end in a hard black edge. In the hall of the jeweller's mansion the wide
     picture no longer shows a piece of another room at the left.
@@ -16,7 +22,7 @@ New:
     second screen, music pack, percentage completed, New Game+ and the cheats). Saves and save states go on. GOD MODE stays;
     HD MODE 7 is under PICTURE.
   - Terranigma: no sliver of the next room at the end of some rooms (the inn of Louran).
-New in the builds before (35, 31, 30):
+New in the builds 35, 31, 30:
   - Held upright, MENU is at the top left too, in a strip of its own above the picture. It covers nothing and stays in the
     same place with the menu open or closed, with or without a controller. Below the picture, level: L, SELECT, >>, START, R.
 New in the builds before (34, 30, 29):

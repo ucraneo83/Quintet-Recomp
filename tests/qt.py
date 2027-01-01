@@ -4,7 +4,7 @@ import numpy as np
 from concurrent.futures import ThreadPoolExecutor as T
 from PIL import Image
 H=os.path.expanduser('~/quintet'); A='/tmp/quintet-work/'
-G={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us'),'iog':('babel','babel-recomp','iog_us'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu')}
+G={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us'),'iog':('babel','GaiaSNESRecomp','iog_us'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu')}
 CFG='[General]\nSkipLauncher = 1\n[Graphics]\nOutputMethod = %s\nRenderer = %s\nWidescreen = 1\nWindowScale = 3\nVSync = 0\n[Sound]\nVolume = 100\n[GamepadMap]\nEnableGamepad1 = true\nGamepadDeadzone = 13107\nControls = DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb\n[Controller]\nSourceP1 = 2\n'
 def run(g,tag,script,files=None,env=None,gl=1,timeout=100,keep=None,cfg=None):
     bd,ex,rom=G[g]; d=f'{H}/runs/qt_{g}_{tag}'; b=d+'/app'

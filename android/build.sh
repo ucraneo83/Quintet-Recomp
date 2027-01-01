@@ -6,7 +6,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"; g=$1; out=$(realpath -m "$2"); J=${J:-1}; ABI=${ABI:-arm64-v8a}          # ABI=x86_64: for the Android emulator only
 case $g in
  sb)  title="Soul Blazer";      romname="Soul Blazer (USA)";       crc=31B965DB; romfile=rom.sfc; exe=SoulBlazerSNESRecomp; label=E76121; stripe=EF8E21;;
- iog) title="Illusion of Gaia"; romname="Illusion of Gaia (USA)";  crc=1C3848C0; romfile=rom.sfc; exe=babel-recomp; label=BD8E31; stripe=CEAE42;;
+ iog) title="Illusion of Gaia"; romname="Illusion of Gaia (USA)";  crc=1C3848C0; romfile=rom.sfc; exe=GaiaSNESRecomp; label=BD8E31; stripe=CEAE42;;
  tn)  title="Terranigma";       romname="Terranigma (Europe, English)"; crc=974523FF; romfile=rom.sfc; exe=TerranigmaSNESRecomp; label=2120D6; stripe=4A49D6;;
  *) echo "sb, iog or tn"; exit 1;;
 esac

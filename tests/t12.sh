@@ -11,6 +11,6 @@ T=$1
 one x SoulBlazer SoulBlazerSNESRecomp sb rest $A/t10/rest.txt sbcfg.ini &
 one x SoulBlazer SoulBlazerSNESRecomp sb sb $A/win/run/sb.txt &
 one x SoulBlazer SoulBlazerSNESRecomp sb mus $A/t10/mus.txt &
-one x IllusionOfGaia babel-recomp iog menu $A/t10/menu.txt gmcfg.ini &
-one x IllusionOfGaia babel-recomp iog iog $A/win/run/iog.txt &
+one x IllusionOfGaia GaiaSNESRecomp iog menu $A/t10/menu.txt gmcfg.ini &
+one x IllusionOfGaia GaiaSNESRecomp iog iog $A/win/run/iog.txt &
 wait

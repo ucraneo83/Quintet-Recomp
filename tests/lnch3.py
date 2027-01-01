@@ -1,6 +1,6 @@
 # the real launcher, off-screen, with a virtual controller attached: picture of its controller page
 import os,sys,shutil,subprocess,glob
-H=os.path.expanduser('~/quintet'); g,exe,tag=sys.argv[1],os.path.expanduser(sys.argv[2]),sys.argv[3]; bd,ex,rom={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us.sfc'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu.sfc'),'iog':('babel','babel-recomp','iog_us.sfc')}[g]
+H=os.path.expanduser('~/quintet'); g,exe,tag=sys.argv[1],os.path.expanduser(sys.argv[2]),sys.argv[3]; bd,ex,rom={'sb':('soulblazerecomp','SoulBlazerSNESRecomp','sb_us.sfc'),'tn':('tnrecomp','TerranigmaSNESRecomp','tn_eu.sfc'),'iog':('babel','GaiaSNESRecomp','iog_us.sfc')}[g]
 d=f'{H}/runs/lnch3_{g}_{tag}'; shutil.rmtree(d,ignore_errors=True); b=d+'/app'; os.makedirs(b+'/saves')
 for x in ('assets','mods','i18n'):
     if os.path.isdir(f'{H}/{bd}/build-rc/{x}'): shutil.copytree(f'{H}/{bd}/build-rc/{x}',f'{b}/{x}')
