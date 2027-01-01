@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 29, 0.2.0-rc29, 2026-12-31: Windows 03B1DCD8, Linux/Steam Deck E2519976
+    New: The CRT FILTER is gone. On a device with a touch screen (Steam Deck, touch PC) a MENU button stands at the top left: it opens and closes the settings menu by finger; CONTROLS, MENU BUTTON hides it, and a tap on its place shows it again for a few seconds. Stick: the direction you hold reaches 7 degrees further (5 before), so a trembling thumb changes it less often.
   Build 28, 0.2.0-rc28, 2026-12-31: Windows EA963FD5, Linux/Steam Deck 97B157DC
     New: A newer save is safe: after an older save state was loaded, closing the program wrote the older battery memory of that state over what had been saved in the game since. It does not any more. FAST FORWARD with Tab or R2 (both can be changed under CONTROLS): 2, 3, 4 times the speed or as fast as it goes, switched or held; the game itself computes the same, and it goes off when a state is loaded. Import recognises a save of ActRaiser too.
   Build 27, 0.2.0-rc27, 2026-12-31: Windows 8C1C6CC8, Linux/Steam Deck 8170697E
@@ -63,7 +65,7 @@ What you need
 
 Windows
   Unpack the zip, start TerranigmaSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
-  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

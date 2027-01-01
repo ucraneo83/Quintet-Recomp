@@ -1,4 +1,4 @@
-# Terranigma 0.2.0-rc28: what to test
+# Terranigma 0.2.0-rc29: what to test
 
 ## Please try
 
@@ -7,7 +7,6 @@
 1. The new colours: is every text on the start screen and in the settings menu easy to read, also on the marked row?
 1. Settings menu, ACCESSIBILITY, REDUCED FLASHING on: does the game still look right, and are large flashes calmer? (Do not test this if flashing pictures are a risk to you.)
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
-1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Only if you use a music pack: does every place play its track, do sound effects still play, and does the music change properly when you enter a house, a boss room or a story scene?
 1. Steam Deck: the picture must fill the whole screen, without black bars above and below.
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the settings menu, CONTROLS, STICK DEAD ZONE should say 30% unless you chose another value yourself.
@@ -28,7 +27,7 @@ If something is wrong, make a save state just before it and send the file from t
 - All 829 maps with an entrance visited at 60 pictures a second in 1280x800 widescreen and compared with an emulator at three moments: no crash. In 6 of 2487 comparisons one of the two had just gone through a door and the other had not.
 - The same 829 maps at the original 50 Hz: no crash, always the same map as the emulator, 1730 of 2487 pictures identical.
 - Save states loaded at 11 moments of a map change: no freeze.
-- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is refused on the start screen.
 

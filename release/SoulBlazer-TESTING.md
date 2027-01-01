@@ -1,4 +1,4 @@
-# Soul Blazer 1.2.0-rc33: what to test
+# Soul Blazer 1.2.0-rc34: what to test
 
 ## Please try
 
@@ -12,7 +12,6 @@
 1. Conversations: talk to people, turn the pages and answer questions with one button only, B or A. It must never start the same talk again by itself.
 1. GreenWood: say Yes to the dog who wants to take a walk with you, follow him and talk to him where he waits. B must turn every page to the end.
 1. Settings menu (Select + L3): try every page. Does each setting do what it says, and is it still set after a restart?
-1. CRT filter (settings menu, PICTURE): it needs OpenGL. If it says AFTER RESTART, start the game again; is the picture right then?
 1. Stick: walk, let go, walk again, in all directions. The hero must stop at once when you let go and never take a step you did not ask for. In the settings menu, CONTROLS, STICK DEAD ZONE should say 40% unless you chose another value yourself.
 1. Stick: push up and down without taking care to be exact. The hero must not turn to the side.
 1. Select + L3 opens the settings menu, Select + R the save states, Select + R3 rewinds.
@@ -44,7 +43,7 @@ If something is wrong, make a save state just before it and send the file from t
 - The hero moved towards and away from both side walls on all 69 scrolling maps: no crash. The edge of the picture rests in 114 of 138 cases (74 before the fixes); in the others clouds, mist, water or enemies move there. The first caves of the valley and the mountain also at 16:9.
 - The seven boss rooms, 27 seconds of fighting each: no difference in behaviour.
 - Save states loaded at 11 moments of a map change: no freeze.
-- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Nobody has played this build on Windows yet; reports are welcome.
+- Windows: the finished package was started and run by script on Windows 11, without a window and without sound. Reports are welcome.
 - Windows and Linux builds given the same input: identical pictures.
 - Zipped and unzipped ROM: identical pictures and memory on both. In a zip with several games the right one is found by its checksum; a zip without it is refused on the start screen.
 

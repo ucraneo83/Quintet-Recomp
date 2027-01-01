@@ -27,7 +27,7 @@ final class TouchPad extends View {
     private PadLayout place = new PadLayout(1, 1, false);
     private int held;
     private int stale;          /* held when the menu opened or closed: counts again only after the finger has left it */
-    private boolean menu, small, tapping, swapped;
+    private boolean menu, small, tapping, swapped, hidden;
     private int oneWay;         /* in the menu: the direction this touch of the cross stands for */
 
     TouchPad(Context c) {
@@ -69,6 +69,14 @@ final class TouchPad extends View {
         invalidate();
     }
 
+    /* the player has hidden MENU (settings menu, CONTROLS): a tap on its place, or in the top left corner, shows it for a few seconds */
+    void setHidden(boolean on) {
+        if (on == hidden) return;
+        stale |= held & MENU;
+        hidden = on;
+        invalidate();
+    }
+
     void release() { set(0); }
 
     private void lay() {
@@ -95,7 +103,7 @@ final class TouchPad extends View {
                         p.padR * .30f, (held & way[i]) != 0);
         }
         for (int i = 0; i < PadLayout.BITS.length; i++) {
-            if (p.r[i] == 0 || small && PadLayout.BITS[i] != MENU) continue;
+            if (p.r[i] == 0 || small && PadLayout.BITS[i] != MENU || hidden && PadLayout.BITS[i] == MENU) continue;
             String name = PadLayout.NAMES[i];
             disc(c, p.x[i], p.y[i], p.r[i], (held & PadLayout.BITS[i]) != 0);
             text.setTextSize(p.r[i] * (name.length() > 1 ? .46f : .75f));
@@ -114,6 +122,12 @@ final class TouchPad extends View {
         int action = e.getActionMasked(), up = -1, now = 0;
         if (action == MotionEvent.ACTION_DOWN) {
             oneWay = 0;
+            if (hidden && (place.at(e.getX(), e.getY()) == MENU || Math.max(e.getX(), e.getY()) < .13f * Math.min(getWidth(), getHeight()))) {
+                Game.nativeMenuPeek();
+                setHidden(false);
+                stale |= MENU;          /* this touch only shows it */
+                return true;
+            }
             tapping = menu && at(e.getX(), e.getY()) == 0 && Math.hypot(e.getX() - place.padX, e.getY() - place.padY) > place.padR;
             if (tapping) SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, e.getX(), e.getY(), false);
         }
@@ -129,6 +143,7 @@ final class TouchPad extends View {
         if (action == MotionEvent.ACTION_POINTER_UP) up = e.getActionIndex();
         for (int i = 0; i < e.getPointerCount(); i++)
             if (i != up) now |= at(e.getX(i), e.getY(i));
+        if (hidden) now &= ~MENU;
         stale &= now;
         set(now & ~stale);
         return true;

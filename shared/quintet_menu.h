@@ -69,8 +69,10 @@ void Qm_Install(const QmGame *game);
 void Qm_Frame(void);                 /* once per simulated frame */
 void Qm_Save(void);                  /* after the game changed one of its own settings */
 
-/* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
+/* The right end of the MENU button in dots of the screen, 0 where there is none (no touch screen, hidden, a phone with a controller or held upright). */
 int    Qm_MenuButtonRight(int w, int h);
+int    Qm_HudInset(int columns);      /* where the button lies on the picture's corner: how many of its columns, for a status line that stands there */
+int    Qm_PadRight(int w, int h);      /* only a phone with its buttons shown; MENU may be hidden */
 int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
 int    Qm_Fast(void);                /* fast forward: 0 off, 2, 3, 4 times, 99 as fast as it goes */
 void   Qm_FastKey(int pressed);      /* its key or button */
@@ -84,4 +86,9 @@ int  Qm_IsOpen(void);
 int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 void Qm_Event(const SDL_Event *ev, int pad_button);
 const uint32_t *Qm_Panel(int *w, int *h);
+/* The MENU button of a touch screen, top left (menu_button.h draws it; Android has its own). */
+const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size);
+int  Qm_ButtonPress(int x, int y, int w, int h);   /* 0 not on it, 1 dealt with, 2 open the menu */
+int  Qm_ButtonState(void);       /* 2 shown, 1 hidden but shown for a moment, 0 hidden */
+void Qm_ButtonPeek(void);
 int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */

@@ -5,10 +5,15 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds of 2026-12-31
-  SoulBlazer-Android.apk       build 33   CRC32 DA49DEEE
-  IllusionOfGaia-Android.apk   build 29   CRC32 64159C2F
-  Terranigma-Android.apk       build 28   CRC32 D96FDB48
+  SoulBlazer-Android.apk       build 34   CRC32 0200B444
+  IllusionOfGaia-Android.apk   build 30   CRC32 1F593863
+  Terranigma-Android.apk       build 29   CRC32 ADFAE79D
 New:
+  - CONTROLS, MENU BUTTON: HIDDEN takes the MENU button off the screen. A tap on its place, or in the top left corner,
+    shows it again for a few seconds; the phone's Back and, on a controller, Select + Start open the menu as well.
+  - Illusion of Gaia and Terranigma: the stick of a controller keeps its direction more steadily.
+  - The CRT filter is gone.
+New in the builds before (33, 29, 28):
   - A newer save is safe. Until now: after an older save state was loaded, leaving the app wrote the older save of that
     state over what you had saved in the game since.
   - Fast forward: the button >> on the screen, or R2 on a controller (it can be changed: CONTROLS, CONTROLLER). Under
@@ -94,9 +99,6 @@ Saves on another device
 Leaving the app
   Your place is kept when you leave the app, also when Android closes it meanwhile.
   Still save in the game as usual.
-
-Known
-  Soul Blazer and Terranigma have no CRT filter on Android.
 
 Please try
   1. The start screen, choosing the ROM   2. Speed and sound   3. A controller, and changing one button

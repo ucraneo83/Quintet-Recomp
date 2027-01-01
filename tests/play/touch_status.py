@@ -5,7 +5,7 @@ The letters must stay clear of the circles: LOOK at the picture."""
 import sys,shutil
 from play import *
 from PIL import Image,ImageDraw
-out,g=sys.argv[1:3]; opt=sys.argv[3].replace(',','\n')+'\n' if len(sys.argv)>3 else ''; os.environ['QM_TOUCH']='1'
+out,g=sys.argv[1:3]; opt=sys.argv[3].replace(',','\n')+'\n' if len(sys.argv)>3 else ''; os.environ['QM_TOUCH']='2'
 ST=dict(sb=('full_port','leg_castle1'),iog=('g_full_port','leg_lance'),tn=('t_full_port','leg_ratree1'))[g]; W=[(2340,1080),(1920,1080),(2400,1080)]; NAME=('AUTO','4:3','16:9','16:10','21:9'); P=[]
 def pad(w,h):
     u=h; side=max((w-h/.75)/2,0); k=min(max(side,.41*u)-.02*u,.42*u); c=max(side,k+.02*u); i=(c-k)/2; l=i+.075*u; s=l+.164*u; row=.211*u

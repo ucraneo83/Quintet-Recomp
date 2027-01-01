@@ -21,6 +21,15 @@ JNIEXPORT jint JNICALL Java_io_github_ucraneo83_quintet_Game_nativeState(JNIEnv 
   (void)env; (void)cls;
   return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
 }
+/* The player can hide MENU (CONTROLS, MENU BUTTON); a tap on its place brings it back for a few seconds. */
+JNIEXPORT jboolean JNICALL Java_io_github_ucraneo83_quintet_Game_nativeMenuShown(JNIEnv *env, jclass cls) {
+  (void)env; (void)cls;
+  return Qm_ButtonState() != 0;
+}
+JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativeMenuPeek(JNIEnv *env, jclass cls) {
+  (void)env; (void)cls;
+  Qm_ButtonPeek();
+}
 /* Fast forward's button on the screen: it may come down and up between two pictures, so the presses are counted. */
 static atomic_int s_fast_presses, s_fast_down;
 int Qm_AndroidFast(int *presses) { *presses = atomic_load(&s_fast_presses); return atomic_load(&s_fast_down); }

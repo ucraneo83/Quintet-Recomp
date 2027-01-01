@@ -21,6 +21,7 @@ if what in('both','walk'):
     elif g=='iog': from iog import IOG as C
     else: from tn import TN as C
     s=C(p); W=json.load(open(WF)) if os.path.exists(WF) else {}
+    seen={}
     for n in names:
         if n in W: continue
         w=[]
@@ -30,6 +31,9 @@ if what in('both','walk'):
                 if hasattr(s,'bad'): s.bad.clear()
                 R=[tuple(map(int,q)) for q in s.reach()]; X=[q[0] for q in R]; x=(min if left else max)(X)
                 if left and max(X)-min(X)<17: print(n,'one screen wide, left out'); break          # nothing to scroll
+                k=(getattr(s,'map',None),min(X),max(X))
+                if left and k[0] is not None and k in seen: print(n,'the same stretch as',seen[k]); break
+                if left: seen[k]=n
                 q=min((q for q in R if q[0]==x),key=lambda q:abs(q[1]-s.pos[1])); a=s.pos; s.go(q); w.append([[int(b),int(k)] for b,k in p.hist if isinstance(b,(int,np.integer))]); print(n,'left' if left else 'right',a,'->',q,'now',s.pos,p.f-f,'frames',flush=True)
             except Exception as e: print(n,'no walk',repr(e)[:90],flush=True); w.append([])
         W[n]=w; json.dump(W,open(WF,'w'))

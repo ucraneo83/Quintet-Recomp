@@ -378,3 +378,12 @@ All from the maintainer's play on a phone with rc32:
 - Save states both ways: states made by the Android apps (emulator) load and play on in the Linux programs, all three games.
 - Seen once in the Android emulator, not repeated in 27 starts: Gaia's app was not in front after a start, no crash in the log.
 - Import: the longest game name counts (ActRaiser 2 is not ActRaiser), ActRaiser's saves are recognised.
+
+## Release rc37 (Soul Blazer build 34, Illusion of Gaia build 30, Terranigma build 29)
+- **CRT FILTER gone** (the maintainer, 2026-12-31): the line, its page, the shader files, the licence file and the credit. A choice of it in `config.ini` is dropped.
+- **MENU button on every touch device** (the maintainer, 2026-12-31): at the top left of the window, over the picture, as the Android app has it. `shared/menu_button.h` draws it for SDL's renderer and for OpenGL, `Qm_Button` and `Qm_ButtonPress` in the menu say what and where. A Steam Deck counts as a touch device by itself (Gaming Mode may send a touch as a mouse click); elsewhere Windows or SDL is asked. CONTROLS, MENU BUTTON: SHOWN / HIDDEN, also on Android; hidden, a tap on its place shows it for four seconds.
+- Found on the way: on a Steam Deck the button would have covered Gaia's first life points and the start of Soul Blazer's status line. Both start to the right of it now (`Qm_HudInset`, `PpuSetWidescreenHudLeftInset`), messages too; hidden, they go back to the edge. Terranigma's has room.
+- Stick in Gaia and Terranigma: the held direction reaches 7 degrees further (5 before). `stick6.py`: diagonals missed 2.3 % (1.7 %), straight walks wrong 0.1 % (0.2 %); a thumb trembling by 6 degrees on an edge no longer changes it (26 changes in two seconds before).
+- Gaia: Spanish words for fast forward and the new line.
+- Test: `tests/menu_button.py` (clicks on the window of the finished program, both presenters). Not covered: a finger on a real Steam Deck or touch PC.
+- Gaia, the sides of the wide picture at every saved place of the playthrough (`play/ends.py iog 1`; before: 14 places): 41 can scroll, the others are one screen wide. Left end, right end and the way there, looked at in 16:9: no fault. In nine places a picture of an end is black, because the hero reached a door there. 16:10 was compared by the program, not looked at one by one. Viper's room shows the next room on the right, as the original does a few steps later.

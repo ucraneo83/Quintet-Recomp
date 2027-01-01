@@ -60,6 +60,8 @@ public class Game extends SDLActivity {
     static native int nativeState(boolean controller);          // 0 not running yet, 1 game, 2 settings menu, 3 the same and B accepts
     static native void nativeButtons(int pad);
     static native void nativeFast(boolean down);
+    static native boolean nativeMenuShown();
+    static native void nativeMenuPeek();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchPad pad;
     private final Runnable watch = new Runnable() {
@@ -68,6 +70,7 @@ public class Game extends SDLActivity {
             pad.setMenu(now >= 2);
             pad.setSwapped(now == 3);
             pad.setSmall(controller());
+            if (now != 0) pad.setHidden(!nativeMenuShown());
             pad.show(now != 0);
             handler.postDelayed(this, 200);
         }

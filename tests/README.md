@@ -40,6 +40,7 @@ Good places to start:
 | `fast.py` | fast forward in the finished program: every speed, toggle and hold, key and pretend controller, off after a state, pictures of the pages |
 | `play/oldstate.py` | an older save state must never cost a newer save made in the game |
 | `save_files.py` | the export and import of saves by itself: real, foreign, damaged ones (seconds, no game runs) |
+| `menu_button.py` | the MENU button for touch screens in the finished program: clicks open and close, hidden and back, every shape, no touch screen; an old choice of the CRT filter is dropped (`GL=1`: through OpenGL) |
 | `save_pages.py` | the pages EXPORT / IMPORT SAVES in the finished program, with pictures and a look at the files |
 | `play/transit.py` | Soul Blazer: after doors, dreams and rescues the video memory must hold the map the game has in its memory |
 | `play/shapes_menu.py` | every shape on a phone, the Steam Deck and a PC, with the settings menu open and in play: is a dot as wide as it should be? |

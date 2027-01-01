@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  Build 34, 1.2.0-rc34, 2026-12-31: Windows 77250F74, Linux/Steam Deck B9525C03
+    New: The CRT FILTER is gone. On a device with a touch screen (Steam Deck, touch PC) a MENU button stands at the top left: it opens and closes the settings menu by finger; CONTROLS, MENU BUTTON hides it, and a tap on its place shows it again for a few seconds.
   Build 33, 1.2.0-rc33, 2026-12-31: Windows 8AD469B7, Linux/Steam Deck 3A77A53C
     New: A newer save is safe: after an older save state was loaded, closing the program wrote the older battery memory of that state over what had been saved in the game since. It does not any more. FAST FORWARD with Tab or R2 (both can be changed under CONTROLS): 2, 3, 4 times the speed or as fast as it goes, switched or held; the game itself computes the same, and it goes off when a state is loaded. Import recognises a save of ActRaiser too.
   Build 32, 1.2.0-rc32, 2026-12-31: Windows 704EB4E2, Linux/Steam Deck C4309007
@@ -73,7 +75,7 @@ What you need
 
 Windows
   Unpack the zip, start SoulBlazerSNESRecomp.exe, choose CHOOSE ROM once, press PLAY.
-  This Windows version opens on Windows 11 (launch check only); nobody has played it there yet.
+  This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
   1. Desktop Mode: unpack the archive into your home folder and put the ROM next to it.

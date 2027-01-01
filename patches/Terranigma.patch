@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 380b811..efb21c5 100644
+index 380b811..4e7c13a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -64,14 +64,34 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
+@@ -64,14 +64,27 @@ set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
      "Mod package loader + trusted plugins (required for every title)" FORCE)
  include(${SNESRECOMP_ROOT}/runner/runner.cmake)
  
@@ -28,17 +28,10 @@ index 380b811..efb21c5 100644
 +else()
 +    add_executable(TerranigmaSNESRecomp ${QUINTET_SOURCES})
 +endif()
-+
-+# CRT filter for the OpenGL presenter (GPL-3.0, from Gunman's Proof Recomp by way of soulblazerecomp; see the
-+# head of each file), staged where the settings menu and the launcher's list look for it.
-+add_custom_command(TARGET TerranigmaSNESRecomp POST_BUILD
-+    COMMAND ${CMAKE_COMMAND} -E copy_directory
-+            ${CMAKE_SOURCE_DIR}/shaders
-+            $<TARGET_FILE_DIR:TerranigmaSNESRecomp>/assets/shaders)
  
  # ROM identity. rom_identity.txt is the one place the digests live: the build
  # turns it into snesrecomp_rom_identity.h (SNESRECOMP_ROM_EXPECTED_SHA256 and
-@@ -116,6 +136,7 @@ target_include_directories(TerranigmaSNESRecomp PRIVATE
+@@ -116,6 +129,7 @@ target_include_directories(TerranigmaSNESRecomp PRIVATE
  )
  target_link_libraries(TerranigmaSNESRecomp PRIVATE ${SNESRECOMP_RUNNER_LIBRARIES})
  target_compile_definitions(TerranigmaSNESRecomp PRIVATE
@@ -46,7 +39,7 @@ index 380b811..efb21c5 100644
      SNES_GAME_VERSION="${SNESRECOMP_BUILD_VERSION}"
      SNES_GAME_TITLE="Terranigma"
  )
-@@ -148,15 +169,20 @@ include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
+@@ -148,15 +162,20 @@ include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
  # shows assets/img/boxart.tga by default. EXISTS-guarded in recomp_ui.cmake,
  # so this configures cleanly before any art is fetched.
  recomp_target_launcher_ui(TerranigmaSNESRecomp CONSOLE snes
@@ -71,12 +64,12 @@ index 380b811..efb21c5 100644
      ${SNESRECOMP_ROOT}/host
      ${RECOMP_UI_ROOT}/src)
 diff --git a/VERSION b/VERSION
-index 6e8bf73..68a325d 100644
+index 6e8bf73..21c23f8 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+0.2.0-rc28
++0.2.0-rc29
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -175,254 +168,6 @@ index e25dbf9..966b39c 100644
  # (snesrecomp/docs/MOD_PACKAGES.md). Stable across revisions on purpose.
 -game_id         = terranigma-deu
 +game_id         = terranigma-eur
-diff --git a/shaders/_passes/crt-1-beam.glsl b/shaders/_passes/crt-1-beam.glsl
-new file mode 100644
-index 0000000..00fbd47
---- /dev/null
-+++ b/shaders/_passes/crt-1-beam.glsl
-@@ -0,0 +1,40 @@
-+// Gunman's Proof Recomp: CRT shader, pass 1 of 4.
-+// Converts to linear light and applies optional horizontal beam softness at
-+// source resolution. Original work for this project (GPL-3.0); the structure
-+// (linear light -> beam -> glow -> mask) follows the general approach of
-+// high-end CRT shaders, but none of their code is used here.
-+
-+#pragma parameter BEAM_H "Horizontal beam softness (source px)" 0.20 0.15 1.2 0.05
-+#pragma parameter IN_GAMMA "CRT input gamma" 2.4 1.8 3.0 0.05
-+
-+#ifdef VERTEX
-+in vec2 VertexCoord;
-+in vec2 TexCoord;
-+out vec2 vTexCoord;
-+void main() {
-+    vTexCoord = TexCoord;
-+    gl_Position = vec4(VertexCoord * 2.0 - 1.0, 0.0, 1.0);
-+}
-+#endif
-+
-+#ifdef FRAGMENT
-+uniform sampler2D Texture;
-+uniform vec2 InputSize;
-+uniform float BEAM_H;
-+uniform float IN_GAMMA;
-+in vec2 vTexCoord;
-+out vec4 FragColor;
-+
-+void main() {
-+    vec2 px = vec2(1.0 / InputSize.x, 0.0);
-+    float inv = 1.0 / (2.0 * BEAM_H * BEAM_H);
-+    vec3 acc = vec3(0.0);
-+    float wsum = 0.0;
-+    for (int i = -2; i <= 2; i++) {
-+        float w = exp(-float(i * i) * inv);
-+        acc += pow(texture(Texture, vTexCoord + px * float(i)).rgb, vec3(IN_GAMMA)) * w;
-+        wsum += w;
-+    }
-+    FragColor = vec4(acc / wsum, 1.0);
-+}
-+#endif
-diff --git a/shaders/_passes/crt-2-glow-h.glsl b/shaders/_passes/crt-2-glow-h.glsl
-new file mode 100644
-index 0000000..935f4d6
---- /dev/null
-+++ b/shaders/_passes/crt-2-glow-h.glsl
-@@ -0,0 +1,33 @@
-+// Gunman's Proof Recomp: CRT shader, pass 2 of 4 - glow, horizontal.
-+// Original work for this project (GPL-3.0).
-+
-+#ifdef VERTEX
-+in vec2 VertexCoord;
-+in vec2 TexCoord;
-+out vec2 vTexCoord;
-+void main() {
-+    vTexCoord = TexCoord;
-+    gl_Position = vec4(VertexCoord * 2.0 - 1.0, 0.0, 1.0);
-+}
-+#endif
-+
-+#ifdef FRAGMENT
-+uniform sampler2D Texture;
-+uniform vec2 InputSize;
-+in vec2 vTexCoord;
-+out vec4 FragColor;
-+
-+void main() {
-+    // Renders at half resolution; each tap is 2 source pixels. A tight
-+    // kernel (sigma ~1.2 taps) keeps the glow close to the bright pixel.
-+    float step_x = 2.0 / InputSize.x;
-+    vec3 acc = vec3(0.0);
-+    float wsum = 0.0;
-+    for (int i = -3; i <= 3; i++) {
-+        float w = exp(-float(i * i) / 2.9);
-+        acc += texture(Texture, vTexCoord + vec2(step_x * float(i), 0.0)).rgb * w;
-+        wsum += w;
-+    }
-+    FragColor = vec4(acc / wsum, 1.0);
-+}
-+#endif
-diff --git a/shaders/_passes/crt-3-glow-v.glsl b/shaders/_passes/crt-3-glow-v.glsl
-new file mode 100644
-index 0000000..02e4be7
---- /dev/null
-+++ b/shaders/_passes/crt-3-glow-v.glsl
-@@ -0,0 +1,31 @@
-+// Gunman's Proof Recomp: CRT shader, pass 3 of 4 - glow, vertical.
-+// Original work for this project (GPL-3.0).
-+
-+#ifdef VERTEX
-+in vec2 VertexCoord;
-+in vec2 TexCoord;
-+out vec2 vTexCoord;
-+void main() {
-+    vTexCoord = TexCoord;
-+    gl_Position = vec4(VertexCoord * 2.0 - 1.0, 0.0, 1.0);
-+}
-+#endif
-+
-+#ifdef FRAGMENT
-+uniform sampler2D Texture;
-+uniform vec2 InputSize;
-+in vec2 vTexCoord;
-+out vec4 FragColor;
-+
-+void main() {
-+    float step_y = 1.0 / InputSize.y;
-+    vec3 acc = vec3(0.0);
-+    float wsum = 0.0;
-+    for (int i = -3; i <= 3; i++) {
-+        float w = exp(-float(i * i) / 2.9);
-+        acc += texture(Texture, vTexCoord + vec2(0.0, step_y * float(i))).rgb * w;
-+        wsum += w;
-+    }
-+    FragColor = vec4(acc / wsum, 1.0);
-+}
-+#endif
-diff --git a/shaders/_passes/crt-4-display.glsl b/shaders/_passes/crt-4-display.glsl
-new file mode 100644
-index 0000000..67b2077
---- /dev/null
-+++ b/shaders/_passes/crt-4-display.glsl
-@@ -0,0 +1,90 @@
-+// Gunman's Proof Recomp: CRT shader, pass 4 of 4 - the display.
-+// Sharp pixel scaling, brightness-dependent scanline beam between the two
-+// nearest source lines, optional glow, aperture-grille mask, display gamma.
-+// Every look-defining value is a parameter the in-game CRT menu drives.
-+// Original work for this project (GPL-3.0).
-+
-+#pragma parameter SCAN "Scanline strength" 0.70 0.0 1.0 0.05
-+#pragma parameter BEAM_MIN "Beam width, dark pixels" 0.27 0.10 0.60 0.01
-+#pragma parameter BEAM_MAX "Beam width, bright pixels" 0.42 0.10 0.80 0.01
-+#pragma parameter BLOOM "Glow amount" 0.03 0.0 0.5 0.01
-+#pragma parameter MASK "Phosphor mask strength" 0.25 0.0 1.0 0.05
-+#pragma parameter GAIN "Brightness" 1.10 0.5 1.6 0.01
-+#pragma parameter OUT_GAMMA "Display gamma" 2.2 1.8 3.0 0.05
-+
-+#ifdef VERTEX
-+in vec2 VertexCoord;
-+in vec2 TexCoord;
-+out vec2 vTexCoord;
-+void main() {
-+    vTexCoord = TexCoord;
-+    gl_Position = vec4(VertexCoord * 2.0 - 1.0, 0.0, 1.0);
-+}
-+#endif
-+
-+#ifdef FRAGMENT
-+uniform sampler2D Texture;          // pass 3: glow
-+uniform sampler2D Pass1Texture;     // pass 1: linear-light picture
-+uniform vec2 Pass1InputSize;
-+uniform vec2 OutputSize;
-+uniform float SCAN;
-+uniform float BEAM_MIN;
-+uniform float BEAM_MAX;
-+uniform float BLOOM;
-+uniform float MASK;
-+uniform float GAIN;
-+uniform float OUT_GAMMA;
-+in vec2 vTexCoord;
-+out vec4 FragColor;
-+
-+// Sharp-bilinear horizontal coordinate: pixels stay crisp, only the seam
-+// between two source pixels is antialiased over about one output pixel.
-+float sharp_x(float u, float kx) {
-+    float i = floor(u);
-+    float d = (u - i) - 0.5;
-+    float range = 0.5 - 0.5 / max(kx, 1.0);
-+    return (i + (d - clamp(d, -range, range)) * max(kx, 1.0) + 0.5) / Pass1InputSize.x;
-+}
-+
-+void main() {
-+    vec2 src = Pass1InputSize;
-+    float kx_scale = OutputSize.x / src.x;
-+    float ky_scale = OutputSize.y / src.y;
-+    float x = sharp_x(vTexCoord.x * src.x, kx_scale);
-+
-+    float ypos = vTexCoord.y * src.y - 0.5;
-+    float y0 = floor(ypos);
-+    float f = ypos - y0;                               // 0 on line y0, 1 on y0+1
-+    vec3 c0 = texture(Pass1Texture, vec2(x, (y0 + 0.5) / src.y)).rgb;
-+    vec3 c1 = texture(Pass1Texture, vec2(x, (y0 + 1.5) / src.y)).rgb;
-+
-+    // Scanline beam: brighter pixels fatten the beam so highlights fill the
-+    // gap between lines, like a real tube.
-+    vec3 s0 = mix(vec3(BEAM_MIN), vec3(BEAM_MAX), clamp(c0, 0.0, 1.0));
-+    vec3 s1 = mix(vec3(BEAM_MIN), vec3(BEAM_MAX), clamp(c1, 0.0, 1.0));
-+    vec3 w0 = exp(-(f * f) / (2.0 * s0 * s0));
-+    vec3 w1 = exp(-((1.0 - f) * (1.0 - f)) / (2.0 * s1 * s1));
-+    vec3 beam = c0 * w0 + c1 * w1;
-+
-+    // Without the beam: plain hard-edged lines (no vertical smearing).
-+    float aa = 0.5 / max(ky_scale, 1.0);
-+    vec3 plain = mix(c0, c1, smoothstep(0.5 - aa, 0.5 + aa, f));
-+
-+    // Scanline gaps only read cleanly with >= ~3 output pixels per line.
-+    float k = clamp((ky_scale - 1.6) / 1.6, 0.0, 1.0) * SCAN;
-+    vec3 col = mix(plain, beam * 1.15, k) * GAIN;
-+
-+    // Aperture grille, energy-preserving, faded out when too coarse.
-+    float km = clamp((kx_scale - 1.8) / 2.0, 0.0, 1.0) * MASK;
-+    float ph = mod(floor(gl_FragCoord.x), 3.0);
-+    vec3 m = vec3(1.0 - km);
-+    m[int(ph)] = 1.0;
-+    m /= (1.0 - km) * 2.0 / 3.0 + 1.0 / 3.0;
-+    col *= m;
-+
-+    // Glow: light scattered in the glass, not affected by the mask.
-+    col += texture(Texture, vTexCoord).rgb * BLOOM;
-+
-+    FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / OUT_GAMMA)), 1.0);
-+}
-+#endif
-diff --git a/shaders/crt.glslp b/shaders/crt.glslp
-new file mode 100644
-index 0000000..3bc1752
---- /dev/null
-+++ b/shaders/crt.glslp
-@@ -0,0 +1,24 @@
-+shaders = 4
-+shader0 = _passes/crt-1-beam.glsl
-+filter_linear0 = false
-+scale_type0 = source
-+scale0 = 1.0
-+float_framebuffer0 = true
-+wrap_mode0 = clamp_to_edge
-+shader1 = _passes/crt-2-glow-h.glsl
-+filter_linear1 = true
-+scale_type1 = source
-+scale1 = 0.5
-+float_framebuffer1 = true
-+wrap_mode1 = clamp_to_edge
-+shader2 = _passes/crt-3-glow-v.glsl
-+filter_linear2 = true
-+scale_type2 = source
-+scale2 = 1.0
-+float_framebuffer2 = true
-+wrap_mode2 = clamp_to_edge
-+shader3 = _passes/crt-4-display.glsl
-+filter_linear3 = true
-+scale_type3 = viewport
-+scale3 = 1.0
-+wrap_mode3 = clamp_to_edge
 diff --git a/src/game_rtl.c b/src/game_rtl.c
 index 497518b..cc9525d 100644
 --- a/src/game_rtl.c
@@ -493,7 +238,7 @@ index 497518b..cc9525d 100644
      .snapshot_preflight = &snes_beam_frame_driver_state_preflight,
  };
 diff --git a/src/main.c b/src/main.c
-index a39224d..b6e6874 100644
+index a39224d..49553f8 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -25,9 +25,22 @@
@@ -662,7 +407,7 @@ index a39224d..b6e6874 100644
 +    .start_screen = Terra_StartScreen, .start_skipped = Terra_StartSkipped,
 +    .menu_event = Qm_Event,
 +    .menu_panel = Qm_Panel,
-+    .menu_room = Qm_Room,
++    .menu_room = Qm_Room, .menu_button = Qm_Button, .menu_button_press = Qm_ButtonPress,
 +    .fast_forward = Qm_Fast, .fast_key = Qm_FastKey,
      /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
       * title without one. The path is exe-relative. */
@@ -677,10 +422,10 @@ index a39224d..b6e6874 100644
  }
 diff --git a/src/quintet_android.c b/src/quintet_android.c
 new file mode 100755
-index 0000000..d5c989e
+index 0000000..a2bd2a0
 --- /dev/null
 +++ b/src/quintet_android.c
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,78 @@
 +/* The game's side of the Android app (android/): what the on-screen pad presses, and whether the settings menu is open.
 + * The pad itself is TouchPad.java. */
 +#ifdef __ANDROID__
@@ -703,6 +448,15 @@ index 0000000..d5c989e
 +  atomic_store(&s_touch, !controller);
 +  (void)env; (void)cls;
 +  return !atomic_load(&s_frames) ? 0 : !Qm_IsOpen() ? 1 : Qm_LowerAccepts() ? 2 : 3;
++}
++/* The player can hide MENU (CONTROLS, MENU BUTTON); a tap on its place brings it back for a few seconds. */
++JNIEXPORT jboolean JNICALL Java_io_github_ucraneo83_quintet_Game_nativeMenuShown(JNIEnv *env, jclass cls) {
++  (void)env; (void)cls;
++  return Qm_ButtonState() != 0;
++}
++JNIEXPORT void JNICALL Java_io_github_ucraneo83_quintet_Game_nativeMenuPeek(JNIEnv *env, jclass cls) {
++  (void)env; (void)cls;
++  Qm_ButtonPeek();
 +}
 +/* Fast forward's button on the screen: it may come down and up between two pictures, so the presses are counted. */
 +static atomic_int s_fast_presses, s_fast_down;
@@ -752,10 +506,10 @@ index 0000000..d5c989e
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..5ccd36f
+index 0000000..491bd1a
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1383 @@
+@@ -0,0 +1,1433 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -765,6 +519,7 @@ index 0000000..5ccd36f
 +#include "quintet_menu.h"
 +
 +#include <ctype.h>
++#include <math.h>
 +#include <stdlib.h>
 +#include <string.h>
 +#include <sys/stat.h>
@@ -842,30 +597,37 @@ index 0000000..5ccd36f
 + * (a single flash passes, as a cut does); 6 also softens single flashes and fades. */
 +static void FlashApply(void) { if (G && G->flash_set) G->flash_set(!g_flash ? 0 : g_flashmax ? 6 : 12); }
 +
-+/* CRT filter (GLSL preset assets/shaders/crt.glslp): percentages pushed to the shader as parameters. */
-+static const char kCrtPath[] = "assets/shaders/crt.glslp";
-+static int g_crt[5] = { 70, 10, 10, 25, 110 };
-+static const int kCrtDefault[5] = { 70, 10, 10, 25, 110 };
-+static const char *const kCrtKey[5] = { "crtscan", "crtblur", "crtglow", "crtmask", "crtbright" };
-+
-+static int CrtWanted(void) { const char *p = snesrecomp_get_shader(); return p && p[0]; }
-+static void CrtApply(void) {
-+  snesrecomp_set_shader_param("SCAN", g_crt[0] / 100.0f);
-+  snesrecomp_set_shader_param("BEAM_H", 0.20f + 0.70f * g_crt[1] / 100.0f);
-+  snesrecomp_set_shader_param("BLOOM", 0.30f * g_crt[2] / 100.0f);
-+  snesrecomp_set_shader_param("MASK", g_crt[3] / 100.0f);
-+  snesrecomp_set_shader_param("GAIN", g_crt[4] / 100.0f);
-+}
-+/* Only the OpenGL presenter runs filters. With another one the filter is stored together with the wish for
-+ * OpenGL, and both count from the next start on. */
-+static void CrtToggle(void) {
-+  const int on = !CrtWanted();
-+#ifdef __ANDROID__
-+  if (on && !snesrecomp_shader_supported()) return;     /* this build draws without filters */
++/* The MENU button of a touch screen (the maintainer, 2026-12-31: top left at all times on every touch device, and a way to hide
++ * it). Android's is TouchPad.java; this one is put on the window by menu_button.h. */
++static int g_button = 1;
++#ifdef _WIN32
++__declspec(dllimport) int __stdcall GetSystemMetrics(int);
 +#endif
-+  snesrecomp_set_shader(on ? kCrtPath : "");
-+  if (on && !snesrecomp_shader_supported()) snesrecomp_want_opengl();
++static uint32_t g_peek;                     /* hidden: a tap on its place shows it until then */
++static int HasTouch(void) {
++#ifdef __ANDROID__
++  return 1;
++#else
++  static int known = -1;
++  const char *test = getenv("QM_TOUCH"), *deck = getenv("SteamDeck");
++  if (test) return *test == '1' || *test == '2';
++  if (known > 0) return 1;
++  if (deck && *deck == '1') known = 1;      /* its touches may arrive as clicks of a mouse */
++#ifdef _WIN32
++  else if (known < 0) { const int d = GetSystemMetrics(94 /* SM_DIGITIZER */); known = (d & 0x80) && (d & 3); }   /* ready, and a touch screen, not only a pen */
++#elif SNESRECOMP_SDL3
++  else { int n = 0; SDL_TouchID *all = SDL_GetTouchDevices(&n); SDL_free(all); known = n > 0; }
++#else
++  else known = SDL_GetNumTouchDevices() > 0;
++#endif
++  return known;
++#endif
 +}
++/* 2 shown, 1 hidden but shown for the moment, 0 hidden */
++int Qm_ButtonState(void) {
++  return g_button ? 2 : g_peek && (int32_t)(g_peek - SDL_GetTicks()) > 0;
++}
++void Qm_ButtonPeek(void) { g_peek = (SDL_GetTicks() + 4000) | 1; }
 +
 +static void IniPath(char *out, size_t n) {
 +  const char *c = snesrecomp_desktop_config_path();
@@ -883,8 +645,7 @@ index 0000000..5ccd36f
 +  IniPath(path, sizeof path);
 +  FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
 +  if (!f) return;
-+  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\nfasthold=%d\nfastspeed=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax, g_fasthold, g_fastspeed);
-+  for (int i = 0; i < 5; i++) fprintf(f, "%s=%d\n", kCrtKey[i], g_crt[i]);
++  fprintf(f, "aspect=%d\nfps=%d\ndeadzone=%d\ndzbase=%d\nflash=%d\nflashmax=%d\nfasthold=%d\nfastspeed=%d\nmenubutton=%d\n", g_shape, g_fps, g_deadzone, g_dzbase, g_flash, g_flashmax, g_fasthold, g_fastspeed, g_button);
 +  if (G->ini_write) G->ini_write(f);
 +  SafeClose(f, tmp, path);
 +}
@@ -914,18 +675,17 @@ index 0000000..5ccd36f
 +    else if (!strcmp(k, "fastspeed")) g_fastspeed = Clampi(v, 0, 3);
 +    else if (!strcmp(k, "deadzone")) g_deadzone = Clampi(v, 0, 60);
 +    else if (!strcmp(k, "dzbase")) g_dzbase = Clampi(v, 0, 100);
-+    else if (G->ini_key && G->ini_key(k, v)) { }
-+    else for (int i = 0; i < 5; i++) if (!strcmp(k, kCrtKey[i])) g_crt[i] = Clampi(v, i == 4 ? 70 : 0, i == 4 ? 150 : 100);
++    else if (!strcmp(k, "menubutton")) g_button = v != 0;
++    else if (G->ini_key) G->ini_key(k, v);
 +  }
 +  if (f) fclose(f);
 +  if (G->shape_rules) WideSet(g_shape != kQmShape_4x3);
 +  if (g_fps) snes_osd_set_fps_visible(1);
 +  if (g_flash) FlashApply();
 +  FastLoad();
-+  /* Early Soul Blazer builds shipped crt-fast and crt-accurate; they are one preset now. */
++  /* Builds up to rc36 had a CRT filter. It is gone (the maintainer, 2026-12-31); a choice of it kept in config.ini is dropped. */
 +  const char *sh = snesrecomp_get_shader();
-+  if (sh && (strstr(sh, "crt-fast") || strstr(sh, "crt-accurate"))) snesrecomp_set_shader(kCrtPath);
-+  CrtApply();
++  if (sh && strstr(sh, "shaders/crt")) snesrecomp_set_shader("");
 +}
 +
 +void Qm_Install(const QmGame *game) { G = game; Pal = game && game->palette ? game->palette : &kColours; }
@@ -997,9 +757,9 @@ index 0000000..5ccd36f
 +  for (int i = 0; i < SDL_NumJoysticks() && !pad; i++) pad = SDL_IsGameController(i);
 +#endif
 +#ifdef __ANDROID__
-+  const char *s = pad ? "Menu: hold Select + Start" : "Menu: the MENU button";
++  const char *s = pad ? "Menu: hold Select + Start" : Qm_ButtonState() ? "Menu: the MENU button" : "Menu: the Back button";
 +#else
-+  const char *s = pad ? "Menu: hold Select + Start" : "Menu: Esc";
++  const char *s = pad ? "Menu: hold Select + Start" : HasTouch() && Qm_ButtonState() ? "Menu: the MENU button" : "Menu: Esc";
 +#endif
 +  const char *own = G && G->translate ? G->translate(s) : NULL;
 +  snes_osd_push(own ? own : s, 6000);
@@ -1043,19 +803,39 @@ index 0000000..5ccd36f
 +static int s_upright;
 +int Qm_Upright(int w, int h) { return s_upright = w > 0 && h > 0 && w * 100 < h * 115; }
 +int Qm_ShapeNow(void) { return s_upright ? kQmShape_4x3 : Qm_Shape(); }
-+/* As PadLayout.java places it. QM_TOUCH=1: for tests without a phone. */
-+int Qm_MenuButtonRight(int w, int h) {
++/* On a phone with its buttons shown: the right end of MENU's place, whether MENU is hidden or not (PadLayout.java). QM_TOUCH=2: for tests without a phone. */
++int Qm_PadRight(int w, int h) {
 +#ifdef __ANDROID__
 +  int Qm_AndroidTouch(void);
 +  const int touch = Qm_AndroidTouch();
 +#else
-+  static int touch = -1;
-+  if (touch < 0) touch = getenv("QM_TOUCH") != NULL;
++  const char *test = getenv("QM_TOUCH");
++  const int touch = test && *test == '2';
 +#endif
 +  if (!touch || w < h * 1.15) return 0;
 +  const double side = w * 3.0 > h * 4.0 ? (w - h / .75) / 2 : 0, k = (side > .41 * h ? side : .41 * h) - .02 * h, n = k < .42 * h ? k : .42 * h;
 +  const double c = side > n + .02 * h ? side : n + .02 * h;
 +  return (int)((c - n) / 2 + .122 * h + .5);
++}
++int Qm_MenuButtonRight(int w, int h) {
++  const int phone = Qm_PadRight(w, h);
++  if (!g_button) return 0;
++#ifndef __ANDROID__
++  if (!phone && HasTouch() && w > 0 && h > 0) return (int)(.122 * (w < h ? w : h) + .5);      /* as Qm_Button places it */
++#endif
++  return phone;
++}
++/* For the picture as it lay in the window the last time. */
++extern SDL_Rect g_picture_rect;
++int Qm_HudInset(int columns) {
++  int w = 0, h = 0;
++  const SDL_Rect r = g_picture_rect;
++  if (r.w <= 0 || r.h <= 0) return 0;
++  w = 2 * r.x + r.w; h = 2 * r.y + r.h;                       /* it stands in the middle */
++  const int right = Qm_MenuButtonRight(w, h);
++  if (!right || right <= r.x || right <= r.y) return 0;
++  const int c = ((right - r.x) * columns + r.w - 1) / r.w;
++  return c > 60 ? 60 : c;
 +}
 +double Qm_ShapeAspect(void) {
 +  static const double a[kQmShape_Count] = { 0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 21.0 / 9.0 };
@@ -1268,7 +1048,7 @@ index 0000000..5ccd36f
 +
 +/* ── Menu state ──────────────────────────────────────────────────────────── */
 +
-+enum { SCR_MAIN, SCR_PICTURE, SCR_CRT, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_STATES, SCR_N };
++enum { SCR_MAIN, SCR_PICTURE, SCR_WIDE, SCR_CONTROLS, SCR_GAME, SCR_KEYS, SCR_PADS, SCR_ACCESS, SCR_STATES, SCR_N };
 +
 +static struct {
 +  int open, scr, sel[SCR_N], top;   /* top: first visible row of GAME OPTIONS */
@@ -1300,15 +1080,15 @@ index 0000000..5ccd36f
 +}
 +
 +enum { MAIN_PICTURE, MAIN_WIDE, MAIN_ACCESS, MAIN_VOLUME, MAIN_CONTROLS, MAIN_GAME, MAIN_STATES, MAIN_RESET, MAIN_RESUME, MAIN_QUIT, MAIN_N };
-+enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_CRT, PIC_GROUND, PIC_RENDERER, PIC_START, PIC_BACK, PIC_N };
++enum { PIC_DISPLAY, PIC_SIZE, PIC_SMOOTH, PIC_VSYNC, PIC_BLEND, PIC_SPRITES, PIC_FPS, PIC_GROUND, PIC_RENDERER, PIC_START, PIC_BACK, PIC_N };
 +/* rows this program has no use for */
 +static int PicHidden(int i) {
 +#ifdef __ANDROID__
-+  if (i == PIC_RENDERER || i == PIC_SIZE || (i == PIC_CRT && !snesrecomp_shader_supported())) return 1;
++  if (i == PIC_RENDERER || i == PIC_SIZE) return 1;
 +#endif
 +  return i == PIC_GROUND ? snesrecomp_hd_ground(0) < 0 : i == PIC_START ? !G->start_screen : 0;
 +}
-+enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BACK, CTL_N };
++enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BUTTON, CTL_BACK, CTL_N };
 +enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_BACK, STA_N };
 +/* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
 + * Numbers still run on at that pace. */
@@ -1337,7 +1117,6 @@ index 0000000..5ccd36f
 +  switch (M.scr) {
 +  case SCR_MAIN: return MAIN_N;
 +  case SCR_PICTURE: return PIC_N;
-+  case SCR_CRT: return 8;
 +  case SCR_WIDE: return G->n_wide_items + 2;
 +  case SCR_CONTROLS: return CTL_N;
 +  case SCR_GAME: return G->n_items + 1;
@@ -1348,6 +1127,7 @@ index 0000000..5ccd36f
 +}
 +static int Selectable(int row) {
 +  if (M.scr == SCR_PICTURE && PicHidden(row)) return 0;
++  if (M.scr == SCR_CONTROLS && row == CTL_BUTTON) return HasTouch();
 +  const QmItem *it = ItemAt(row);
 +  return !it || (it->kind != kQm_Header && it->kind != kQm_Info);
 +}
@@ -1381,7 +1161,6 @@ index 0000000..5ccd36f
 +  if (M.capture >= 0) { M.capture = -1; return; }
 +  if (M.scr == SCR_MAIN) Close();
 +  else if (M.scr == SCR_KEYS || M.scr == SCR_PADS) M.scr = SCR_CONTROLS;
-+  else if (M.scr == SCR_CRT) M.scr = SCR_PICTURE;
 +  else M.scr = SCR_MAIN;
 +}
 +
@@ -1449,6 +1228,7 @@ index 0000000..5ccd36f
 +    else if (r == CTL_AHEAD) snesrecomp_set_run_ahead((snesrecomp_get_run_ahead() + d + 4) % 4);
 +    else if (r == CTL_FAST) { g_fasthold = !g_fasthold; g_fast = 0; Qm_Save(); }
 +    else if (r == CTL_SPEED) { g_fastspeed = (g_fastspeed + d + 4) % 4; Qm_Save(); }
++    else if (r == CTL_BUTTON) { g_button = !g_button; g_peek = 0; Qm_Save(); }
 +    break;
 +  case SCR_PICTURE:
 +    switch (r) {
@@ -1459,18 +1239,10 @@ index 0000000..5ccd36f
 +    case PIC_BLEND: snesrecomp_set_frame_blend(!snesrecomp_get_frame_blend()); break;
 +    case PIC_SPRITES: snesrecomp_set_no_sprite_limits(!snesrecomp_get_no_sprite_limits()); break;
 +    case PIC_FPS: g_fps = !snes_osd_fps_visible(); snes_osd_set_fps_visible(g_fps); Qm_Save(); break;
-+    case PIC_CRT: CrtToggle(); break;
 +    case PIC_GROUND: snesrecomp_hd_ground(1); break;
 +    case PIC_RENDERER: snesrecomp_renderer(d); M.restart_note = 1; break;
 +    case PIC_START: UiButtons_SetSkipStart(!UiButtons_SkipStart()); break;
 +    default: break;
-+    }
-+    break;
-+  case SCR_CRT:
-+    if (r == 0) CrtToggle();
-+    else if (r <= 5) {
-+      g_crt[r - 1] = Clampi(g_crt[r - 1] + (d < 0 ? -5 : 5), r == 5 ? 70 : 0, r == 5 ? 150 : 100);
-+      CrtApply(); Qm_Save();
 +    }
 +    break;
 +  case SCR_STATES:
@@ -1486,7 +1258,7 @@ index 0000000..5ccd36f
 +/* Holding left or right goes on only where a number is set; a switch or a choice changes once a press. */
 +static int Slides(void) {
 +  const int r = M.sel[M.scr];
-+  return (M.scr == SCR_MAIN && r == MAIN_VOLUME) || (M.scr == SCR_CONTROLS && r == CTL_DEAD) || (M.scr == SCR_CRT && r >= 1 && r <= 5);
++  return (M.scr == SCR_MAIN && r == MAIN_VOLUME) || (M.scr == SCR_CONTROLS && r == CTL_DEAD);
 +}
 +
 +static int Confirmed(void) { if (M.armed) return 1; M.armed = 1; return 0; }
@@ -1515,11 +1287,7 @@ index 0000000..5ccd36f
 +    default: break;
 +    }
 +    break;
-+  case SCR_PICTURE: if (r == PIC_CRT) Enter(SCR_CRT); else Adjust(1); break;
-+  case SCR_CRT:
-+    if (r == 6) { memcpy(g_crt, kCrtDefault, sizeof g_crt); CrtApply(); Qm_Save(); }
-+    else if (r == 0) CrtToggle();
-+    break;
++  case SCR_PICTURE:
 +  case SCR_WIDE: Adjust(1); break;
 +  case SCR_STATES:
 +    SlotRead();
@@ -1830,12 +1598,6 @@ index 0000000..5ccd36f
 +}
 +static void More(int y, int sel) { TextR(y, ">>", ValueColour(C_BLUE, sel)); }
 +
-+static const char *CrtText(uint32_t *c) {
-+  const int on = CrtWanted();
-+  *c = on ? C_GREEN : C_MID;
-+  return on && !snesrecomp_shader_supported() ? "AFTER RESTART" : on ? "ON" : "OFF";
-+}
-+
 +static void DrawItem(const QmItem *it, int row, int y) {
 +  const int sel = M.sel[M.scr] == row;
 +  char b[48];
@@ -1857,7 +1619,7 @@ index 0000000..5ccd36f
 +
 +static void DrawMain(void) {
 +  static const char *const name[MAIN_N] = { "PICTURE", "WIDESCREEN", "ACCESSIBILITY", "VOLUME", "CONTROLS", "GAME OPTIONS", "SAVE STATES", "RESET GAME", "RESUME", "QUIT GAME" };
-+  static const char *const help[MAIN_N] = { "SIZE, SMOOTHING, CRT FILTER", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS",
++  static const char *const help[MAIN_N] = { "WINDOW, SMOOTHING, FPS", "THE SHAPE OF THE PICTURE", "SOFTER FLASHES", "MUSIC AND SOUND EFFECTS",
 +    "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
 +  const int s = M.sel[SCR_MAIN];
 +  TextC(14, "SETTINGS", C_GOLD);
@@ -1872,9 +1634,9 @@ index 0000000..5ccd36f
 +
 +static void DrawPicture(void) {
 +  static const char *const kVsync[3] = { "OFF", "ON", "ADAPTIVE" };
-+  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "CRT FILTER", "FINE 3D GROUND", "RENDERER", "START SCREEN", "BACK" };
++  static const char *const name[PIC_N] = { "DISPLAY", "WINDOW SIZE", "SMOOTHING", "VSYNC", "FRAME BLEND", "SPRITE LIMIT", "FPS COUNTER", "FINE 3D GROUND", "RENDERER", "START SCREEN", "BACK" };
 +  static const char *const help[PIC_N] = { "WINDOW OR FULL SCREEN", "ONLY COUNTS IN A WINDOW", "SOFT PIXELS INSTEAD OF SHARP",
-+    "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND", "OK OPENS ITS OPTIONS",
++    "NO TORN PICTURES", "MIXES PICTURES, LESS FLICKER", "REMOVED: NO SPRITE FLICKER", "SHOW PICTURES PER SECOND",
 +    "SHARPER MAPS AND FLYING SCENES", "COUNTS FROM THE NEXT START ON", "WITH THE ROM, PLAY AND EXIT", "" };
 +  const int s = M.sel[SCR_PICTURE], full = snesrecomp_get_fullscreen();
 +  int ww = 0, wh = 0;
@@ -1898,33 +1660,12 @@ index 0000000..5ccd36f
 +    case PIC_BLEND: Toggle(y, snesrecomp_get_frame_blend(), s == i); break;
 +    case PIC_SPRITES: Choice(y, snesrecomp_get_no_sprite_limits() ? "REMOVED" : "ORIGINAL", s == i, C_BLUE); break;
 +    case PIC_FPS: Toggle(y, snes_osd_fps_visible(), s == i); break;
-+    case PIC_CRT: { const char *t = CrtText(&c); Choice(y, t, s == i, c); break; }
 +    case PIC_GROUND: Toggle(y, snesrecomp_hd_ground(0) > 0, s == i); break;
 +    case PIC_RENDERER: snprintf(b, sizeof b, "%s", snesrecomp_renderer(0)); for (char *p = b; *p; p++) *p = (char)toupper((unsigned char)*p); Choice(y, b, s == i, C_BLUE); break;
 +    case PIC_START: Choice(y, UiButtons_SkipStart() ? "SKIPPED" : "SHOWN", s == i, C_BLUE); break;
 +    default: break;
 +    }
 +    y += step;
-+  }
-+  Footer(help[s]);
-+}
-+
-+static void DrawCrt(void) {
-+  static const char *const name[8] = { "CRT FILTER", "SCANLINES", "BLUR", "GLOW", "PHOSPHOR MASK", "BRIGHTNESS", "STANDARD LOOK", "BACK" };
-+  static const char *const help[8] = { "LOOKS LIKE AN OLD TELEVISION", "DARK GAPS BETWEEN LINES", "SOFTER FROM SIDE TO SIDE",
-+    "SHINE AROUND BRIGHT PLACES", "FINE COLOUR STRIPES", "HOW BRIGHT IT ALL IS", "BACK TO THE FIRST VALUES", "" };
-+  const int s = M.sel[SCR_CRT], on = CrtWanted();
-+  char b[24];
-+  uint32_t c;
-+  TextC(14, "CRT FILTER", C_GOLD);
-+  for (int i = 0; i < 8; i++) {
-+    const int y = 34 + 16 * i;
-+    RowAt(i, y, name[i], C_LIGHT);
-+    if (i == 0) { const char *t = CrtText(&c); Choice(y, t, s == 0, c); }
-+    else if (i <= 5) {
-+      snprintf(b, sizeof b, "%d%%", g_crt[i - 1]);
-+      Choice(y, b, s == i, on ? C_BLUE : C_MID);
-+    }
 +  }
 +  Footer(help[s]);
 +}
@@ -2000,29 +1741,31 @@ index 0000000..5ccd36f
 +}
 +
 +static void DrawControls(void) {
-+  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK", "ITS BUTTON: ONCE, OR HELD", "HOW FAST IT RUNS THEN", "" };
-+  const int s = M.sel[SCR_CONTROLS];
++  static const char *const help[CTL_N] = { "CHANGE THE KEYS", "CHANGE THE BUTTONS", "HOW FAR TO PUSH TO WALK", "IN MENUS ONLY, NOT IN THE GAME", "LESS DELAY, MORE WORK", "ITS BUTTON: ONCE, OR HELD", "HOW FAST IT RUNS THEN", "", "" };
++  static const char *const name[CTL_N] = { "KEYBOARD", "CONTROLLER", "STICK DEAD ZONE", "MENU ACCEPTS", "RUN-AHEAD", "FAST FORWARD", "FAST SPEED", "MENU BUTTON", "BACK" };
++  static const char *const speed[4] = { "2X", "3X", "4X", "MAXIMUM" };
++  const int s = M.sel[SCR_CONTROLS], ahead = snesrecomp_get_run_ahead(), step = HasTouch() ? 11 : 12;
 +  char b[16];
 +  TextC(14, "CONTROLS", C_GOLD);
-+  RowAt(CTL_KEYS, 31, "KEYBOARD", C_LIGHT); More(31, s == CTL_KEYS);
-+  RowAt(CTL_PAD, 43, "CONTROLLER", C_LIGHT); More(43, s == CTL_PAD);
-+  RowAt(CTL_DEAD, 55, "STICK DEAD ZONE", C_LIGHT);
-+  snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767);
-+  Choice(55, b, s == CTL_DEAD, C_BLUE);
-+  RowAt(CTL_OK, 67, "MENU ACCEPTS", C_LIGHT);
-+  Choice(67, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == CTL_OK, C_BLUE);
-+  RowAt(CTL_AHEAD, 79, "RUN-AHEAD", C_LIGHT);
-+  const int ahead = snesrecomp_get_run_ahead();
-+  snprintf(b, sizeof b, ahead ? "%d" : "OFF", ahead);
-+  Choice(79, b, s == CTL_AHEAD, ahead ? C_GREEN : C_MID);
-+  static const char *const speed[4] = { "2X", "3X", "4X", "MAXIMUM" };
-+  RowAt(CTL_FAST, 91, "FAST FORWARD", C_LIGHT); Choice(91, g_fasthold ? "HOLD" : "TOGGLE", s == CTL_FAST, C_BLUE);
-+  RowAt(CTL_SPEED, 103, "FAST SPEED", C_LIGHT); Choice(103, speed[g_fastspeed], s == CTL_SPEED, C_BLUE);
-+  RowAt(CTL_BACK, 115, "BACK", C_LIGHT);
-+  Text(24, 127, Tr("SHORTCUTS"), C_BLUE);
++  for (int i = 0, y = 31; i < CTL_N; i++) {
++    if (!Selectable(i)) continue;
++    RowAt(i, y, name[i], C_LIGHT);
++    switch (i) {
++    case CTL_KEYS: case CTL_PAD: More(y, s == i); break;
++    case CTL_DEAD: snprintf(b, sizeof b, "%d%%", (g_config.gamepad_deadzone * 100 + 16383) / 32767); Choice(y, b, s == i, C_BLUE); break;
++    case CTL_OK: Choice(y, UiButtons_LowerAccepts() ? "A/CROSS" : "B/CIRCLE", s == i, C_BLUE); break;
++    case CTL_AHEAD: snprintf(b, sizeof b, ahead ? "%d" : "OFF", ahead); Choice(y, b, s == i, ahead ? C_GREEN : C_MID); break;
++    case CTL_FAST: Choice(y, g_fasthold ? "HOLD" : "TOGGLE", s == i, C_BLUE); break;
++    case CTL_SPEED: Choice(y, speed[g_fastspeed], s == i, C_BLUE); break;
++    case CTL_BUTTON: Choice(y, g_button ? "SHOWN" : "HIDDEN", s == i, g_button ? C_GREEN : C_MID); break;
++    default: break;
++    }
++    y += step;
++  }
++  Text(24, step == 11 ? 130 : 127, Tr("SHORTCUTS"), C_BLUE);
 +  static const char *const cut[4][2] = { { "SAVE STATES", "SELECT + R" }, { "REWIND", "SELECT + R3" }, { "THIS MENU", "SELECT + L3" }, { "OR HOLD", "SELECT + START" } };
-+  for (int i = 0; i < 4; i++) { Text(24, 137 + 9 * i, Tr(cut[i][0]), C_DIM); TextR(137 + 9 * i, cut[i][1], C_DIM); }
-+  Footer(help[s]);
++  for (int i = 0; i < 4; i++) { const int y = (step == 11 ? 139 : 137) + 9 * i - (step == 11 && i == 3); Text(24, y, Tr(cut[i][0]), C_DIM); TextR(y, cut[i][1], C_DIM); }
++  Footer(s != CTL_BUTTON ? help[s] : g_button ? "OPENS THIS MENU BY FINGER" : "TAP ITS PLACE TO SEE IT AGAIN");
 +}
 +
 +static void DrawBinds(int keys) {
@@ -2093,6 +1836,68 @@ index 0000000..5ccd36f
 +  if (p) p++;
 +}
 +
++/* The round MENU button for a window of w by h dots: as the Android app's (PadLayout.java: its size and place sideways). */
++enum { kButtonMost = 256 };
++static int ButtonPlace(int w, int h, double *r, double *mid) {
++  const double u = h < w ? h : w;
++  *r = .056 * u;
++  if (*r > kButtonMost / 2 - 2) *r = kButtonMost / 2 - 2;
++  *mid = .01 * u + *r;
++  return *r >= 8;
++}
++const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size) {
++#ifndef __ANDROID__
++  static uint32_t dot[kButtonMost * kButtonMost], word[34 * 10];
++  static double drawn;
++  double r, mid;
++  if (!G || !HasTouch() || !Qm_ButtonState() || !ButtonPlace(w, h, &r, &mid)) return NULL;
++  const int n = (int)(2 * r + 4);
++  *size = n;
++  *x = *y = (int)(mid - n / 2.0 + .5); if (*x < 0) *x = *y = 0;
++  if (r == drawn) return dot;
++  drawn = r;
++  const double line = r * .035 > .75 ? r * .035 : .75;       /* half the ring's width */
++  for (int j = 0; j < n; j++)
++    for (int i = 0; i < n; i++) {
++      const double away = hypot(i + .5 - n / 2.0, j + .5 - n / 2.0);
++      double disc = r - away + .5, ring = line + .5 - fabs(away - (r - line));
++      disc = disc < 0 ? 0 : disc > 1 ? 1 : disc; ring = ring < 0 ? 0 : ring > 1 ? 1 : ring;
++      dot[j * n + i] = (uint32_t)(0x28 * disc * (1 - ring) + 0x90 * ring) << 24 | 0xFFFFFF;
++    }
++  memset(word, 0, sizeof word);
++  snes_ovl_draw_text(word, 34, 10, 1, 1, "MENU", 0xFFFFFFFF, 1);
++  int s = (int)(1.4 * r / 32 + .5); if (s < 1) s = 1;
++  for (int pass = 0; pass < 2; pass++)                       /* a dark edge first: it must be seen on a bright sky too */
++    for (int j = 0; j < 10 * s; j++)
++      for (int i = 0; i < 34 * s; i++) {
++        const int px = (n - 34 * s) / 2 + i + (pass ? 0 : (s + 1) / 2), py = (n - 10 * s) / 2 + j + (pass ? 0 : (s + 1) / 2);
++        if (word[j / s * 34 + i / s] && px >= 0 && py >= 0 && px < n && py < n) dot[py * n + px] = pass ? 0xE0FFFFFF : 0x90000000;
++      }
++  return dot;
++#else
++  (void)w; (void)h; (void)x; (void)y; (void)size;
++  return NULL;
++#endif
++}
++/* A click or a finger at a dot of the window: 0 not on the button; 1 it was, nothing else to do; 2 open the menu. */
++int Qm_ButtonPress(int x, int y, int w, int h) {
++#ifndef __ANDROID__
++  static uint32_t last;
++  const uint32_t now = SDL_GetTicks();
++  double r, mid;
++  if (!G || !HasTouch() || !ButtonPlace(w, h, &r, &mid) || hypot(x - mid, y - mid) > 1.2 * r) return 0;
++  if (last && now - last < 250) return 1;                    /* a Steam Deck may send one touch twice */
++  last = now | 1;
++  if (!Qm_ButtonState()) { Qm_ButtonPeek(); return 1; }
++  if (!M.open) return 2;
++  Close();
++#else
++  (void)x; (void)y; (void)w; (void)h;
++  return 0;
++#endif
++  return 1;
++}
++
 +/* Sideways the buttons on the screen stand at both ends (PadLayout.java: .41 of the height, or the room beside the picture). The menu
 + * gets what is between them; on nearly square screens they lie over some of it, as the host draws it at no less than 2/3 of its size.
 + * After Demon's Crest of the same maintainer. QM_TEST_PHONE=1: the same on a PC, for tests. */
@@ -2120,7 +1925,6 @@ index 0000000..5ccd36f
 +  switch (M.scr) {
 +  case SCR_MAIN: DrawMain(); break;
 +  case SCR_PICTURE: DrawPicture(); break;
-+  case SCR_CRT: DrawCrt(); break;
 +  case SCR_WIDE: DrawWide(); break;
 +  case SCR_CONTROLS: DrawControls(); break;
 +  case SCR_GAME: DrawGame(); break;
@@ -2141,10 +1945,10 @@ index 0000000..5ccd36f
 +}
 diff --git a/src/quintet_menu.h b/src/quintet_menu.h
 new file mode 100755
-index 0000000..87c65a3
+index 0000000..167132e
 --- /dev/null
 +++ b/src/quintet_menu.h
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,94 @@
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma.
 + *
@@ -2216,8 +2020,10 @@ index 0000000..87c65a3
 +void Qm_Frame(void);                 /* once per simulated frame */
 +void Qm_Save(void);                  /* after the game changed one of its own settings */
 +
-+/* The right end of the phone's MENU button in dots of the screen, 0 where there is none (no phone, a controller, held upright). */
++/* The right end of the MENU button in dots of the screen, 0 where there is none (no touch screen, hidden, a phone with a controller or held upright). */
 +int    Qm_MenuButtonRight(int w, int h);
++int    Qm_HudInset(int columns);      /* where the button lies on the picture's corner: how many of its columns, for a status line that stands there */
++int    Qm_PadRight(int w, int h);      /* only a phone with its buttons shown; MENU may be hidden */
 +int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
 +int    Qm_Fast(void);                /* fast forward: 0 off, 2, 3, 4 times, 99 as fast as it goes */
 +void   Qm_FastKey(int pressed);      /* its key or button */
@@ -2231,6 +2037,11 @@ index 0000000..87c65a3
 +int  Qm_LowerAccepts(void);          /* the lower button (A, Cross) accepts, as a rule; 0: the right one (ui_buttons.h) */
 +void Qm_Event(const SDL_Event *ev, int pad_button);
 +const uint32_t *Qm_Panel(int *w, int *h);
++/* The MENU button of a touch screen, top left (menu_button.h draws it; Android has its own). */
++const uint32_t *Qm_Button(int w, int h, int *x, int *y, int *size);
++int  Qm_ButtonPress(int x, int y, int w, int h);   /* 0 not on it, 1 dealt with, 2 open the menu */
++int  Qm_ButtonState(void);       /* 2 shown, 1 hidden but shown for a moment, 0 hidden */
++void Qm_ButtonPeek(void);
 +int  Qm_Room(int w, int h);          /* the width left for the menu in a window of this size; 0: all of it */
 diff --git a/src/save_files.c b/src/save_files.c
 new file mode 100755
