@@ -1,4 +1,5 @@
 // Windows: Properties, Details. Filled in by CMake from the file VERSION.
+// After the version block of Babel Recomp by mrOt4 (github.com/mrOt4/babel-recomp). PolyForm Noncommercial 1.0.0.
 #include <winver.h>
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @QUINTET_RC@,0

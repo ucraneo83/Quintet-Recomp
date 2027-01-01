@@ -67,5 +67,5 @@ The original ports, the tools and the games belong to their authors.
 
 ## Licence
 
-- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports and of ActRaiser 2. Free to use, change and share, not to be sold.
+- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports and of ActRaiser 2. Free to use, change and share, not to be sold. Not under it: what the patches quote and change of recomp-ui and of the console core inside snesrecomp stays under its own licence, mostly MIT (texts in [`patches/licenses`](patches/licenses/README.md)); the unpacking in `shared/rom_zip.h` follows Mark Adler's puff.c, zlib licence.
 - Our own scripts and notes (`tests/`, `docs/`): [MIT](LICENSE-MIT). Free for everything.

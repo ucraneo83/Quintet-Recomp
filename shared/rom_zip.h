@@ -7,7 +7,21 @@
  * stays untouched, so the caller's own check explains the problem. Nothing is written to
  * disk. Sizes and the CRC-32 of the ZIP are checked. No other library is needed.
  *
- * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0. */
+ * Part of Quintet Enhanced Recomp. PolyForm Noncommercial 1.0.0, but for the unpacking itself:
+ *
+ * rom_zip_take, rom_zip_codes, rom_zip_symbol and rom_zip_inflate follow puff.c from zlib by Mark Adler closely.
+ * This is an altered version, not the original. They stay under the zlib licence:
+ *   Copyright (C) 2002-2013 Mark Adler
+ *   This software is provided 'as-is', without any express or implied warranty. In no event will the author be held
+ *   liable for any damages arising from the use of this software.
+ *   Permission is granted to anyone to use this software for any purpose, including commercial applications, and to
+ *   alter it and redistribute it freely, subject to the following restrictions:
+ *   1. The origin of this software must not be misrepresented; you must not claim that you wrote the original
+ *      software. If you use this software in a product, an acknowledgment in the product documentation would be
+ *      appreciated but is not required.
+ *   2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original
+ *      software.
+ *   3. This notice may not be removed or altered from any source distribution. */
 #ifndef ROM_ZIP_H
 #define ROM_ZIP_H
 #include <stddef.h>

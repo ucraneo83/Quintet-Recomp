@@ -1,3 +1,4 @@
+/* Grown out of Soul Blazer's sb_menu.c by NineKain (github.com/NineKain/soulblazerecomp). PolyForm Noncommercial 1.0.0. */
 /*
  * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
  *
