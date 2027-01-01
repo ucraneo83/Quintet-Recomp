@@ -1,5 +1,5 @@
 """Soul Blazer: what the recorded playthrough left behind: eight lairs (most of them for the special swords) and 17 chests. From the end of the game back into
-every world, through its rooms, with the sword each lair needs. usage: T=3000 run.sh sbrest.py port|emu [world ...]   worlds: 0 1 2 3 5"""
+every world, through its rooms, with the sword each lair needs. usage: T=3000 run.sh sbrest.py port|emu [world ...]   worlds: 0 to 5"""
 import sys,shutil,json,os,time
 ARG=sys.argv[1:]; sys.argv=['sbplay.py',ARG[0]]
 import sb as _m
@@ -12,7 +12,7 @@ START=next(n for n in ('leg_redhot1','leg_evil','leg_redhot2') if os.path.exists
 for f in os.listdir(SRC):
     if f.rsplit('.',1)[0]==START: shutil.copy(SRC+f,p.d+'/st/x.'+f.rsplit('.',1)[1])
 AREA={0:(0,[0,1,2,3,4,5,6,7,8,9,10,11,12]),1:(0x14,[0x14,0x15,0x16,0x17,0x18]+list(range(0x19,0x23))),2:(0x28,[0x28,0x29,0x2a,0x2b,0x2c,0x2e,0x2f,0x30,0x31,0x32,0x34]),3:(0x3c,[0x3c,0x3d,0x3e,0x3f,0x41,0x42,0x43,0x44,0x45,0x46,0x47]),
-      5:(0x64,[0x64,0x65,0x66,0x67,0x68,0x6a,0x6b,0x6c,0x6d,0x6e,0x6f,0x70,0x71])}
+      4:(0x50,[0x50,0x51,0x52,0x53,0x54,0x56,0x57,0x58,0x59,0x5a,0x5b,0x5c]),5:(0x64,[0x64,0x65,0x66,0x67,0x68,0x6a,0x6b,0x6c,0x6d,0x6e,0x6f,0x70,0x71])}
 mark=lambda n:bool(p.b(0x1a7e+(n>>3))>>(n&7)&1); ALL=[(m,)+c for m,L in CHEST.items() for c in L]
 left=lambda ms:([(l.i,'%x'%l.map,l.x,l.y) for l in LAIR if l.map in ms and l.map!=0x63 and not s.freed(l)],[('%x'%c[0],c[1],c[2],c[3],'%x'%c[4]) for c in ALL if c[0] in ms and not mark(c[3])])
 for a,(shrine,maps) in AREA.items():
