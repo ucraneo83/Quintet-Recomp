@@ -22,5 +22,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <receiver android:name=".Update$Done" android:exported="false" />
     </application>
 </manifest>

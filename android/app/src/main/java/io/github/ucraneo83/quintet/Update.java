@@ -4,7 +4,6 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.util.Log;
@@ -52,10 +51,23 @@ final class Update {
         finally { if (c != null) c.disconnect(); }
     }
 
+    /** What the system's installer says. Not open to other apps (AndroidManifest.xml: exported="false"); only the installer's answer comes here. */
+    public static final class Done extends BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) {
+            int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (ask != null) try { c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { Log.w("quintet", "update: " + e); }
+                return;
+            }
+            Log.w("quintet", "update: installer says " + status + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            new File(c.getFilesDir(), "update.package").delete();
+        }
+    }
+
     /** true: the installer has it and asks the player now */
     static boolean install(final Context app, String apk) {
         final File f = new File(apk);
-        final String done = app.getPackageName() + ".UPDATE";
         PackageInstaller all = app.getPackageManager().getPackageInstaller();
         int id = -1;
         try {
@@ -68,23 +80,9 @@ final class Update {
                     for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
                     s.fsync(out);
                 }
-                BroadcastReceiver r = new BroadcastReceiver() {
-                    @Override public void onReceive(Context c, Intent i) {
-                        int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-                        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                            Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                            if (ask != null) try { app.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { Log.w("quintet", "update: " + e); }
-                            return;
-                        }
-                        Log.w("quintet", "update: installer says " + status + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
-                        f.delete();
-                        try { app.unregisterReceiver(this); } catch (RuntimeException e) { Log.w("quintet", e.toString()); }
-                    }
-                };
-                if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, new IntentFilter(done), Context.RECEIVER_NOT_EXPORTED); else app.registerReceiver(r, new IntentFilter(done));
-                // the installer fills in its answer, so it may be changed; it can only come back to this app
+                // the installer fills in its answer, so it may be changed; it goes to our own class above, which no other app can call
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-                s.commit(PendingIntent.getBroadcast(app, id, new Intent(done).setPackage(app.getPackageName()), flags).getIntentSender());
+                s.commit(PendingIntent.getBroadcast(app, id, new Intent(app, Done.class), flags).getIntentSender());
             }
             return true;
         } catch (IOException | RuntimeException e) {
