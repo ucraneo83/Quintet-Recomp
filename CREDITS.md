@@ -10,6 +10,8 @@ This project stands on other people's work. We changed and tested; they built th
 | Illusion of Gaia | [babel-recomp](https://github.com/mrOt4/babel-recomp) | mrOt4 | PolyForm Noncommercial 1.0.0 |
 | Terranigma | [Terranigma-Recomp](https://github.com/Benexdrake/Terranigma-Recomp) | Benexdrake | PolyForm Noncommercial 1.0.0 |
 
+A small part of Babel Recomp by mrOt4 is in our versions of the other two games as well (see [`patches/licenses`](patches/licenses/README.md)).
+
 Notices these projects ask to pass on:
 
 > Required Notice: Copyright (c) 2026 mr0ta (Babel Recomp, the Illusion of Gaia port)
