@@ -6,9 +6,9 @@ Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 as programs for Window
 
 | Game | Version | ROM you need | The port |
 |---|---|---|---|
-| Soul Blazer | v1.4.0 | USA | by NineKain, with our changes |
-| Illusion of Gaia | v1.4.0 | USA | by mrOt4, with our changes |
-| Terranigma | v1.4.0, 60 pictures a second (50 as an option) | Europe, English | by Benexdrake, with our changes |
+| Soul Blazer | v1.4.1 | USA | by NineKain, with our changes |
+| Illusion of Gaia | v1.4.1 | USA | by mrOt4, with our changes |
+| Terranigma | v1.4.1, 60 pictures a second (50 as an option) | Europe, English | by Benexdrake, with our changes |
 | ActRaiser 2 | v0.20.0 ([its own releases](https://github.com/ucraneo83/ActRaiser2/releases/latest)) | USA (CRC32 4901F718) | our own: [ActRaiser2](https://github.com/ucraneo83/ActRaiser2) |
 
 They are still being worked on. ActRaiser 2 was played by script from start to ending with God mode on and compared with Snes9x. In the other three every map was visited by script and compared with an emulator, and all three were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
