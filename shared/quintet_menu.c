@@ -1283,12 +1283,19 @@ static void DrawControls(void) {
   Footer(s != CTL_BUTTON ? help[s] : g_button ? "OPENS THIS MENU BY FINGER" : "TAP ITS PLACE TO SEE IT AGAIN");
 }
 
+/* RUN stands beside the button that does it in this game. */
+static const char *RowName(int i) {
+  static char b[16];
+  if (!G->run_row || i != G->run_row - 1) return kRowName[i];
+  snprintf(b, sizeof b, "RUN (%s)", kRowName[i]);
+  return b;
+}
 static void DrawBinds(int keys) {
   int y = 29;
   char v[64];
   TextC(14, keys ? "KEYBOARD" : "CONTROLLER", C_GOLD);
   for (int i = 0; i <= NB; i++, y += 11) {
-    RowAt(i, y, i == NB ? "FAST FORWARD" : kRowName[i], C_LIGHT);
+    RowAt(i, y, i == NB ? "FAST FORWARD" : RowName(i), C_LIGHT);
     snprintf(v, sizeof v, "%.60s", i == NB ? (keys ? SDL_GetScancodeName(g_fastsc) : PadLabel(g_fasttok)) : keys ? SDL_GetScancodeName(keybinds_get_button(1, kKbIdx[i])) : PadLabel(g_tok[i]));
     if (!v[0]) snprintf(v, sizeof v, "%s", Tr("NONE"));
     for (char *p = v; *p; p++) *p = (char)toupper((unsigned char)*p);
@@ -1303,7 +1310,7 @@ static void DrawBinds(int keys) {
     Box(16, 78, 224, 60, C_GOLD);
     Box(18, 80, 220, 56, C_MID);
     TextC(88, keys ? "PRESS A KEY FOR" : "PRESS A BUTTON FOR", C_LIGHT);
-    TextC(102, M.capture == NB ? "FAST FORWARD" : kRowName[M.capture], C_GOLD);
+    TextC(102, M.capture == NB ? "FAST FORWARD" : RowName(M.capture), C_GOLD);
     TextC(118, keys ? "ESC CANCELS" : "WAIT TO CANCEL", C_DIM);
   }
 }

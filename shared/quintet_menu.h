@@ -63,6 +63,7 @@ typedef struct QmGame {
   int start_screen;                  /* the program has our start screen (start_screen.h): a row to show or skip it */
   int (*save_slot)(int slot);        /* SAVE STATES: writes a slot with its picture, 1 if it worked */
   const QmPalette *palette;          /* NULL: the menu's own colours */
+  int run_row;                       /* the button that runs in this game: 1 + its row in the lists (1 + 9: Y); 0: none (run_button.h) */
   int (*playing)(void);              /* is the hero in play, not the title or a file menu? For CONTINUE (keep_place.h); NULL: no such line */
 } QmGame;
 
