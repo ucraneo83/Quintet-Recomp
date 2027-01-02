@@ -21,6 +21,7 @@ Notices these projects ask to pass on:
 
 | Game | Project | Author | Licence |
 |---|---|---|---|
+| ActRaiser | [ActRaiser](https://github.com/ucraneo83/ActRaiser) | this project's maintainer, with Claude; its own list of credits is in its repository and packages | PolyForm Noncommercial 1.0.0 |
 | ActRaiser 2 | [ActRaiser2](https://github.com/ucraneo83/ActRaiser2) | this project's maintainer, with Claude; not built on anyone's ActRaiser 2 port | PolyForm Noncommercial 1.0.0 |
 
 It is built on snesrecomp by RetroPortingToolKit and Matthew Stanley. The start screen, the settings menu (grown out of soulblazerecomp's by NineKain) and other shared parts come from this project. Its own list, with recomp-ui, SDL 2 and the fonts, is in its [CREDITS.md](https://github.com/ucraneo83/ActRaiser2/blob/main/docs/CREDITS.md) and, in every package, in `licenses/CREDITS.txt`.
@@ -52,4 +53,4 @@ It is built on snesrecomp by RetroPortingToolKit and Matthew Stanley. The start 
 
 ## The games
 
-Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 were made by Quintet and published by Enix (Terranigma in Europe by Nintendo). All rights to them belong to their holders. This is an unofficial fan project without any connection to them, and it contains nothing taken from the games.
+Soul Blazer, Illusion of Gaia, Terranigma, ActRaiser and ActRaiser 2 were made by Quintet and published by Enix (Terranigma in Europe by Nintendo). All rights to them belong to their holders. This is an unofficial fan project without any connection to them, and it contains nothing taken from the games.
