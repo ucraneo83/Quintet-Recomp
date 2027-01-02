@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  v1.4.1, 2027-01-01: Windows 1677A335, Linux/Steam Deck 13EFA30E
+    New: Steam Deck: the game keeps its full speed and clean sound at any frame limit. With the limit at 40 it ran at two thirds of its speed, because every step of the game waited for the screen; now a picture is left out instead. The program no longer shows an empty black window before the start screen. CHOOSE ROM: the line on top says SD CARD / OTHER DRIVES on Linux and the Steam Deck, a memory card is listed as SD CARD with its name, and while no ROM is known the list opens with these places. SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
   v1.4.0, 2027-01-01: Windows 7879ED8F, Linux/Steam Deck 1A9EBB8F
     New: CHECK FOR UPDATE on the start screen: the game asks GitHub for the latest version, only when you press it, shows what is new, and after UPDATE NOW downloads it, checks it and goes on as the new version. ROM, saves, settings and CONTINUE stay; a broken download changes nothing. The line MENU ACCEPTS left the start screen for it; it is in the settings menu, CONTROLS.
   v1.3.0, 2027-01-01: Windows 698A5270, Linux/Steam Deck 4C0EBAE7

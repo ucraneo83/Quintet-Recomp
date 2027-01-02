@@ -1,12 +1,15 @@
-# Illusion of Gaia v1.4.0: what to test
+# Illusion of Gaia v1.4.1: what to test
 
 ## Please try
 
+1. New, Steam Deck: set the frame limit to 40 (the ... button, Performance). Does the game keep its speed and a clean sound?
+1. New: start the game. Is there still a black window before the start screen?
+1. New: SAVE STATES, save twice into the same place. Is every message in the bottom line easy to read?
 1. New: CHECK FOR UPDATE on the start screen. Does it say that you have the latest version, or offer a newer one, and does the game go on as the new one, with your saves?
 1. New: play for a minute or two, leave, start again: CONTINUE on the start screen goes on at the same place. Does PLAY still begin at the title?
 1. New: SETTINGS, CLEARER SOUND on and off: which do you like better?
 1. New, Steam Deck: "Install on Steam Deck" in the unpacked folder (Desktop Mode). Is the game in Steam afterwards? Run it again: still one entry, saves still there?
-1. New, CHOOSE ROM, OTHER DRIVES: is your memory card or stick in the list?
+1. New, CHOOSE ROM, SD CARD / OTHER DRIVES: is your memory card or stick in the list?
 1. If you have a second controller: connect it beside the first one. Both should play. Does the menu open with Select + Start held for a second?
 1. Settings menu (Select + L3), GAME OPTIONS, GOD MODE on: enemies push the hero back but he loses no health, also from bosses. Tell us of any place where he is hurt or dies all the same, or where the story stops.
 1. The new colours: is every text on the start screen and in the settings menu easy to read, also on the marked row?

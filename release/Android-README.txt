@@ -4,11 +4,14 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-v1.4.0, 2027-01-01
-  SoulBlazer-Android.apk       CRC32 D9DF3D83
-  IllusionOfGaia-Android.apk   CRC32 57E88608
-  Terranigma-Android.apk       CRC32 DB2BCD57
+v1.4.1, 2027-01-01
+  SoulBlazer-Android.apk       CRC32 7FA35F49
+  IllusionOfGaia-Android.apk   CRC32 23671DDD
+  Terranigma-Android.apk       CRC32 7F1A95F2
 New:
+  - On a phone or tablet whose screen shows fewer than 60 pictures a second the game keeps its speed and its sound.
+  - SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
+New in v1.4.0:
   - CHECK FOR UPDATE on the start screen: fetches the latest version from GitHub when you press it. The phone then asks you
     whether it may install it; the first time it may send you to its settings to allow this app to install apps. ROM and saves
     stay. For this the app has two new rights, the internet and asking for an installation; it uses them only then.

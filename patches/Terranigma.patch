@@ -81,12 +81,12 @@ index 380b811..a86bcc3 100644
 +    target_link_libraries(TerranigmaSNESRecomp PRIVATE winhttp)          # CHECK FOR UPDATE: the system's own
 +endif()
 diff --git a/VERSION b/VERSION
-index 6e8bf73..88c5fb8 100644
+index 6e8bf73..347f583 100644
 --- a/VERSION
 +++ b/VERSION
 @@ -1 +1 @@
 -0.1.0
-+1.4.0
++1.4.1
 diff --git a/launcher_assets/theme_game.ini b/launcher_assets/theme_game.ini
 new file mode 100644
 index 0000000..dc1c438
@@ -672,10 +672,11 @@ index 0000000..29a881a
 +#endif
 diff --git a/src/quintet_menu.c b/src/quintet_menu.c
 new file mode 100755
-index 0000000..18e8d3a
+index 0000000..74718a6
 --- /dev/null
 +++ b/src/quintet_menu.c
-@@ -0,0 +1,1454 @@
+@@ -0,0 +1,1460 @@
++/* Grown out of Soul Blazer's sb_menu.c by NineKain (github.com/NineKain/soulblazerecomp). PolyForm Noncommercial 1.0.0. */
 +/*
 + * The settings menu shared by Soul Blazer, Illusion of Gaia and Terranigma. See quintet_menu.h.
 + *
@@ -1268,6 +1269,8 @@ index 0000000..18e8d3a
 +enum { CTL_KEYS, CTL_PAD, CTL_DEAD, CTL_OK, CTL_AHEAD, CTL_FAST, CTL_SPEED, CTL_BUTTON, CTL_BACK, CTL_N };
 +enum { STA_SLOT, STA_SAVE, STA_LOAD, STA_KEEP, STA_BACK, STA_N };
 +static int StatesHidden(int i) { return i == STA_KEEP && !G->playing; }
++/* a page with nothing to choose on it is not offered (Robotrek's wish: a game that does not have everything yet) */
++static int MainHidden(int i) { return (i == MAIN_WIDE && G->shapes < 2 && !G->n_wide_items) || (i == MAIN_GAME && !G->n_items); }
 +/* Held directions. Slower than the framework's panels (350 and 90 ms): eleven lines a second was too fast to stop at one.
 + * Numbers still run on at that pace. */
 +enum { kHoldDelay = 450, kHoldRate = 170, kSlideRate = 90, kStickPause = 90 };
@@ -1304,6 +1307,7 @@ index 0000000..18e8d3a
 +  }
 +}
 +static int Selectable(int row) {
++  if (M.scr == SCR_MAIN && MainHidden(row)) return 0;
 +  if (M.scr == SCR_PICTURE && PicHidden(row)) return 0;
 +  if (M.scr == SCR_STATES && StatesHidden(row)) return 0;
 +  if (M.scr == SCR_CONTROLS && row == CTL_BUTTON) return HasTouch();
@@ -1430,7 +1434,7 @@ index 0000000..18e8d3a
 +    else if (r == STA_KEEP) { g_goon = !g_goon; KeepPlace_Switch(g_goon); M.note = NULL; Qm_Save(); }
 +    break;
 +  case SCR_WIDE:
-+    if (r == 0) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
++    if (r == 0 && G->shapes > 1) SetShape((Qm_Shape() + d + G->shapes) % G->shapes);
 +    break;
 +  default: break;
 +  }
@@ -1766,9 +1770,12 @@ index 0000000..18e8d3a
 +#endif
 +  return say[touch][change != 0][UiButtons_LowerAccepts() != 0];
 +}
++/* One message at a time in the line at 178, and only this function writes there: the question, then what has happened, then the restart, then the help.
++ * (SAVED and PRESS AGAIN TO CONFIRM lay on each other.) */
 +static void Footer(const char *help) {
 +  Fill(7, 174, 242, 1, C_MID);
 +  if (M.armed) TextC(178, "PRESS AGAIN TO CONFIRM", C_RED);
++  else if (M.note && M.scr == SCR_STATES) TextC(178, M.note, C_GOLD);
 +  else if (M.restart_note && (!help || !help[0])) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
 +  else if (help) TextC(178, help, C_GOLD);
 +#ifdef __ANDROID__
@@ -1805,12 +1812,13 @@ index 0000000..18e8d3a
 +    "BUTTONS, KEYS AND THE STICK", "EXTRAS OF THIS GAME", "SAVE OR LOAD ANYWHERE", "BACK TO THE TITLE SCREEN", "BACK TO THE GAME", "SAVE IN THE GAME FIRST" };
 +  const int s = M.sel[SCR_MAIN];
 +  TextC(14, "SETTINGS", C_GOLD);
-+  for (int i = 0; i < MAIN_N; i++) {
-+    const int y = 30 + 13 * i;
++  for (int i = 0, y = 30; i < MAIN_N; i++) {
++    if (MainHidden(i)) continue;
 +    RowAt(i, y, name[i], C_LIGHT);
 +    if (i == MAIN_VOLUME) Slider(y, g_config.volume, s == i);
 +    else if (i == MAIN_CLEAR) Toggle(y, g_clear, s == i);
 +    else if (i == MAIN_PICTURE || i == MAIN_WIDE || i == MAIN_ACCESS || i == MAIN_CONTROLS || i == MAIN_GAME || i == MAIN_STATES) More(y, s == i);
++    y += 13;
 +  }
 +  Footer(help[s]);
 +}
@@ -1903,8 +1911,7 @@ index 0000000..18e8d3a
 +  in = Tr(in);
 +  Text(PX + (kThumbW - Len(in) * 8) / 2, PY + 52, in, C_DIM);
 +  Text(PX, PY + kThumbH + 6, g_st.when, C_LIGHT);
-+  if (M.note) { Footer(NULL); TextC(178, M.note, C_GOLD); }
-+  else Footer(s == STA_SAVE && g_st.there && !M.armed ? "REPLACES THE ONE KEPT HERE" : help[s]);
++  Footer(s == STA_SAVE && g_st.there && !M.armed ? "REPLACES THE ONE KEPT HERE" : help[s]);
 +}
 +
 +static void DrawGame(void) {
@@ -1924,7 +1931,6 @@ index 0000000..18e8d3a
 +    if (M.top + VISIBLE < n) Fill(128 - k, 173 - k, 2 * k + 1, 1, C_GOLD);
 +  }
 +  Footer(it && it->restart && M.restart_note ? NULL : it ? it->help : "");
-+  if (it && it->restart && M.restart_note) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
 +}
 +
 +static void DrawControls(void) {
@@ -2716,10 +2722,10 @@ index 0000000..bf5438c
 +#endif
 diff --git a/src/start_screen.c b/src/start_screen.c
 new file mode 100755
-index 0000000..2647403
+index 0000000..cf3294e
 --- /dev/null
 +++ b/src/start_screen.c
-@@ -0,0 +1,922 @@
+@@ -0,0 +1,939 @@
 +/* start_screen.c - see start_screen.h. Drawn in the menu's dots and letters, 224 lines high (or 256 dots wide on an upright phone). */
 +#include <SDL.h>
 +#include <ctype.h>
@@ -3220,7 +3226,7 @@ index 0000000..2647403
 +/* Above the folders: to the other drives, and one folder up. The mark begins below them. */
 +static void Above(void) {
 +  const int top = kSlash == '/' ? strlen(S.dir) <= 1 : strlen(S.dir) <= 3;
-+  Add(Tr("OTHER DRIVES"), kDrives);
++  Add(Tr(kSlash == '/' ? "SD CARD / OTHER DRIVES" : "OTHER DRIVES"), kDrives);
 +  if (!top) Add(Tr("UP ONE FOLDER"), kUp);
 +}
 +static void Sorted(void) {
@@ -3260,9 +3266,9 @@ index 0000000..2647403
 +/* Memory cards, sticks and other disks, where a Linux puts them (the Steam Deck: /run/media). Only what a file could be kept on. */
 +static void Mounted(const char *list) {
 +  FILE *f = fopen(list, "r");
-+  char l[2 * kPath], path[kPath], type[64];
++  char l[2 * kPath], dev[128], path[kPath], type[64], name[200];
 +  while (f && fgets(l, sizeof l, f)) {
-+    if (sscanf(l, "%*s %1023s %63s", path, type) != 2 || !strcmp(type, "tmpfs") || !strcmp(type, "overlay")) continue;
++    if (sscanf(l, "%127s %1023s %63s", dev, path, type) != 3 || !strcmp(type, "tmpfs") || !strcmp(type, "overlay")) continue;
 +    if (strncmp(path, "/run/media/", 11) && strncmp(path, "/media/", 7) && strncmp(path, "/mnt/", 5)) continue;
 +    char *to = path;
 +    for (const char *s = path; *s; to++) {          /* a space in the name is written \\040 */
@@ -3270,7 +3276,9 @@ index 0000000..2647403
 +      else *to = *s++;
 +    }
 +    *to = 0;
-+    Place(Base(path), path);
++    /* a memory card says so: its own name is often only mmcblk0p1 */
++    if (!strncmp(dev, "/dev/mmcblk", 11)) snprintf(name, sizeof name, "%s (%.150s)", Tr("SD CARD"), Base(path)); else snprintf(name, sizeof name, "%.190s", Base(path));
++    Place(name, path);
 +  }
 +  if (f) fclose(f);
 +}
@@ -3307,7 +3315,14 @@ index 0000000..2647403
 +#include <signal.h>
 +#include <unistd.h>
 +static void (*s_asked[2])(int);
-+static void Asked(int sig) { alarm(5); if (s_asked[sig == SIGINT]) s_asked[sig == SIGINT](sig); }
++/* Passes each request on only once: where the host's guard (ExitGuard_Signals) stands before AND behind this one, the two would call each other
++ * for ever, setting the alarm anew each time (found by the Robotrek port). */
++static void Asked(int sig) {
++  static volatile sig_atomic_t armed; void (*next)(int) = s_asked[sig == SIGINT];
++  s_asked[sig == SIGINT] = NULL;
++  if (!armed) { armed = 1; alarm(5); }
++  if (next) next(sig);
++}
 +static void EndsWhenAsked(void) {
 +  for (int i = 0; i < 2; i++) {
 +    void (*was)(int) = signal(i ? SIGINT : SIGTERM, Asked);
@@ -3353,7 +3368,10 @@ index 0000000..2647403
 +  if (!S.dir[0]) {
 +    const char *home = getenv(kSlash == '/' ? "HOME" : "USERPROFILE");
 +    if (S.saves) { SaveFiles_Folder(S.dir, sizeof S.dir); if (S.dir[1]) { List(); S.page = P_FILES; return; } S.dir[0] = 0; }          /* where exports go */
-+    snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : home ? home : "");
++    /* No ROM known yet: first the choice of places, the memory card among them; the home folder is one step further. (On a Deck with the ROMs on
++     * its card the card was hard to find.) With a ROM known, its folder. */
++    snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : S.saves && home ? home : "");
++    if (!S.dir[0]) { List(); S.page = P_FILES; return; }
 +    if (S.rom[0]) { char *b = (char *)Base(S.dir); if (b > S.dir) b[-1] = 0; }
 +    if (kSlash == '\\' && strlen(S.dir) == 2) strcat(S.dir, "\\");
 +  }
@@ -3568,16 +3586,20 @@ index 0000000..2647403
 +  const char *force = getenv("START_SIZE");
 +  if (force) sscanf(force, "%dx%d", &ww, &wh);
 +#ifdef __ANDROID__
-+  const Uint32 whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
++  const Uint32 hidden = 0, whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
 +#else
 +  const char *desk = getenv("XDG_CURRENT_DESKTOP");   /* a Steam Deck in Gaming Mode stretches a window to its screen */
 +  const Uint32 whole = desk && !strcmp(desk, "gamescope") ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0;
++  /* Shown only when its first picture is there. Opened at once it was black for a few pictures: empty at first, and SDL makes the window anew when it
++   * takes OpenGL (seen on the Steam Deck). Full screen: as large as the screen from the beginning, so that the first picture fits. */
++  const Uint32 hidden = SDL_WINDOW_HIDDEN;
++  if (whole && !force) { SDL_Rect all; if (SDL_GetDisplayBounds(0, &all) == 0 && all.w > 0 && all.h > 0) { ww = all.w; wh = all.h; } }
 +#endif
-+  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole) : NULL;
++  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole | hidden) : NULL;
 +  SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
 +  if (w && !r) r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
 +  SDL_Texture *t = NULL;
-+  int result = kStart_NoWindow, tw = 0, th = 0;
++  int result = kStart_NoWindow, tw = 0, th = 0, seen = !hidden;
 +  if (r) {
 +    for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
 +    S.sel = L_ROM;
@@ -3616,6 +3638,7 @@ index 0000000..2647403
 +      WindowShot(r);
 +      SDL_RenderPresent(r);
 +      DrawLock(false);
++      if (!seen) { seen = 1; SDL_ShowWindow(w); SDL_RaiseWindow(w); continue; }          /* and the same picture again at once, now that it is seen */
 +      ScriptStep(&in);
 +      SDL_Delay(8);
 +    }
