@@ -21,7 +21,7 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 
 1. Get the package for your system from [Releases](../../releases/latest).
 2. Unpack it, start the game, choose your ROM once, press PLAY.
-3. Steam Deck: unpack it in Desktop Mode and open "Install on Steam Deck" in the folder. It installs or updates the game and adds it to Steam (tested in a pretend home folder, not yet on a real Deck).
+3. Steam Deck: unpack it in Desktop Mode and open "Install on Steam Deck" in the folder. It installs or updates the game and adds it to Steam. **Set the Steam Deck's frame limit to 60, that is the minimum: press the ... button, Performance.**
 4. Android (7 or newer, 64-bit ARM): install the .apk and choose your ROM at the first start. Controllers work at once and every button can be changed in the menu; without one there is a pad on the screen. See `release/Android-README.txt`.
 
 Controller, in all three games: **Select + L3**, or Select + Start held for a second, opens the settings, **Select + R** the save states, **Select + R3** rewinds, **R2** is fast forward. With a touch screen, MENU is at the top left.
