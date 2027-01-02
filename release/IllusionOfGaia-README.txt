@@ -6,7 +6,7 @@ under the maintainer's supervision.
 
 Builds (CRC32 of the program)
   v1.4.1, 2027-01-01: Windows A0F414F5, Linux/Steam Deck FBCABD00
-    New: Steam Deck: the game keeps its full speed and clean sound at any frame limit. With the limit at 40 it ran at two thirds of its speed, because every step of the game waited for the screen; now a picture is left out instead. The program no longer shows an empty black window before the start screen. CHOOSE ROM: the line on top says SD CARD / OTHER DRIVES on Linux and the Steam Deck, a memory card is listed as SD CARD with its name, and while no ROM is known the list opens with these places. SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
+    New: Steam Deck: set the frame limit to 60, that is the minimum (the ... button, Performance). With a lower limit the games ran slowly and the sound broke up; now a picture is left out instead, which was tested on a PC only. The program no longer shows an empty black window before the start screen. CHOOSE ROM: the line on top says SD CARD / OTHER DRIVES on Linux and the Steam Deck, a memory card is listed as SD CARD with its name, and while no ROM is known the list opens with these places. SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
   v1.4.0, 2027-01-01: Windows 4CDDAC1B, Linux/Steam Deck 082C36BA
     New: CHECK FOR UPDATE on the start screen: the game asks GitHub for the latest version, only when you press it, shows what is new, and after UPDATE NOW downloads it, checks it and goes on as the new version. ROM, saves, settings and CONTINUE stay; a broken download changes nothing. The line MENU ACCEPTS left the start screen for it; it is in the settings menu, CONTROLS.
   v1.3.0, 2027-01-01: Windows 918A1E26, Linux/Steam Deck ED82B6A9
@@ -80,13 +80,14 @@ Windows
   This Windows version opens on Windows 11 (launch check).
 
 Steam Deck
+  Set the Steam Deck's frame limit to 60, that is the minimum: press the ... button, Performance.
   1. Desktop Mode: unpack the archive (right click, Extract) and open the new folder. You may put your ROM into it.
   2. Double click "Install on Steam Deck" and choose Execute if it asks. The game goes to Games/IllusionOfGaia in your home folder and into your Steam
      library, under Non-Steam. After that the unpacked folder is no longer needed.
   3. Start it, choose the ROM once, press PLAY. Tick SKIP THIS SCREEN NEXT TIME if you like; START SCREEN in the settings menu (PICTURE) brings it back.
   A newer version: CHECK FOR UPDATE on the start screen, or unpack it and do step 2 again. The program is replaced; saves, settings and the ROM stay, and Steam keeps its one entry.
   Without the installer: start GaiaSNESRecomp where it is, and in Steam choose Add a Non-Steam Game.
-  The installer was tested in a pretend home folder, not yet on a real Steam Deck.
+  The installer of v1.4.0 was used on a real Steam Deck; what is new in it (it names an old entry in Steam) was tested in a pretend home folder.
 
 Controls
   A gamepad works at once. Keys can be changed in the settings menu (CONTROLS, KEYBOARD).

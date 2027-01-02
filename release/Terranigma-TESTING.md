@@ -2,7 +2,7 @@
 
 ## Please try
 
-1. New, Steam Deck: set the frame limit to 40 (the ... button, Performance). Does the game keep its speed and a clean sound?
+1. Steam Deck: set the frame limit to 60, that is the minimum (the ... button, Performance). Does the game run at full speed with a clean sound?
 1. New: start the game. Is there still a black window before the start screen?
 1. New: SAVE STATES, save twice into the same place. Is every message in the bottom line easy to read?
 1. New: CHECK FOR UPDATE on the start screen. Does it say that you have the latest version, or offer a newer one, and does the game go on as the new one, with your saves?
