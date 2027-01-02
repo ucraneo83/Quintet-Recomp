@@ -13,7 +13,7 @@
 #include "desktop/sdl_compat.h"
 
 /* Picture shapes. A game offers the first `shapes` of them. */
-enum { kQmShape_Auto, kQmShape_4x3, kQmShape_16x9, kQmShape_16x10, kQmShape_21x9, kQmShape_Count };
+enum { kQmShape_Auto, kQmShape_4x3, kQmShape_16x9, kQmShape_Count };          /* two shapes and Auto, which takes the one that fits better (the maintainer, 2027-01-01) */
 
 typedef enum { kQm_Header, kQm_Info, kQm_Toggle, kQm_Choice, kQm_Action } QmKind;
 
@@ -79,9 +79,9 @@ int    Qm_PadRight(int w, int h);      /* only a phone with its buttons shown; M
 int    Qm_Shape(void);               /* the shape in effect; 4x3 while the picture is not wide */
 int    Qm_Fast(void);                /* fast forward: 0 off, 2, 3, 4 times, 99 as fast as it goes */
 void   Qm_FastKey(int pressed);      /* its key or button */
-int    Qm_Upright(int w, int h);      /* tell it the screen; 1: held upright, where the picture is always 4:3 */
+int    Qm_Upright(int w, int h);      /* tell it the screen; 1: the picture is 4:3 there, held upright or Auto on a screen that is not wide */
 int    Qm_ShapeNow(void);            /* the shape on the screen: Qm_Shape, or 4x3 while held upright */
-double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
+double Qm_ShapeAspect(void);         /* its width / height; Auto: 16:9, and Qm_Upright says where it is 4:3 */
 
 /* SnesDesktopHostGame.menu_* */
 void Qm_Open(void);

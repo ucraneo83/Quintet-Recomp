@@ -33,7 +33,7 @@ ActRaiser 2 has passwords and no battery save: write the password down or make a
 ## What we added to the three original ports
 
 - A run button in Illusion of Gaia: hold Y with a direction (Terranigma has it by itself)
-- Widescreen that works on the maps the ports left narrow or broken, fitted to the Steam Deck's 16:10
+- Widescreen, 16:9, that works on the maps the ports left narrow or broken; on first start the picture takes 16:9 or 4:3, whichever fits the screen better
 - Unmodified US and European cartridge ROMs, also inside a zip file
 - Freezes, crashes and hanging music fixed
 - A stick that behaves like a D-pad

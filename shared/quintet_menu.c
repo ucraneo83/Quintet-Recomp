@@ -159,7 +159,7 @@ static void Load(void) {
   while (f && fgets(line, sizeof line, f)) {
     char k[32]; int v;
     if (sscanf(line, "%31[a-z0-9]=%d", k, &v) != 2) continue;
-    if (!strcmp(k, "aspect")) { if (v >= 0 && v < G->shapes) g_shape = v; }
+    if (!strcmp(k, "aspect")) { if (v >= 0) g_shape = v < kQmShape_Count ? v : kQmShape_16x9; }          /* 16:10 and 21:9 of earlier versions */
     else if (!strcmp(k, "fps")) g_fps = v != 0;
     else if (!strcmp(k, "flash")) g_flash = v == 1;
     else if (!strcmp(k, "flashmax")) g_flashmax = v == 1;
@@ -301,8 +301,14 @@ int Qm_Shape(void) {
 /* No wide picture on a phone held upright (the maintainer, 2026-12-31): it was a narrow strip. The limit is PadLayout.java's; the
  * choice is kept for sideways. After ActRaiser 2's. */
 static int s_upright;
-int Qm_Upright(int w, int h) { return s_upright = w > 0 && h > 0 && w * 100 < h * 115; }
-int Qm_ShapeNow(void) { return s_upright ? kQmShape_4x3 : Qm_Shape(); }
+/* Auto: 4:3 or 16:9, whichever leaves less of the screen empty; they are even at 1.54 to 1. */
+static int s_narrow;
+int Qm_ShapeNow(void) { const int s = Qm_Shape(); return s_upright || (s == kQmShape_Auto && s_narrow) ? kQmShape_4x3 : s; }
+int Qm_Upright(int w, int h) {
+  s_upright = w > 0 && h > 0 && w * 100 < h * 115;
+  s_narrow = w > 0 && h > 0 && w * 100 < h * 154;
+  return Qm_ShapeNow() == kQmShape_4x3;
+}
 /* On a phone with its buttons shown: the right end of MENU's place, whether MENU is hidden or not (PadLayout.java). QM_TOUCH=2: for tests without a phone. */
 int Qm_PadRight(int w, int h) {
 #ifdef __ANDROID__
@@ -338,10 +344,10 @@ int Qm_HudInset(int columns) {
   return c > 60 ? 60 : c;
 }
 double Qm_ShapeAspect(void) {
-  static const double a[kQmShape_Count] = { 0, 4.0 / 3.0, 16.0 / 9.0, 16.0 / 10.0, 21.0 / 9.0 };
+  static const double a[kQmShape_Count] = { 16.0 / 9.0, 4.0 / 3.0, 16.0 / 9.0 };
   return a[Qm_Shape()];
 }
-static const char *const kShapeName[kQmShape_Count] = { "AUTO (FIT)", "4:3 ORIGINAL", "16:9", "16:10", "21:9" };
+static const char *const kShapeName[kQmShape_Count] = { "AUTO (FIT)", "4:3 ORIGINAL", "16:9" };
 
 static void SetShape(int shape) {
   g_shape = shape;
@@ -1193,7 +1199,7 @@ static void DrawWide(void) {
     else if (i == n - 1) RowAt(i, y, "BACK", C_LIGHT);
     else DrawItem(ItemAt(i), i, y);
   }
-  Footer(s == 0 ? (s_upright ? "HELD UPRIGHT: ALWAYS 4:3" : sh == kQmShape_Auto ? "FILLS YOUR SCREEN" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
+  Footer(s == 0 ? (s_upright ? "HELD UPRIGHT: ALWAYS 4:3" : sh == kQmShape_Auto ? "16:9 OR 4:3, WHAT FITS BETTER" : sh == kQmShape_4x3 ? "AS ON THE CONSOLE" : "ALWAYS THIS SHAPE") : it ? it->help : "");
 }
 
 static void DrawAccess(void) {

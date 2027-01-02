@@ -98,7 +98,7 @@ class Play:
     def quit(s):
         try: s.h[1]=4; s.fi.write(b'.'); s.p.wait(10)
         except Exception: s.p.kill()
-SHAPES={'sb':(1,2,3,4),'iog':(1,2,3),'tn':(1,2,3)}          # 1 4:3, 2 16:9, 3 16:10, 4 21:9 (Soul Blazer only)
+SHAPES={'sb':(1,2),'iog':(1,2),'tn':(1,2)}          # 1 4:3, 2 16:9; 16:10 and 21:9 are gone since v1.5.0
 def origin(wide,old):          # the column of the wide picture where the old one (the same moment in 4:3) begins: the middle, but at a room's end, where the view stops
     w=wide.shape[1]
     if w<=256 or old.shape[1]!=256: return max(0,(w-256)//2)
