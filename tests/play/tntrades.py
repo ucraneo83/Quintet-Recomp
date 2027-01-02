@@ -74,18 +74,43 @@ def switch():          # Eddy's experiment: stand at the switch, press when he c
         if on(0x20f): break
     s.story()
 # The errands: who hands out what, then who wants it (read from the scripts, release/continuity/TN-TOWNS.md). A talk that only brings a thing sets no mark, so each place gets three.
-ERRANDS=[('wine',0xe2),('barman',0x366),('barman',0x37c),('tin sheet, a chest',0x3b9),('sardines',0x397),('sardines',0x3a2),('dish',0x3f6),('gourmet',0x354),('gourmet',0x35d),('meeting',0x3f8),('meeting',0x405),
-  ('paper of Nirlake',0x3ba),('paper of Nirlake',0x436),('one of nine',0xf3),('one of nine',0xec),('one of nine',0x343),('one of nine',0x357),('one of nine',0x371),('one of nine',0x34d),('one of nine',0x359),('one of nine',0x372),('one of nine',0xd6),
-  ('one of nine',0xf5),('one of nine',0xe2),('one of nine',0x397),('one of nine',0x3a2),('one of nine',0x3b9),('fashion',0x355),('fashion',0x35f),('potter',0x398),('tourists',0x344),('tourists',0x36e),('painter',0xcc)]
+ERRANDS=[('wine',0xe2,''),('barman',0x366,'ine'),('tin sheet, a chest',0x3b9,''),('sardines',0x397,'Tin'),('dish',0x3f6,''),('gourmet',0x354,'Meat'),('letters',0x3ba,'')]
+ERRANDS+=[('letter',m,'etter') for m in (0xf3,0xec,0x343,0x357,0x371,0x34d,0x359,0x372,0xd6,0xf5,0xe2,0x397,0x3b9)]+[('meeting',0x3f8,''),('fashion',0x355,''),('potter',0x398,''),('tourists',0x344,''),('painter',0xcc,'')]
+GOAL={0x366:(0xd9,),0x397:(0xb7,),0x354:(0x20b,),0x3ba:(0xdd,),0xe2:(0x259,),0x3f6:(0x20a,)}          # nothing left to do there
+def hold(x):          # what is to be given has to be in the hand (item menu) when one speaks
+    try: return s.box('Item',x)
+    except Exception as e: return repr(e)[:60]
+def sip():          # the wine seller pours a glass: drink it standing before it; only the second one counts
+    for _ in range(4):
+        if on(0x259): break
+        enter(0xcf)          # out of the shop: the next mix waits for that
+        if not enter(0xe2): break
+        s.chat(); s.story(); p.run('',60)
+        g=next((o for o in s.objects() if 0x0ae529<=(o['pc']&0x3fffff)<0x0ae5f0),None)
+        if g is None: continue
+        if s.path((g['t'][0],g['t'][1]+1)) is not None: s.go((g['t'][0],g['t'][1]+1))
+        for _ in range(30):
+            d=g['x']-s.px[0]-8
+            if abs(d)<2: break
+            p.run('right' if d>0 else 'left',1); p.run('',1)
+        p.run('up',2); p.run('',1); p.run('a',4); p.run('',200); s.story(); p.run('',200); s.story()
 def errands():
-    for what,m in ERRANDS:
+    p.poke(0x694,bytes((0x99,0x99,0x01)))          # gems (decimal): wine, inn and shops cost some; the recorded playthrough ends nearly broke
+    for what,m,thing in ERRANDS:
+        if what!='letter' and m in GOAL and all(on(n) for n in GOAL[m]): continue
         was={n for n in range(0x20,0x800) if on(n)}; PAGES.clear()
         try:
+            if what=='wine': sip()
             if not enter(m): print('   %x %s: led to %x'%(m,what,s.map)); continue
             if 'chest' in what and not int(p.ram[0x760+(12>>3)])>>(12&7)&1:
                 s.go((22,89)); p.run('up',8); p.run('',5); p.run('a',5); p.run('',60); s.story()
-            for _ in range(3): s.chat(); s.story()
+            held=True
+            for k in range(3):
+                if thing and k<2: held=hold(thing)
+                s.chat(); s.story()
         except Exception as e: print('   %x %s stopped'%(m,what),repr(e)[:90])
+        p.save('errand')          # a run that has to stop goes on from here
+        if thing: what+=' with '+thing+(' (not in the bag: %s)'%held if held is not True else '')
         got=sorted({n for n in range(0x20,0x800) if on(n)}-was); hit=[n for n in got if n in SET]; BOOK['%x'%m]=list(PAGES)
         print('   %x %s: %s%s | %s'%(m,what,' '.join('%x'%n for n in got) or '-',' <- WANTED '+' '.join('%x'%n for n in hit) if hit else '',' '.join(x.replace('\n',' ').replace(' / ',' ') for x in PAGES if 'btained' in x or 'eceived' in x or 'ave ' in x)[:160]),flush=True)
 if os.environ.get('FROM'):          # go on from a kept state (path without ending)

@@ -498,7 +498,7 @@ static void Add(const char *n, int dir) {
 /* Above the folders: to the other drives, and one folder up. The mark begins below them. */
 static void Above(void) {
   const int top = kSlash == '/' ? strlen(S.dir) <= 1 : strlen(S.dir) <= 3;
-  Add(Tr("OTHER DRIVES"), kDrives);
+  Add(Tr(kSlash == '/' ? "SD CARD / OTHER DRIVES" : "OTHER DRIVES"), kDrives);
   if (!top) Add(Tr("UP ONE FOLDER"), kUp);
 }
 static void Sorted(void) {
@@ -538,9 +538,9 @@ static void Place(const char *name, const char *path) {
 /* Memory cards, sticks and other disks, where a Linux puts them (the Steam Deck: /run/media). Only what a file could be kept on. */
 static void Mounted(const char *list) {
   FILE *f = fopen(list, "r");
-  char l[2 * kPath], path[kPath], type[64];
+  char l[2 * kPath], dev[128], path[kPath], type[64], name[200];
   while (f && fgets(l, sizeof l, f)) {
-    if (sscanf(l, "%*s %1023s %63s", path, type) != 2 || !strcmp(type, "tmpfs") || !strcmp(type, "overlay")) continue;
+    if (sscanf(l, "%127s %1023s %63s", dev, path, type) != 3 || !strcmp(type, "tmpfs") || !strcmp(type, "overlay")) continue;
     if (strncmp(path, "/run/media/", 11) && strncmp(path, "/media/", 7) && strncmp(path, "/mnt/", 5)) continue;
     char *to = path;
     for (const char *s = path; *s; to++) {          /* a space in the name is written \\040 */
@@ -548,7 +548,9 @@ static void Mounted(const char *list) {
       else *to = *s++;
     }
     *to = 0;
-    Place(Base(path), path);
+    /* a memory card says so: its own name is often only mmcblk0p1 */
+    if (!strncmp(dev, "/dev/mmcblk", 11)) snprintf(name, sizeof name, "%s (%.150s)", Tr("SD CARD"), Base(path)); else snprintf(name, sizeof name, "%.190s", Base(path));
+    Place(name, path);
   }
   if (f) fclose(f);
 }
@@ -638,7 +640,10 @@ static void Files(void) {
   if (!S.dir[0]) {
     const char *home = getenv(kSlash == '/' ? "HOME" : "USERPROFILE");
     if (S.saves) { SaveFiles_Folder(S.dir, sizeof S.dir); if (S.dir[1]) { List(); S.page = P_FILES; return; } S.dir[0] = 0; }          /* where exports go */
-    snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : home ? home : "");
+    /* No ROM known yet: first the choice of places, the memory card among them; the home folder is one step further. (On a Deck with the ROMs on
+     * its card the card was hard to find.) With a ROM known, its folder. */
+    snprintf(S.dir, sizeof S.dir, "%s", S.rom[0] ? S.rom : S.saves && home ? home : "");
+    if (!S.dir[0]) { List(); S.page = P_FILES; return; }
     if (S.rom[0]) { char *b = (char *)Base(S.dir); if (b > S.dir) b[-1] = 0; }
     if (kSlash == '\\' && strlen(S.dir) == 2) strcat(S.dir, "\\");
   }
@@ -853,16 +858,20 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
   const char *force = getenv("START_SIZE");
   if (force) sscanf(force, "%dx%d", &ww, &wh);
 #ifdef __ANDROID__
-  const Uint32 whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
+  const Uint32 hidden = 0, whole = SDL_WINDOW_FULLSCREEN;          /* without the phone's status bar, and beside its camera too, as the game */
 #else
   const char *desk = getenv("XDG_CURRENT_DESKTOP");   /* a Steam Deck in Gaming Mode stretches a window to its screen */
   const Uint32 whole = desk && !strcmp(desk, "gamescope") ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0;
+  /* Shown only when its first picture is there. Opened at once it was black for a few pictures: empty at first, and SDL makes the window anew when it
+   * takes OpenGL (seen on the Steam Deck). Full screen: as large as the screen from the beginning, so that the first picture fits. */
+  const Uint32 hidden = SDL_WINDOW_HIDDEN;
+  if (whole && !force) { SDL_Rect all; if (SDL_GetDisplayBounds(0, &all) == 0 && all.w > 0 && all.h > 0) { ww = all.w; wh = all.h; } }
 #endif
-  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole) : NULL;
+  SDL_Window *w = S.e ? SDL_CreateWindow(g->title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | whole | hidden) : NULL;
   SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
   if (w && !r) r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
   SDL_Texture *t = NULL;
-  int result = kStart_NoWindow, tw = 0, th = 0;
+  int result = kStart_NoWindow, tw = 0, th = 0, seen = !hidden;
   if (r) {
     for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
     S.sel = L_ROM;
@@ -901,6 +910,7 @@ int StartScreen_Run(const StartGame *g, const char *first, char *rom, size_t cap
       WindowShot(r);
       SDL_RenderPresent(r);
       DrawLock(false);
+      if (!seen) { seen = 1; SDL_ShowWindow(w); SDL_RaiseWindow(w); continue; }          /* and the same picture again at once, now that it is seen */
       ScriptStep(&in);
       SDL_Delay(8);
     }

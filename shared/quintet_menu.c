@@ -1092,9 +1092,12 @@ static const char *Buttons(int change) {
 #endif
   return say[touch][change != 0][UiButtons_LowerAccepts() != 0];
 }
+/* One message at a time in the line at 178, and only this function writes there: the question, then what has happened, then the restart, then the help.
+ * (SAVED and PRESS AGAIN TO CONFIRM lay on each other.) */
 static void Footer(const char *help) {
   Fill(7, 174, 242, 1, C_MID);
   if (M.armed) TextC(178, "PRESS AGAIN TO CONFIRM", C_RED);
+  else if (M.note && M.scr == SCR_STATES) TextC(178, M.note, C_GOLD);
   else if (M.restart_note && (!help || !help[0])) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
   else if (help) TextC(178, help, C_GOLD);
 #ifdef __ANDROID__
@@ -1230,8 +1233,7 @@ static void DrawStates(void) {
   in = Tr(in);
   Text(PX + (kThumbW - Len(in) * 8) / 2, PY + 52, in, C_DIM);
   Text(PX, PY + kThumbH + 6, g_st.when, C_LIGHT);
-  if (M.note) { Footer(NULL); TextC(178, M.note, C_GOLD); }
-  else Footer(s == STA_SAVE && g_st.there && !M.armed ? "REPLACES THE ONE KEPT HERE" : help[s]);
+  Footer(s == STA_SAVE && g_st.there && !M.armed ? "REPLACES THE ONE KEPT HERE" : help[s]);
 }
 
 static void DrawGame(void) {
@@ -1251,7 +1253,6 @@ static void DrawGame(void) {
     if (M.top + VISIBLE < n) Fill(128 - k, 173 - k, 2 * k + 1, 1, C_GOLD);
   }
   Footer(it && it->restart && M.restart_note ? NULL : it ? it->help : "");
-  if (it && it->restart && M.restart_note) TextC(178, "COUNTS FROM THE NEXT START ON", C_GOLD);
 }
 
 static void DrawControls(void) {

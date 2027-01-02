@@ -88,6 +88,19 @@ static void OnePush(void) {
 static long Size(const char *p) { FILE *f = fopen(p, "rb"); if (!f) return -1; fseek(f, 0, SEEK_END); long n = ftell(f); fclose(f); return n; }
 static void Full(int on) { struct rlimit r; getrlimit(RLIMIT_FSIZE, &r); r.rlim_cur = on ? 16 : r.rlim_max; setrlimit(RLIMIT_FSIZE, &r); }
 
+/* One message at a time in the line under the rule: dots of each colour there. Two texts lay on each other (SAVED over PRESS AGAIN TO CONFIRM, the user's Steam Deck). */
+static int Dots(uint32_t c) { int n = 0; for (int y = 176; y < 188; y++) for (int x = 8; x < LW - 8; x++) n += L[y * LW + x] == c; return n; }
+static int MessageDots(int armed, const char *note, int restart, int *gold) {
+  for (int i = 0; i < LW * LH; i++) L[i] = C_BG;
+  M.scr = SCR_STATES; M.armed = armed; M.note = note; M.restart_note = restart; DrawStates(); *gold = Dots(C_GOLD); return Dots(C_RED);
+}
+static void Messages(void) {
+  int g, g1, g2, r;
+  r = MessageDots(1, NULL, 0, &g); Check("the question alone: red dots", r > 50 && g == 0, g);
+  MessageDots(1, "SAVED", 1, &g); Check("the question covers SAVED and the restart", g == 0, g);
+  MessageDots(0, "SAVED", 0, &g1); MessageDots(0, "SAVED", 1, &g2); Check("SAVED alone, also after a change that waits for a restart", g1 > 20 && g1 == g2, g2 - g1);
+  M.scr = 0; M.armed = 0; M.note = NULL; M.restart_note = 0;
+}
 int main(void) {
   static const char *const by[3] = { "d-pad", "stick", "keyboard" };
   char what[96];
@@ -117,5 +130,6 @@ int main(void) {
   g_config.volume = 35; WriteConfigFile("config.ini"); char *s = ReadAll("config.ini");
   Check("saving works again; own comment kept", s && strstr(s, "Volume = 35") && strstr(s, "# mine"), 0);
   printf(t_bad ? "%d WRONG\n" : "all as wanted\n", t_bad);
+  Messages();
   return t_bad != 0;
 }

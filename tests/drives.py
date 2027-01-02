@@ -14,10 +14,12 @@ bad=0
 def go(name,script,want,start=None,home=home):
     global bad; d=f'{O}/{name}'; os.makedirs(d); e=dict(os.environ,HOME=home,SDL_VIDEODRIVER='dummy',START_SCRIPT=script,START_SHOTS=d,START_SIZE='1280x800',ASAN_OPTIONS='detect_leaks=0')
     r=subprocess.run([O+'/u','0']+([start] if start else []),cwd=d,env=e,capture_output=True,text=True,timeout=40); good=want in r.stdout and 'ERROR' not in r.stderr and 'runtime error' not in r.stderr; bad+=not good; print('ok  ' if good else 'BAD ',name,'|',r.stdout.strip()[:150],r.stderr[-600:] if not good else '')
-# CHOOSE ROM is marked when no ROM is there. In the home folder the mark is on the first folder, the two lines are above it
-CARD='..A.sUUAs'+'D'+'sA'+'sA'+'sA'+'sA'+'sA'+'.sA'
+# CHOOSE ROM is marked when no ROM is there. Without a ROM the list opens with the places: home folder, SD CARD (its name), whole computer. In a folder the mark is on the first
+# thing in it, SD CARD / OTHER DRIVES and UP ONE FOLDER are above it
+CARD='..A.s'+'DsA'+'sA'+'sA'+'sA'+'sA'+'.sA'
 go('card',CARD,f'rom {card}/Emulation/roms/snes/tn.sfc')
-go('up','..A.'+'DA.s'+'UA.s..',"rom  ")            # the first folder (Downloads) or the next one is empty: UP ONE FOLDER from there
-go('whole','..A.UUADDAs'+'UAs'+'BB..','rom  ')     # the whole computer, from there OTHER DRIVES, back out
+go('back','..A.s'+'As'+'UUAs'+'DAs'+'AAAA'+'.sA',f'rom {card}/Emulation/roms/snes/tn.sfc')      # into the home folder, from there by the top line back to the places, then the card
+go('up','..A.A'+'DA.s'+'UA.s..',"rom  ")            # the first folder (Downloads) or the next one is empty: UP ONE FOLDER from there
+go('whole','..A.DDAs'+'UAs'+'BB..','rom  ')     # the whole computer, from there OTHER DRIVES, back out
 go('again','.sA',f'rom {card}/Emulation',start=card+'/Emulation/roms/snes/tn.sfc')
 print('faults:',bad); sys.exit(bad>0)
