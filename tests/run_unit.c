@@ -13,11 +13,11 @@ static void Is(const char *what, const uint32_t *in, int n, const char *want, bo
 #define T(what, want, run, ...) do { const uint32_t in[] = { __VA_ARGS__ }; Is(what, in, (int)(sizeof in / sizeof *in), want, run); } while (0)
 int main(void) {
   T("no RUN: the pad as it is, own double tap too", "rr..rrr", true, R, R, 0, 0, R, R, R);
-  T("RUN held, then a direction: on off on", "..rr..rrr", true, Y, Y, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R);
+  T("RUN held, then a direction: on off on", "YYrr..rrr", true, Y, Y, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R);
   T("walking, then RUN: let go first", "rr..rr..rr", true, R, R, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R);
   T("turning: a new double tap", "rr..rll..ll", true, Y|R, Y|R, Y|R, Y|R, Y|R, Y|L, Y|L, Y|L, Y|L, Y|L, Y|L);
   T("a diagonal on the way does not stop him", "rr..r//r", true, Y|R, Y|R, Y|R, Y|R, Y|R, Y|R|U, Y|R|U, Y|R);
   T("RUN let go: he walks on", "rr..rrr", true, Y|R, Y|R, Y|R, Y|R, Y|R, R, R);
-  T("RUN alone does nothing, attack goes through", "..a", true, Y, Y, Y|A);
+  T("RUN alone goes to the game as ever", "YYY", true, Y, Y, Y|A);
   return bad != 0;
 }

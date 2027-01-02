@@ -1,7 +1,8 @@
 /* RUN: a button that runs for games whose hero runs after a double tap. Part of Quintet Recomp, PolyForm Noncommercial 1.0.0.
  *
  * Held with a direction it enters the double tap itself: on, off, on. The game does the rest as ever (speed, dash attack, what stops him); nothing is written into it, so save states
- * and the player's own double tap stay as they were. The button itself does not reach the game while it is RUN.
+ * and the player's own double tap stay as they were. The button itself reaches the game only
+ * without a direction (in Illusion of Gaia's item menu it goes back, as B does).
  *
  * word: the pad as the game gets it, bits B Y Select Start Up Down Left Right A X L R. Once for every step of the game, before run-ahead. */
 #pragma once
@@ -16,8 +17,8 @@ static struct { uint32_t dir; int t, again; } s_run = { 0, kRunNotYet, 0 };
 static uint32_t Run_Pad(uint32_t word, uint32_t button, RunTaps k, bool running, bool can) {
   const uint32_t d = word & kRunDirs;
   const bool held = (word & button) != 0;
-  word &= ~button;
   if (!held || !d || !can) { s_run.dir = held && !can ? 0 : d; s_run.t = kRunNotYet; s_run.again = 0; return word; }
+  word &= ~button;
   if (!(d & s_run.dir)) s_run.t = s_run.again = 0;                /* a new direction: its first tap */
   else if (s_run.t == kRunNotYet) s_run.t = -k.off;               /* he walks already: let go first */
   /* He does not run: while he brakes in a turn the taps are lost, or something stopped him. Once more soon, after that only now and then: where
