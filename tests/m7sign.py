@@ -3,7 +3,7 @@ it stands in the black bar.   python3 m7sign.py   (WSL, OpenGL without a window;
 import sys; from qt import *
 LEG=H+'/play/run/t_full_port/st/leg_evegreen.sav'
 def one(a):
-    g,hd=a; key={'iog':'EnhancedMode7','tn':'Mode7Enabled'}[g]; f={'menu.ini':'aspect=0\n'}; s='turbo on\nwait 5050\nturbo off\nwait 60\nquit\n'
+    g,hd=a; key={'iog':'HdMode7','tn':'HdMode7'}[g]; f={'menu.ini':'aspect=0\n'}; s='turbo on\nwait 5050\nturbo off\nwait 60\nquit\n'
     if g=='tn': f['saves/save2.sav']=open(LEG,'rb').read(); s='wait 20\nloadstate 2\nwait 100\nquit\n'
     d=run(g,f'sign{g}{hd}',s,files=f,env={'VGRAB':'20','SNESRECOMP_OSD_FPS':'1'},cfg=CFG%('OpenGL','opengl')+f'[Graphics]\n{key} = {hd}\n',timeout=75)[1]; return a,np.asarray(Image.open(sorted(glob.glob(d+'/win/*.ppm'))[-1]).convert('RGB')).astype(int)
 if __name__=='__main__':
