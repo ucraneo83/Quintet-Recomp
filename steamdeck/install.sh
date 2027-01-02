@@ -46,8 +46,12 @@ printf '%s\n' "$VERSION" > "$dest/.installed-version"
 # Steam's list of non-Steam games, for every account on this Deck. Only read, never written.
 lists() { for v in "$HOME"/.steam/steam/userdata/*/config/shortcuts.vdf "$HOME"/.local/share/Steam/userdata/*/config/shortcuts.vdf; do [ -f "$v" ] && printf '%s\n' "$v"; done; }
 in_steam() { lists | while IFS= read -r v; do grep -aqF -e "$dest/$EXE" -e "$entry" -- "$v" && echo yes; done | grep -c yes >/dev/null; }
-other=$(lists | while IFS= read -r v; do LC_ALL=C grep -aoh -e "/[^\"[:cntrl:]]*/$EXE" -e "/[^\"[:cntrl:]]*/${OLDEXE:-$EXE}" -- "$v"; done | grep -vxF -- "$dest/$EXE" | head -n 1)
+other=$(lists | while IFS= read -r v; do tr '\000' '\n' < "$v" | LC_ALL=C sed 's/^"//; s/".*$//' | LC_ALL=C grep -ax -e "/.*/$EXE" -e "/.*/${OLDEXE:-$EXE}"; done | grep -vxF -- "$dest/$EXE" | head -n 1)
 other=${other%/*}                         # a folder unpacked by hand that Steam starts the game from
+# how Steam calls that older entry: in its list the name stands just before the program (fields end with a zero byte)
+steam_name() { lists | while IFS= read -r v; do tr '\000' '\n' < "$v" | LC_ALL=C awk -v want="$1/" '
+  tolower($0) ~ /\001appname$/ { getline name; next }
+  tolower($0) ~ /^\001exe$/ { getline exe; gsub(/"/, "", exe); if (index(exe, want) == 1) { print name; exit } }'; done | head -n 1; }
 
 # saves, settings and ROM from the unpacked folder or from that older one, if the player has used it already and the installed game has no saves yet
 for from in "$src" "$other"; do
@@ -96,8 +100,18 @@ chmod +x "$entry"
 
 done_text="$TITLE $VERSION is installed."
 [ -n "$old" ] && done_text="$TITLE: updated from $old to $VERSION. Your saves and settings are kept."
-[ -n "$other" ] && done_text="$done_text
-Steam also has an entry that starts the older copy in $other. You can remove that one in Steam."
+if [ -n "$other" ]; then
+  name=$(steam_name "$other")
+  if [ -n "$name" ] && [ "$name" != "$TITLE" ]; then done_text="$done_text
+
+Steam has two entries now:
+  $TITLE - the new one, play this
+  $name - the OLD one. Please remove it: in Steam right-click it, Manage, Remove non-Steam game from your library.
+It starts the older copy in $other."
+  else done_text="$done_text
+
+Steam also has an older entry${name:+ with the same name}. Please remove the one that starts $other (right-click, Properties shows the path)."; fi
+fi
 if in_steam; then say "$done_text
 It is in your Steam library already, under Non-Steam."; exit 0; fi
 asked="$dest/.added-to-steam"              # Steam may write its list late: never ask it twice without a question

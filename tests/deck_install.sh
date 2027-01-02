@@ -37,10 +37,16 @@ go "$T/down load/v1" "y\n"; ok "game closed after the question: goes on" '[ "$(c
 export HOME="$T/h2"; D="$HOME/Games/TestGame"; O="$HOME/Desktop/old copy"; mkdir -p "$O/saves" "$HOME/.local/share/Steam/userdata/123/config"; echo far > "$O/saves/save.srm"; echo rom > "$O/game.sfc"; echo "$O/game.sfc" > "$O/rom.cfg"; echo p > "$O/Spiel"
 printf '\001exe\000"%s/Spiel"\000' "$O" > "$HOME/.local/share/Steam/userdata/123/config/shortcuts.vdf"
 go "$T/down load/v1" "y\n"
-mv "$T/down load/v2/saves" "$T/kept"; ok "older copy that Steam knows: saves offered and copied, copy untouched" '[ "$(cat "$D/saves/save.srm")" = far ] && [ -e "$D/game.sfc" ] && [ "$(cat "$O/Spiel")" = p ] && grep -q "older copy in $O" "$LOG" && [ "$(count)" = 1 ]'
+mv "$T/down load/v2/saves" "$T/kept"; ok "older copy that Steam knows: saves offered and copied, copy untouched" '[ "$(cat "$D/saves/save.srm")" = far ] && [ -e "$D/game.sfc" ] && [ "$(cat "$O/Spiel")" = p ] && grep -q "remove the one that starts $O" "$LOG" && [ "$(count)" = 1 ]'
 ok "and the ROM's path names the copy" '[ "$(cat "$D/rom.cfg")" = "$D/game.sfc" ]'
 rm "$D/game.sfc"; echo "$O/game.sfc" > "$D/rom.cfg"; go "$T/down load/v1" ""; ok "an installation that still names the older folder is put right" '[ "$(cat "$D/rom.cfg")" = "$D/game.sfc" ] && [ "$(cat "$D/game.sfc")" = rom ]'
 echo "/gone/game.sfc" > "$D/rom.cfg"; go "$T/down load/v1" ""; ok "a folder that is gone, the ROM beside the program: found" '[ "$(cat "$D/rom.cfg")" = "$D/game.sfc" ]'
+# Steam's own layout: four raw bytes, then AppName, then Exe; another game stands before it, the new entry after it
+e() { printf '\000%s\000\002appid\000\377\012\003\204\001AppName\000%s\000\001Exe\000"%s"\000\001StartDir\000"/x/"\000\010' "$1" "$2" "$3"; }
+{ printf '\000shortcuts\000'; e 0 "Other Game" "/opt/other/Spiel2"; e 1 "test game snes recomp" "$O/Spiel"; e 2 "Test Game" "$D/Game"; } > "$HOME/.local/share/Steam/userdata/123/config/shortcuts.vdf"
+go "$T/down load/v1" ""; ok "two entries in Steam: the old one is named and to be removed" 'grep -q "test game snes recomp - the OLD one. Please remove it" "$LOG" && grep -q "Test Game - the new one" "$LOG" && ! grep -q "Other Game" "$LOG"'
+{ printf '\000shortcuts\000'; e 0 "Test Game" "$O/Spiel"; e 1 "Test Game" "$D/Game"; } > "$HOME/.local/share/Steam/userdata/123/config/shortcuts.vdf"
+go "$T/down load/v1" ""; ok "two entries of the same name: told apart by the folder" 'grep -q "older entry with the same name. Please remove the one that starts $O" "$LOG"'
 mkdir -p "$HOME/card"; echo rom > "$HOME/card/x.sfc"; echo "$HOME/card/x.sfc" > "$D/rom.cfg"; go "$T/down load/v1" ""; ok "a ROM on the memory card stays there" '[ "$(cat "$D/rom.cfg")" = "$HOME/card/x.sfc" ] && [ ! -e "$D/x.sfc" ]'
 export HOME="$T/h3"; D="$HOME/Games/TestGame"; mkdir -p "$HOME"; touch "$HOME/late"
 echo zz > "$T/down load/v1/my rom.sfc"; go "$T/down load/v1" ""; ok "a ROM beside the unpacked game goes along" '[ "$(cat "$D/my rom.sfc")" = zz ] && [ "$(cat "$D/rom.cfg")" = "$D/my rom.sfc" ]'; ok "Steam does not show it: says so" 'grep -q "Steam did not answer yet" "$LOG"'
