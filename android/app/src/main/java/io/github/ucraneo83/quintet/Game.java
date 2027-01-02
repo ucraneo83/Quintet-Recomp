@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.system.ErrnoException;
@@ -35,7 +36,7 @@ public class Game extends SDLActivity {
     @Override protected String[] getArguments() { return new String[0]; }          // the start screen (shared/start_screen.c) comes first
 
     @Override protected void onCreate(Bundle b) {
-        File root = getExternalFilesDir(null);
+        File root = folder();
         if (root != null) {
             unpack(root);
             env("SNESRECOMP_DATA_DIR", root.getPath());
@@ -152,6 +153,15 @@ public class Game extends SDLActivity {
     /** A game that is over must not leave its memory behind for the next start: Android keeps the process, and with it all variables.
      *  What was going on has been stored when the app went to the background (quintet_menu.c). */
     @Override protected void onDestroy() { super.onDestroy(); android.os.Process.killProcess(android.os.Process.myPid()); }
+    /** The app's folder. Just after the phone has started its storage may not be there yet, and the app would end at once: wait for it, three seconds at most. */
+    private File folder() {
+        for (int i = 0; ; i++) {
+            File root = getExternalFilesDir(null);
+            if (root != null && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(root)) && (root.isDirectory() || root.mkdirs()) && root.canWrite()) return root;
+            if (i == 30) return root;
+            try { Thread.sleep(100); } catch (InterruptedException e) { return root; }
+        }
+    }
     private void unpack(File root) {
         String now;
         try { now = Long.toString(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime); } catch (Exception e) { now = "?"; }
