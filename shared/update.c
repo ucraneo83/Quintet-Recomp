@@ -403,6 +403,7 @@ static void Folders(const char *dir, const char *file) {          /* makes the f
 static void Clear(const char *dir) {          /* the files named in its list, then their folders */
   char p[kPath], l[kPath];
   size_t n = 0;
+  int left = 0;
   In(p, dir, "list.txt");
   char *t = (char *)Read(p, 1 << 20, &n);
   if (!t) return;
@@ -411,11 +412,12 @@ static void Clear(const char *dir) {          /* the files named in its list, th
     if (!e) break;
     snprintf(l, sizeof l, "%.*s", (int)(e - s), s);
     if (Plain(l)) {
-      if (!pass) { In(p, dir, l); Delete(p); }
+      if (!pass) { In(p, dir, l); Delete(p); left |= There(p); }
       else for (char *c; (c = strrchr(l, '/')) != NULL;) { *c = 0; In(p, dir, l); DeleteDir(p); }
     }
   }
   free(t);
+  if (left) return;          /* Windows: the program before this one is still closing and holds its files; the list stays, and the next start clears them (found by ActRaiser 1) */
   In(p, dir, "list.txt"); Delete(p);
   In(p, "", dir); p[strlen(p) - 1] = 0; DeleteDir(p);
 }
