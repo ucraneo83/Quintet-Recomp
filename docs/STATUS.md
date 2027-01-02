@@ -1,6 +1,6 @@
 # Status, 2026-12-25
 
-Release candidates of Soul Blazer, Illusion of Gaia and Terranigma. Two people play them on a Steam Deck. (ActRaiser was part of the project until 2026-12-25; its own port is [ar-recomp](https://github.com/DerrickGold/ar-recomp).)
+Release candidates of Soul Blazer, Illusion of Gaia and Terranigma. Two people play them on a Steam Deck. (ActRaiser left the project on 2026-12-25 and is back with a port of our own, [ActRaiser](https://github.com/ucraneo83/ActRaiser); its files come from its own repository. Another port by others: [ar-recomp](https://github.com/DerrickGold/ar-recomp).)
 
 **Audit of 2026-12-24: see `docs/AUDIT.md`.** Its four main faults (stick, Terranigma bars on 16:10, Soul Blazer music packs, Soul Blazer 21:9) are fixed in Soul Blazer build 10, Gaia build 8 and Terranigma build 7. The smaller ones are fixed in Soul Blazer build 11, Gaia build 9 and Terranigma build 9 (table in `docs/AUDIT.md`). Full map runs of these builds on 2026-12-25 found no visible change against the builds before.
 

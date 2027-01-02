@@ -1,6 +1,6 @@
 # Quintet Recomp
 
-Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 as programs for Windows, Linux, the Steam Deck and Android. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
+Soul Blazer, Illusion of Gaia, Terranigma, ActRaiser and ActRaiser 2 as programs for Windows, Linux, the Steam Deck and Android. The pixel art stays as it was; widescreen, save states, rewind and other comforts are added. An unofficial fan project, free, not for sale.
 
 **There are no games here.** You need your own ROMs. The programs contain no code and no data from the games, and none translated from them either: they read your file and run the game's own code from it, step by step, as an emulator does. (The framework, snesrecomp, can also translate a game into a program beforehand; the packages here are built with that switched off.)
 
@@ -9,9 +9,10 @@ Soul Blazer, Illusion of Gaia, Terranigma and ActRaiser 2 as programs for Window
 | Soul Blazer | v1.5.0 | USA | by NineKain, with our changes |
 | Illusion of Gaia | v1.5.0 | USA | by mrOt4, with our changes |
 | Terranigma | v1.5.0, 60 pictures a second (50 as an option) | Europe, English | by Benexdrake, with our changes |
+| ActRaiser | v0.12.0 ([its own releases](https://github.com/ucraneo83/ActRaiser/releases/latest)) | USA (CRC32 EAC3358D) | our own: [ActRaiser](https://github.com/ucraneo83/ActRaiser) |
 | ActRaiser 2 | v0.20.1 ([its own releases](https://github.com/ucraneo83/ActRaiser2/releases/latest)) | USA (CRC32 4901F718) | our own: [ActRaiser2](https://github.com/ucraneo83/ActRaiser2) |
 
-They are still being worked on. ActRaiser 2 was played by script from start to ending with God mode on and compared with Snes9x. In the other three every map was visited by script and compared with an emulator, and all three were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
+They are still being worked on. ActRaiser and ActRaiser 2 were played by script from start to ending with God mode on and compared with Snes9x. In the other three every map was visited by script and compared with an emulator, and all three were played by script from New Game to the ending, with the hero's health refilled or GOD MODE on. They are being played on a Steam Deck and on an Android phone; the Windows programs are opened and checked on Windows 11 before each release. The notes of each release say what was tested in it.
 
 ## AI disclosure
 
@@ -28,7 +29,7 @@ Controller, in all three games: **Select + L3**, or Select + Start held for a se
 
 Each game's `README.txt` in [`release/`](release) lists its builds and changes; `TESTING.md` says what is worth trying.
 
-ActRaiser 2 has passwords and no battery save: write the password down or make a save state.
+ActRaiser keeps the game's own battery save; widescreen works in its stages and towns. ActRaiser 2 has passwords and no battery save: write the password down or make a save state.
 
 ## What we added to the three original ports
 
@@ -68,5 +69,5 @@ The original ports, the tools and the games belong to their authors.
 
 ## Licence
 
-- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports and of ActRaiser 2. Free to use, change and share, not to be sold. It covers only what this project adds. In the packages the parts of others keep their own licences: recomp-ui and Dear ImGui MIT, SDL 2 zlib, the fonts SIL OFL 1.1 and CC BY-SA 4.0; their texts are in the folder `licenses` of every package. Also not under it: what the patches quote and change of recomp-ui and of the console core inside snesrecomp stays under its own licence, mostly MIT (texts in [`patches/licenses`](patches/licenses/README.md)); the unpacking in `shared/rom_zip.h` follows Mark Adler's puff.c, zlib licence.
+- `patches/`, `shared/` and the packages: [PolyForm Noncommercial 1.0.0](LICENSE), the licence of the original ports, of ActRaiser and of ActRaiser 2. Free to use, change and share, not to be sold. It covers only what this project adds. In the packages the parts of others keep their own licences: recomp-ui and Dear ImGui MIT, SDL 2 zlib, the fonts SIL OFL 1.1 and CC BY-SA 4.0; their texts are in the folder `licenses` of every package. Also not under it: what the patches quote and change of recomp-ui and of the console core inside snesrecomp stays under its own licence, mostly MIT (texts in [`patches/licenses`](patches/licenses/README.md)); the unpacking in `shared/rom_zip.h` follows Mark Adler's puff.c, zlib licence.
 - Our own scripts and notes (`tests/`, `docs/`): [MIT](LICENSE-MIT). Free for everything.
