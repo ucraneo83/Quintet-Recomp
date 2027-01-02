@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  v1.5.0, 2027-01-01: Windows D806C516, Linux/Steam Deck CFC8658F
+    New: RUN on the Y button (the left one of the four; X on a Steam Deck): hold it with a direction and the hero runs, dash attack included. The double tap still works, and RUN can be put on another button in CONTROLS. If the game's own SETUP has "use item" on Y, Y stays that. A short notice such as SLOT 1 SAVED no longer lies over the open menu. SHAPE offers AUTO (FIT), 4:3 ORIGINAL and 16:9 now; AUTO takes whichever of the two fits the screen better, and on a Steam Deck the 16:9 picture has thin black bars. HD MODE 7 is off at first, after an update too; switch it on in the menu, PICTURE, if you like it. Windows: after an update the old program's files are cleared away.
   v1.4.1, 2027-01-01: Windows A0F414F5, Linux/Steam Deck FBCABD00
     New: Steam Deck: set the frame limit to 60, that is the minimum (the ... button, Performance). With a lower limit the games ran slowly and the sound broke up; now a picture is left out instead, which was tested on a PC only. The program no longer shows an empty black window before the start screen. CHOOSE ROM: the line on top says SD CARD / OTHER DRIVES on Linux and the Steam Deck, a memory card is listed as SD CARD with its name, and while no ROM is known the list opens with these places. SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
   v1.4.0, 2027-01-01: Windows 4CDDAC1B, Linux/Steam Deck 082C36BA

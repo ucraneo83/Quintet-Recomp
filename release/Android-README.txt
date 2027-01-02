@@ -4,11 +4,17 @@ Soul Blazer, Illusion of Gaia, Terranigma for Android
 AI disclosure: what this project adds was written with Claude, an AI model from Anthropic,
 under the maintainer's supervision.
 
-v1.4.1, 2027-01-01
-  SoulBlazer-Android.apk       CRC32 7FA35F49
-  IllusionOfGaia-Android.apk   CRC32 23671DDD
-  Terranigma-Android.apk       CRC32 7F1A95F2
+v1.5.0, 2027-01-01
+  SoulBlazer-Android.apk       CRC32 552E0A1D
+  IllusionOfGaia-Android.apk   CRC32 A08B3797
+  Terranigma-Android.apk       CRC32 142CEC63
 New:
+  - Illusion of Gaia: RUN on the Y button of the pad. Hold it with a direction and the hero runs; the double tap still works. Another button: menu,
+    CONTROLS, CONTROLLER. In Terranigma the game itself runs on Y.
+  - SHAPE offers AUTO (FIT), 4:3 ORIGINAL and 16:9. Held sideways the picture is 16:9, on a longer phone with bars at the sides; upright it is 4:3.
+  - HD MODE 7 (Illusion of Gaia) is off at first, after an update too; switch it on in the menu, PICTURE, if you like it.
+  - A notice such as SLOT 1 SAVED no longer lies over the open menu, and the app waits for the storage of a phone that has only just started.
+New in v1.4.1:
   - On a phone or tablet whose screen shows fewer than 60 pictures a second the game keeps its speed and its sound.
   - SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
 New in v1.4.0:

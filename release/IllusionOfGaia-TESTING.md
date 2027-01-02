@@ -1,7 +1,8 @@
-# Illusion of Gaia v1.4.1: what to test
+# Illusion of Gaia v1.5.0: what to test
 
 ## Please try
 
+1. New, Illusion of Gaia: hold the Y button (X on a Steam Deck) with a direction. Does the hero run, and is the button in a good place?
 1. Steam Deck: set the frame limit to 60, that is the minimum (the ... button, Performance). Does the game run at full speed with a clean sound?
 1. New: start the game. Is there still a black window before the start screen?
 1. New: SAVE STATES, save twice into the same place. Is every message in the bottom line easy to read?

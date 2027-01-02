@@ -5,6 +5,8 @@ AI disclosure: what this project adds was written with Claude, an AI model from 
 under the maintainer's supervision.
 
 Builds (CRC32 of the program)
+  v1.5.0, 2027-01-01: Windows EE8778E7, Linux/Steam Deck 9A135E7A
+    New: A short notice such as SLOT 1 SAVED no longer lies over the open menu. SHAPE offers AUTO (FIT), 4:3 ORIGINAL and 16:9 now; AUTO takes whichever of the two fits the screen better, and on a Steam Deck the 16:9 picture has thin black bars. HD MODE 7 is off at first, after an update too; switch it on in the menu, PICTURE, if you like it. Windows: after an update the old program's files are cleared away.
   v1.4.1, 2027-01-01: Windows 775F4388, Linux/Steam Deck 4D7ED4B3
     New: Steam Deck: set the frame limit to 60, that is the minimum (the ... button, Performance). With a lower limit the games ran slowly and the sound broke up; now a picture is left out instead, which was tested on a PC only. The program no longer shows an empty black window before the start screen. CHOOSE ROM: the line on top says SD CARD / OTHER DRIVES on Linux and the Steam Deck, a memory card is listed as SD CARD with its name, and while no ROM is known the list opens with these places. SAVE STATES: SAVED and PRESS AGAIN TO CONFIRM no longer stand on top of each other.
   v1.4.0, 2027-01-01: Windows 81D7C06E, Linux/Steam Deck 6EAF80C0
